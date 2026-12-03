@@ -61,7 +61,7 @@ try {
   console.warn("Firebase no activo:", e);
 }
 
-const PB_URL = "http://5.83.145.241:20421";
+const PB_URL = 'https://suspended-chances-carefully-customize.trycloudflare.com';
 let pb = null;
 let pbActivo = false;
 
@@ -74,7 +74,6 @@ try {
 } catch (e) {
   console.warn("PocketBase SDK no inicializado:", e);
 }
-
 // Helper universal para resolver registros en PocketBase por id o campo alterno
 async function resolverRegistroPB(coleccion, idOClave, campoAlterno = null) {
   if (!pbActivo || !pb || !idOClave) return null;
