@@ -35,30 +35,34 @@ function limpiarTelefonoId(tel) {
 }
 window.limpiarTelefonoId = limpiarTelefonoId;
 
-// ================= CONFIGURACIÓN DE FIREBASE =================
-const firebaseConfig = {
-  apiKey: "AIzaSyB19B9jLHPpgKxVvMH97D5VafgTp0CfnOc",
-  authDomain: "pedidosflash-c7bb7.firebaseapp.com",
-  databaseURL: "https://pedidosflash-c7bb7-default-rtdb.firebaseio.com",
-  projectId: "pedidosflash-c7bb7",
-  storageBucket: "pedidosflash-c7bb7.firebasestorage.app",
-  messagingSenderId: "191012880689",
-  appId: "1:191012880689:web:a31697074c619b96a83010",
-  measurementId: "G-YHQCDZ6470"
-};
+// ================= CONFIGURACIÓN DE POCKETBASE (VPS) =================
+const PB_URL = "http://5.83.145.241:20421";
+let pb = null;
+let pbActivo = false;
 
-let firebaseActivo = false;
-let db = null;
 try {
-  if (typeof firebase !== 'undefined') {
-    if (!firebase.apps.length) {
-      firebase.initializeApp(firebaseConfig);
-    }
-    db = firebase.database();
-    firebaseActivo = true;
+  if (typeof PocketBase !== 'undefined') {
+    pb = new PocketBase(PB_URL);
+    pb.autoCancellation(false);
+    pbActivo = true;
   }
 } catch (e) {
-  console.warn("Firebase no activo:", e);
+  console.warn("PocketBase SDK no inicializado:", e);
+}
+
+// Helper universal para obtener el id real en PocketBase (ya sea por id de registro o por clave legacy/orden)
+async function resolverRegistroPB(coleccion, idOClave, campoAlterno = null) {
+  if (!pbActivo || !pb || !idOClave) return null;
+  try {
+    return await pb.collection(coleccion).getOne(idOClave);
+  } catch (e) {
+    if (campoAlterno) {
+      try {
+        return await pb.collection(coleccion).getFirstListItem(`${campoAlterno}="${String(idOClave).replace(/"/g, '\"')}"`);
+      } catch (e2) {}
+    }
+    return null;
+  }
 }
 
 const NUMERO_WHATSAPP = "584262566854";
@@ -82,22 +86,124 @@ function iniciarFlujoAuth() {
   }
 }
 
+function moveToNextPin(current, nextFieldId) {
+  current.value = (current.value || '').replace(/\D/g, '').slice(0, 1);
+  if (current.value.length >= 1 && nextFieldId) {
+    const nextInput = document.getElementById(nextFieldId);
+    if (nextInput) nextInput.focus();
+  }
+}
+window.moveToNextPin = moveToNextPin;
+
+function handlePinBack(event, current, prevFieldId) {
+  if (event.key === 'Backspace' && !current.value && prevFieldId) {
+    const prevInput = document.getElementById(prevFieldId);
+    if (prevInput) {
+      prevInput.focus();
+      prevInput.value = '';
+    }
+  }
+}
+window.handlePinBack = handlePinBack;
+
+function handlePinPaste(event, prefix) {
+  const txt = (event.clipboardData || window.clipboardData).getData('text') || '';
+  const digits = txt.replace(/\D/g, '').slice(0, 4);
+  if (!digits) return;
+  event.preventDefault();
+  for (let i = 0; i < 4; i++) {
+    const inp = document.getElementById(`${prefix}${i + 1}`);
+    if (inp) inp.value = digits[i] || '';
+  }
+  const last = document.getElementById(`${prefix}${Math.min(4, digits.length)}`);
+  if (last) last.focus();
+}
+window.handlePinPaste = handlePinPaste;
+
+function toggleAuthPins(mode) {
+  const selector = mode === 'reg' ? '.reg-pin-digit' : '.login-pin-digit';
+  const eyeIcon = document.getElementById(mode === 'reg' ? 'reg-pin-eye-icon' : 'login-pin-eye-icon');
+  const pinInputs = document.querySelectorAll(selector);
+  if (!pinInputs.length || !eyeIcon) return;
+
+  const isHidden = pinInputs[0].type === 'password';
+  pinInputs.forEach(input => {
+    input.type = isHidden ? 'text' : 'password';
+  });
+  eyeIcon.textContent = isHidden ? 'visibility_off' : 'visibility';
+}
+window.toggleAuthPins = toggleAuthPins;
+
+function obtenerPinDesdeCajas(prefix) {
+  let pin = '';
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById(`${prefix}${i}`);
+    pin += el ? (el.value || '').replace(/\D/g, '') : '';
+  }
+  return pin;
+}
+
+function obtenerTelefonoAuth(operadoraId, inputId) {
+  const opEl = document.getElementById(operadoraId);
+  const telEl = document.getElementById(inputId);
+  const op = opEl ? opEl.value.trim() : '';
+  const raw = telEl ? telEl.value.trim() : '';
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length >= 10 && (digits.startsWith('04') || digits.startsWith('58'))) {
+    return digits;
+  }
+  return op + digits;
+}
+
 function cambiarTabAuth(tab) {
   const tabLogin = document.getElementById('tab-auth-login');
   const tabReg = document.getElementById('tab-auth-registro');
   const formLogin = document.getElementById('form-auth-login');
   const formReg = document.getElementById('form-auth-registro');
+  const heroTitle = document.getElementById('auth-hero-title');
+  const heroSub = document.getElementById('auth-hero-subtitle');
+  const footerSwitch = document.getElementById('auth-footer-switch');
+
+  const clsAct = "btn-tactil flex-1 py-2.5 rounded-[14px] text-[13px] font-bold flex items-center justify-center gap-2 transition-all duration-300 bg-white text-[#081226] shadow-pill-active";
+  const clsInact = "btn-tactil flex-1 py-2.5 rounded-[14px] text-[13px] font-semibold flex items-center justify-center gap-2 transition-all duration-300 text-slate-500 hover:text-slate-800";
 
   if (tab === 'login') {
-    tabLogin.className = "btn-tactil py-2 text-xs font-black rounded-xl bg-gradient-to-r from-accent-cyan to-brand-600 text-slate-950 shadow-md transition";
-    tabReg.className = "btn-tactil py-2 text-xs font-bold text-slate-400 hover:text-white rounded-xl transition";
-    formLogin.classList.remove('hidden');
-    formReg.classList.add('hidden');
+    if (tabLogin) {
+      tabLogin.className = clsAct;
+      const ic = tabLogin.querySelector('.material-symbols-outlined');
+      if (ic) ic.className = "material-symbols-outlined text-[17px] text-coral-pulse";
+    }
+    if (tabReg) {
+      tabReg.className = clsInact;
+      const ic = tabReg.querySelector('.material-symbols-outlined');
+      if (ic) ic.className = "material-symbols-outlined text-[17px] text-slate-400";
+    }
+    if (formLogin) formLogin.classList.remove('hidden');
+    if (formReg) formReg.classList.add('hidden');
+    if (heroTitle) heroTitle.innerHTML = '¡Bienvenido a <span class="bg-gradient-to-r from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">Pedido Flash</span>!';
+    if (heroSub) heroSub.classList.remove('hidden');
+    if (footerSwitch) {
+      footerSwitch.innerHTML = '¿Eres nuevo en Nirgua? <button onclick="cambiarTabAuth(\'registro\')" type="button" class="font-bold text-coral-pulse hover:text-coral-hover underline underline-offset-2 ml-1 cursor-pointer">Crear Cuenta</button>';
+    }
   } else {
-    tabReg.className = "btn-tactil py-2 text-xs font-black rounded-xl bg-gradient-to-r from-accent-magenta to-pink-600 text-white shadow-md transition";
-    tabLogin.className = "btn-tactil py-2 text-xs font-bold text-slate-400 hover:text-white rounded-xl transition";
-    formReg.classList.remove('hidden');
-    formLogin.classList.add('hidden');
+    if (tabReg) {
+      tabReg.className = clsAct;
+      const ic = tabReg.querySelector('.material-symbols-outlined');
+      if (ic) ic.className = "material-symbols-outlined text-[17px] text-coral-pulse";
+    }
+    if (tabLogin) {
+      tabLogin.className = clsInact;
+      const ic = tabLogin.querySelector('.material-symbols-outlined');
+      if (ic) ic.className = "material-symbols-outlined text-[17px] text-slate-400";
+    }
+    if (formReg) formReg.classList.remove('hidden');
+    if (formLogin) formLogin.classList.add('hidden');
+    if (heroTitle) heroTitle.innerHTML = 'Únete a <span class="bg-gradient-to-r from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">Pedido Flash</span>';
+    if (heroSub) heroSub.classList.add('hidden');
+    if (footerSwitch) {
+      footerSwitch.innerHTML = '¿Ya tienes una cuenta? <button onclick="cambiarTabAuth(\'login\')" type="button" class="font-bold text-coral-pulse hover:text-coral-hover underline underline-offset-2 ml-1 cursor-pointer">Iniciar Sesión</button>';
+    }
   }
   if (window.lucide) lucide.createIcons();
 }
@@ -111,21 +217,20 @@ function saltarAuthComoInvitado() {
   mostrarToast("Navegando como Invitado", "Bienvenido", "info");
 }
 
-function consultarFirebaseConTimeout(refPath, ms = 4000) {
-  return Promise.race([
-    db.ref(refPath).once('value'),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_FIREBASE')), ms))
-  ]);
-}
-
 async function ejecutarLogin(e) {
   e.preventDefault();
-  const telRaw = document.getElementById('auth-login-tel').value.trim();
-  const pin = document.getElementById('auth-login-pin').value.trim();
+  const termsEl = document.getElementById('auth-login-terms');
+  if (termsEl && !termsEl.checked) {
+    mostrarToast("Acepta los Términos de Servicio y Privacidad para continuar", "Términos", "error");
+    return;
+  }
+
+  const telRaw = obtenerTelefonoAuth('auth-login-operadora', 'auth-login-tel');
+  const pin = obtenerPinDesdeCajas('login-pin-');
   const telLimpio = limpiarTelefonoId(telRaw);
 
-  if (!telLimpio || pin.length !== 4) {
-    mostrarToast("Ingresa tu teléfono y PIN de 4 dígitos", "Datos incompletos", "error");
+  if (!telLimpio || telLimpio.length < 10 || pin.length !== 4) {
+    mostrarToast("Ingresa tu teléfono completo y PIN de 4 dígitos", "Datos incompletos", "error");
     return;
   }
 
@@ -138,65 +243,76 @@ async function ejecutarLogin(e) {
     if (usuarioCache && usuarioCache.pin === pin) {
       guardarYAplicarSesion(usuarioCache);
       mostrarToast(`¡Bienvenido de nuevo, ${usuarioCache.nombre || 'Cliente'}!`, "Acceso Instantáneo ⚡", "success");
-      if (firebaseActivo && db) {
-        db.ref(`usuarios_clientes/${telLimpio}`).once('value').then(snap => {
-          if (snap.val()) guardarYAplicarSesion(snap.val(), true);
-        }).catch(() => {});
-      }
+      fetch(`${PB_URL}/api/collections/usuarios_clientes/records?filter=(telefono='${encodeURIComponent(telLimpio)}')`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.items && data.items[0]) guardarYAplicarSesion(data.items[0], true);
+        })
+        .catch(() => {});
       return;
     }
   } catch (errCache) {}
 
   const btn = document.getElementById('btn-submit-login');
-  const textoOrig = btn.innerHTML;
-  btn.disabled = true;
-  btn.innerHTML = `<span class="animate-spin mr-2">⏳</span> Verificando...`;
+  const textoOrig = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<span class="animate-spin mr-2">⏳</span> Verificando...`;
+  }
 
   try {
-    if (firebaseActivo && db) {
-      const snap = await consultarFirebaseConTimeout(`usuarios_clientes/${telLimpio}`, 4500);
-      const user = snap.val();
-      if (!user) {
-        mostrarToast("Usuario no encontrado. Crea tu cuenta", "No registrado", "error");
-        cambiarTabAuth('registro');
-        document.getElementById('auth-reg-tel').value = telRaw;
-        return;
-      }
-      if (user.pin && user.pin !== pin) {
-        mostrarToast("PIN incorrecto. Intenta nuevamente.", "Error de clave", "error");
-        return;
-      }
-      guardarYAplicarSesion(user);
-      mostrarToast(`¡Bienvenido de nuevo, ${user.nombre || 'Cliente'}!`, "Sesión Iniciada", "success");
-    } else {
-      const usuarioLocal = { telefono: telLimpio, telefonoOriginal: telRaw, nombre: "Cliente Flash", direccion: "Nirgua", pin };
-      guardarYAplicarSesion(usuarioLocal);
+    const res = await fetch(`${PB_URL}/api/collections/usuarios_clientes/records?filter=(telefono='${encodeURIComponent(telLimpio)}')`);
+    const data = await res.json();
+    const user = data.items && data.items[0] ? data.items[0] : null;
+
+    if (!user) {
+      mostrarToast("Usuario no encontrado. Crea tu cuenta", "No registrado", "error");
+      cambiarTabAuth('registro');
+      const inpRegTel = document.getElementById('auth-reg-tel');
+      const inpLoginRaw = document.getElementById('auth-login-tel');
+      const selOpLogin = document.getElementById('auth-login-operadora');
+      const selOpReg = document.getElementById('auth-reg-operadora');
+      if (selOpReg && selOpLogin) selOpReg.value = selOpLogin.value;
+      if (inpRegTel && inpLoginRaw) inpRegTel.value = inpLoginRaw.value;
+      return;
     }
+
+    if (user.pin && user.pin !== pin) {
+      mostrarToast("PIN incorrecto. Intenta nuevamente.", "Error de clave", "error");
+      return;
+    }
+
+    guardarYAplicarSesion(user);
+    mostrarToast(`¡Bienvenido de nuevo, ${user.nombre || 'Cliente'}!`, "Sesión Iniciada", "success");
   } catch (err) {
-    console.warn("Login lento o sin red, entrando en modo rápido:", err);
-    const local = JSON.parse(localStorage.getItem('pedidosflash_usuario') || 'null');
-    if (local && local.telefono === telLimpio && local.pin === pin) {
-      guardarYAplicarSesion(local);
-    } else {
-      const usuarioFallback = { telefono: telLimpio, telefonoOriginal: telRaw, nombre: "Cliente Flash", direccion: "Nirgua", pin };
-      guardarYAplicarSesion(usuarioFallback);
-      mostrarToast("Ingresaste en modo rápido", "Bienvenido", "info");
-    }
+    console.warn("Error conectando con PocketBase:", err);
+    mostrarToast("No se pudo conectar con PocketBase. Verifica que esté encendido.", "Error de red", "error");
   } finally {
-    btn.disabled = false;
-    btn.innerHTML = textoOrig;
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = textoOrig;
+    }
   }
 }
 
 async function ejecutarRegistro(e) {
   e.preventDefault();
-  const nombre = document.getElementById('auth-reg-nombre').value.trim();
-  const telRaw = document.getElementById('auth-reg-tel').value.trim();
-  const direccion = document.getElementById('auth-reg-direccion').value.trim();
-  const pin = document.getElementById('auth-reg-pin').value.trim();
+  const termsEl = document.getElementById('auth-reg-terms');
+  if (termsEl && !termsEl.checked) {
+    mostrarToast("Acepta los Términos de Servicio y Privacidad para continuar", "Términos", "error");
+    return;
+  }
+
+  const nombre = (document.getElementById('auth-reg-nombre') || {}).value?.trim() || '';
+  const nac = (document.getElementById('auth-reg-nac') || {}).value || 'V';
+  const cedulaNum = (document.getElementById('auth-reg-cedula') || {}).value?.trim() || '';
+  const cedula = cedulaNum ? `${nac}-${cedulaNum}` : '';
+  const telRaw = obtenerTelefonoAuth('auth-reg-operadora', 'auth-reg-tel');
+  const direccion = (document.getElementById('auth-reg-direccion') || {}).value?.trim() || '';
+  const pin = obtenerPinDesdeCajas('reg-pin-');
   const telLimpio = limpiarTelefonoId(telRaw);
 
-  if (!nombre || !telLimpio || pin.length !== 4) {
+  if (!nombre || !telLimpio || telLimpio.length < 10 || pin.length !== 4) {
     mostrarToast("Completa tu nombre, teléfono y PIN de 4 dígitos", "Datos incompletos", "error");
     return;
   }
@@ -205,18 +321,43 @@ async function ejecutarRegistro(e) {
     telefono: telLimpio,
     telefonoOriginal: telRaw,
     nombre,
-    direccion: direccion || '',
-    pin,
-    fechaRegistro: new Date().toISOString()
+    cedula,
+    direccion,
+    pin
   };
 
-  guardarYAplicarSesion(nuevoUsuario);
-  mostrarToast(`¡Bienvenido a Pedidos Flash, ${nombre}!`, "Cuenta Creada", "success");
+  try {
+    const resBuscar = await fetch(`${PB_URL}/api/collections/usuarios_clientes/records?filter=(telefono='${encodeURIComponent(telLimpio)}')`);
+    const dataBuscar = await resBuscar.json();
 
-  if (firebaseActivo && db) {
-    db.ref(`usuarios_clientes/${telLimpio}`).set(nuevoUsuario).catch(err => {
-      console.warn("Sincronización diferida de registro:", err);
+    if (dataBuscar.items && dataBuscar.items.length > 0) {
+      mostrarToast("Este número ya está registrado. Inicia sesión.", "Cuenta Existente", "error");
+      cambiarTabAuth('login');
+      const inpLoginTel = document.getElementById('auth-login-tel');
+      const inpRegRaw = document.getElementById('auth-reg-tel');
+      const selOpLogin = document.getElementById('auth-login-operadora');
+      const selOpReg = document.getElementById('auth-reg-operadora');
+      if (selOpLogin && selOpReg) selOpLogin.value = selOpReg.value;
+      if (inpLoginTel && inpRegRaw) inpLoginTel.value = inpRegRaw.value;
+      return;
+    }
+
+    const resCrear = await fetch(`${PB_URL}/api/collections/usuarios_clientes/records`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nuevoUsuario)
     });
+
+    if (!resCrear.ok) {
+      throw new Error("No se pudo guardar en PocketBase");
+    }
+
+    const creado = await resCrear.json();
+    guardarYAplicarSesion({ ...nuevoUsuario, ...creado });
+    mostrarToast(`¡Bienvenido a Pedidos Flash, ${nombre}!`, "Cuenta Creada", "success");
+  } catch (err) {
+    console.error("Error en registro PocketBase:", err);
+    mostrarToast("No se pudo guardar la cuenta en PocketBase.", "Error", "error");
   }
 }
 
@@ -283,6 +424,25 @@ let metodoPagoActual = 'Pago Móvil';
 let clienteLatActual = null;
 let clienteLngActual = null;
 let itemsDetectadosActuales = [];
+let seccionActual = 'inicio';
+let filtroBebidaActual = 'todo';
+let filtroViveresActual = 'todos';
+let filtroCarnesActual = 'todos';
+let filtroComidaActual = 'todo';
+let filtroFarmaciaActual = 'todo';
+let filtroFerreteriaActual = 'todo';
+let filtroPanaderiaActual = 'todo';
+let verTodosLocalesComida = false;
+let filtroCategoriaLocalActual = 'populares';
+let itemPersonalizarActual = null;
+let favoritosBebidas = {};
+let favoritosLocales = {};
+try {
+  favoritosBebidas = JSON.parse(localStorage.getItem('pedidosflash_fav_bebidas') || '{}');
+} catch (e) {}
+try {
+  favoritosLocales = JSON.parse(localStorage.getItem('pedidosflash_fav_locales') || '{}');
+} catch (e) {}
 
 // ================= TOAST PROFESIONAL =================
 let toastTimeout = null;
@@ -320,18 +480,99 @@ function mostrarToast(mensaje, titulo = "Pedidos Flash", tipo = "info") {
   }, 3000);
 }
 
+// ================= NAVEGACIÓN INFERIOR & PILLS DE FILTRO =================
+function actualizarNavActivo(tab) {
+  const btnInicio = document.getElementById('nav-btn-inicio');
+  const btnCat = document.getElementById('nav-btn-catalogo');
+  const btnTrans = document.getElementById('nav-btn-transporte');
+  const lblTrans = document.getElementById('nav-lbl-transporte');
+
+  const resetBtn = (btn, iconoSel) => {
+    if (!btn) return;
+    btn.className = "btn-tactil relative flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl text-slate-300 hover:text-white transition-all duration-200";
+    const dot = btn.querySelector('.nav-active-dot');
+    if (dot) dot.classList.add('hidden');
+    if (iconoSel) iconoSel.style.fontVariationSettings = "'FILL' 0";
+  };
+
+  resetBtn(btnInicio, btnInicio ? btnInicio.querySelector('.material-symbols-outlined') : null);
+  resetBtn(btnCat, btnCat ? btnCat.querySelector('.material-symbols-outlined') : null);
+  if (btnTrans) {
+    btnTrans.className = "btn-tactil w-10 h-10 rounded-full bg-gradient-to-tr from-[#FF4B3A] to-[#ff6a5c] text-white shadow-md shadow-[#FF4B3A]/35 flex items-center justify-center transition-transform duration-200 hover:scale-105 border-2 border-[#0B1B3D] ring-2 ring-[#FF4B3A]/30 relative";
+  }
+  if (lblTrans) {
+    lblTrans.className = tab === 'transporte'
+      ? "text-[10px] font-bold text-[#FF4B3A] tracking-tight mt-0.5 leading-none"
+      : "text-[10px] font-medium text-slate-300 tracking-tight mt-0.5 leading-none";
+  }
+
+  let objetivo = null;
+  if (tab === 'inicio') objetivo = btnInicio;
+  if (tab === 'catalogo') objetivo = btnCat;
+
+  if (objetivo) {
+    objetivo.className = "btn-tactil relative flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl bg-[#FF4B3A]/15 text-[#FF4B3A] transition-all duration-200";
+    const dot = objetivo.querySelector('.nav-active-dot');
+    if (dot) dot.classList.remove('hidden');
+    const ic = objetivo.querySelector('.material-symbols-outlined');
+    if (ic) ic.style.fontVariationSettings = "'FILL' 1";
+  } else if (tab === 'transporte' && btnTrans) {
+    btnTrans.className = "btn-tactil w-10 h-10 rounded-full bg-gradient-to-tr from-[#FF4B3A] to-[#ff6a5c] text-white shadow-lg shadow-[#FF4B3A]/60 flex items-center justify-center scale-105 border-2 border-white ring-2 ring-[#FF4B3A]/50 relative";
+  }
+}
+
+function seleccionarFiltroHome(filtro) {
+  document.querySelectorAll('.pill-filtro-home').forEach(btn => {
+    btn.className = "pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200/90 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group";
+  });
+
+  const btnActivo = document.getElementById(`pill-home-${filtro}`);
+  if (btnActivo) {
+    btnActivo.className = "pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0B1E36] text-white text-xs font-bold shadow-md shadow-[#0B1E36]/20 active:scale-95 transition-all";
+  }
+
+  if (filtro === 'todo') {
+    volverAlMenuPrincipal();
+  } else {
+    cambiarSeccion(filtro);
+  }
+}
+window.seleccionarFiltroHome = seleccionarFiltroHome;
+
 // ================= RENDERIZADO DEL CATÁLOGO & TIENDAS (BAJO DEMANDA ULTRARRÁPIDO) =================
 const categoriasRenderizadas = {};
 const CATEGORIAS_CATALOGO = ['viveres', 'charcuteria', 'carnes', 'verduras', 'bebidas', 'limpieza', 'farmacia', 'ferreteria', 'panaderia'];
 
 function renderizarCategoriaIndividual(cat) {
   if (cat === 'panaderia') {
-    const gridPanaderia = document.getElementById('grid-panaderia-panamericana');
-    if (gridPanaderia && productos.panaderia) {
-      gridPanaderia.innerHTML = productos.panaderia.map(crearTarjetaProductoHTML).join('');
-      categoriasRenderizadas[cat] = true;
-      if (window.lucide) lucide.createIcons({ root: gridPanaderia });
-    }
+    renderizarSeccionPanaderia();
+    categoriasRenderizadas[cat] = true;
+    return;
+  }
+  if (cat === 'farmacia') {
+    renderizarSeccionFarmacia();
+    categoriasRenderizadas[cat] = true;
+    return;
+  }
+  if (cat === 'ferreteria') {
+    renderizarSeccionFerreteria();
+    categoriasRenderizadas[cat] = true;
+    return;
+  }
+  if (cat === 'bebidas') {
+    renderizarSeccionBebidas();
+    categoriasRenderizadas[cat] = true;
+    return;
+  }
+  if (cat === 'viveres') {
+    renderizarSeccionViveres();
+    categoriasRenderizadas[cat] = true;
+    return;
+  }
+  if (cat === 'carnes' || cat === 'charcuteria') {
+    renderizarSeccionCarnes();
+    categoriasRenderizadas.carnes = true;
+    categoriasRenderizadas.charcuteria = true;
     return;
   }
   const sec = document.getElementById(`grid-${cat}`);
@@ -339,6 +580,873 @@ function renderizarCategoriaIndividual(cat) {
     sec.innerHTML = productos[cat].map(crearTarjetaProductoHTML).join('');
     categoriasRenderizadas[cat] = true;
     if (window.lucide) lucide.createIcons({ root: sec });
+  }
+}
+
+// ================= SECCIÓN: FARMACIA & SALUD 24H =================
+function crearTarjetaFarmaciaHTML(item) {
+  const estaAgotado = item.disponible === false;
+  const precioNum = 0;
+  const esConsultar = true;
+  const meta = typeof obtenerMetadataFarmacia === 'function'
+    ? obtenerMetadataFarmacia(item)
+    : { sub: 'dolor', marca: 'Farmacia Aliada 24H', desc: 'Despacho seguro en Nirgua', badgeCfg: null };
+  const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
+
+  const badgeHTML = meta.badgeCfg
+    ? `<div class="absolute top-2 left-2 z-10">
+         <span class="px-2 py-0.5 ${meta.badgeCfg.clase} border text-[9.5px] font-extrabold rounded-md uppercase tracking-wide">${meta.badgeCfg.texto}</span>
+       </div>`
+    : '';
+
+  const refBs = tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Pago móvil / Divisas';
+  const precioHTML = esConsultar
+    ? `<div class="flex flex-col"><span class="text-[13px] font-extrabold text-[#0B1B3D] leading-none">Consultar</span><span class="text-[10px] text-secondary font-medium">En farmacia</span></div>`
+    : `<div class="flex flex-col"><span class="text-[15px] font-extrabold text-[#0B1B3D] leading-none">$${precioNum.toFixed(2)}</span><span class="text-[10px] text-secondary font-medium">${refBs}</span></div>`;
+
+  let controlHTML = '';
+  if (estaAgotado) {
+    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>`;
+  } else if (cantEnCarrito > 0) {
+    controlHTML = `
+      <div onclick="event.stopPropagation()" class="flex items-center bg-[#F1F3F8] rounded-full p-0.5 shadow-inner">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-6 h-6 rounded-full bg-white text-[#0B1B3D] flex items-center justify-center shadow-xs active:bg-gray-200">
+          <span class="material-symbols-outlined text-[13px] font-bold">remove</span>
+        </button>
+        <span class="text-[12px] px-2 text-[#0B1B3D] font-bold">${cantEnCarrito}</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-6 h-6 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center shadow-xs active:scale-95">
+          <span class="material-symbols-outlined text-[13px] font-bold">add</span>
+        </button>
+      </div>`;
+  } else {
+    controlHTML = `
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar al carrito" class="w-8 h-8 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(255,75,58,0.35)] active:scale-90 transition-transform">
+        <span class="material-symbols-outlined text-[17px] font-bold">add</span>
+      </button>`;
+  }
+
+  return `
+    <div class="item-producto bg-white p-2.5 rounded-2xl border border-[#ECEEF5] shadow-[0_4px_16px_rgba(11,27,61,0.04)] flex flex-col justify-between relative group hover:shadow-[0_8px_22px_rgba(11,27,61,0.08)] transition-shadow cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
+      ${badgeHTML}
+      <div class="w-full h-28 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center mb-2 p-1.5">
+        <img src="${item.imagen || 'img/farmacia.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+      </div>
+      <div class="flex flex-col">
+        <span class="text-[10px] text-secondary font-semibold uppercase tracking-wider truncate">${meta.marca}</span>
+        <h3 class="text-[13px] text-[#0B1B3D] font-bold leading-tight line-clamp-2 mt-0.5">${item.nombre}</h3>
+        <span class="text-[11px] text-secondary line-clamp-1 mt-0.5">${meta.desc}</span>
+      </div>
+      <div class="mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between gap-1">
+        ${precioHTML}
+        ${controlHTML}
+      </div>
+    </div>
+  `;
+}
+
+function renderizarSeccionFarmacia() {
+  const grid = document.getElementById('grid-farmacia');
+  if (!grid || !productos.farmacia) return;
+
+  const activos = productos.farmacia.filter(p => !p.eliminado);
+  const countBadge = document.getElementById('far-count-badge');
+  if (countBadge) countBadge.innerText = activos.length;
+
+  const inp = document.getElementById('inputBusquedaFarmacia');
+  const q = normalizarTexto(inp ? inp.value : '');
+
+  const filtrados = activos.filter(item => {
+    const meta = typeof obtenerMetadataFarmacia === 'function' ? obtenerMetadataFarmacia(item) : { sub: 'dolor', marca: '', desc: '' };
+    const matchSub = filtroFarmaciaActual === 'todo' || meta.sub === filtroFarmaciaActual;
+    const matchBusq = !q || normalizarTexto(item.nombre).includes(q) || normalizarTexto(meta.marca).includes(q) || normalizarTexto(meta.desc).includes(q);
+    return matchSub && matchBusq;
+  });
+
+  const stockEl = document.getElementById('far-stock-count');
+  if (stockEl) stockEl.innerText = `${filtrados.length} ${filtrados.length === 1 ? 'producto' : 'productos'} en stock`;
+
+  if (filtrados.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-2 text-center py-10 bg-white rounded-2xl border border-[#ECEEF5] shadow-subtle-card space-y-1.5">
+        <span class="material-symbols-outlined text-3xl text-slate-300">local_pharmacy</span>
+        <p class="text-xs font-bold text-slate-600">No encontramos ese medicamento</p>
+        <p class="text-[10px] text-slate-400">Envíanos tu récipe por WhatsApp y lo conseguimos en 5 min</p>
+      </div>`;
+  } else {
+    grid.innerHTML = filtrados.map(crearTarjetaFarmaciaHTML).join('');
+  }
+  actualizarBarraCarritoFarmacia();
+}
+
+function seleccionarFiltroFarmacia(sub) {
+  filtroFarmaciaActual = sub || 'todo';
+  document.querySelectorAll('.pill-farmacia').forEach(btn => {
+    btn.className = "pill-farmacia shrink-0 px-3.5 py-2 bg-white border border-[#E5E9F2] text-secondary hover:text-[#0B1B3D] rounded-full text-[12px] font-medium tracking-tight flex items-center gap-1.5 active:scale-95 transition-all";
+  });
+  const btnAct = document.getElementById(`pill-far-${filtroFarmaciaActual}`);
+  if (btnAct) {
+    btnAct.className = "pill-farmacia shrink-0 px-3.5 py-2 bg-[#0B1B3D] text-white rounded-full text-[12px] font-semibold tracking-tight shadow-sm flex items-center gap-1.5 active:scale-95 transition-all";
+  }
+  renderizarSeccionFarmacia();
+}
+window.seleccionarFiltroFarmacia = seleccionarFiltroFarmacia;
+
+function filtrarFarmacia() {
+  renderizarSeccionFarmacia();
+}
+window.filtrarFarmacia = filtrarFarmacia;
+
+function actualizarBarraCarritoFarmacia() {
+  const barra = document.getElementById('farmacia-barra-carrito');
+  const dot = document.getElementById('farmacia-header-dot');
+  const { total, cant } = calcularTotal();
+
+  if (dot) dot.classList.toggle('hidden', cant === 0);
+  if (!barra) return;
+
+  if (seccionActual === 'farmacia' && cant > 0) {
+    barra.classList.remove('hidden');
+    const bEl = document.getElementById('farmacia-cart-badge');
+    const cEl = document.getElementById('farmacia-cart-count');
+    const tEl = document.getElementById('farmacia-cart-total');
+    const bsEl = document.getElementById('farmacia-cart-bs');
+    if (bEl) bEl.innerText = cant;
+    if (cEl) cEl.innerText = `${cant} ${cant === 1 ? 'artículo' : 'artículos'} • Farmacia 24H`;
+    if (tEl) tEl.innerText = total > 0 ? `$${total.toFixed(2)}` : 'Por consultar';
+    if (bsEl) bsEl.innerText = (total > 0 && tasaBCVActual > 0) ? `(${Math.round(total * tasaBCVActual)} Bs)` : '';
+  } else {
+    barra.classList.add('hidden');
+  }
+}
+
+// ================= SECCIÓN: FERRETERÍA & CONSTRUCCIÓN =================
+function crearTarjetaFerreteriaHTML(item) {
+  const estaAgotado = item.disponible === false;
+  const precioNum = 0;
+  const esConsultar = true;
+  const meta = typeof obtenerMetadataFerreteria === 'function'
+    ? obtenerMetadataFerreteria(item)
+    : { sub: 'herramientas', marca: 'Ferretería Central', desc: 'Entrega inmediata en Nirgua', badgeCfg: null };
+  const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
+
+  const badgeHTML = meta.badgeCfg
+    ? `<span class="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md ${meta.badgeCfg.clase} text-[9.5px] font-bold shadow-sm uppercase">${meta.badgeCfg.texto}</span>`
+    : '';
+
+  const refBs = tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Pago móvil / Divisas';
+  const precioHTML = esConsultar
+    ? `<div class="flex flex-col"><span class="text-xs font-extrabold text-[#0B1B3D] leading-none">Consultar</span><span class="text-[10px] text-secondary font-medium">Precio en tienda</span></div>`
+    : `<div class="flex flex-col"><span class="text-sm font-extrabold text-[#0B1B3D] leading-none">$${precioNum.toFixed(2)}</span><span class="text-[10px] text-secondary font-medium">${refBs}</span></div>`;
+
+  let controlHTML = '';
+  if (estaAgotado) {
+    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>`;
+  } else if (cantEnCarrito > 0) {
+    controlHTML = `
+      <div onclick="event.stopPropagation()" class="flex items-center bg-[#E7E8EE] rounded-full p-0.5 shadow-sm">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-7 h-7 rounded-full bg-white text-[#0B1B3D] font-bold flex items-center justify-center active:scale-95">-</button>
+        <span class="px-2 text-xs text-[#0B1B3D] font-bold">${cantEnCarrito}</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-7 h-7 rounded-full bg-[#FF4B3A] text-white font-bold flex items-center justify-center active:scale-95">+</button>
+      </div>`;
+  } else {
+    controlHTML = `
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar" class="w-9 h-9 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center shadow-md active:scale-90 transition-transform">
+        <span class="material-symbols-outlined text-[20px]">add</span>
+      </button>`;
+  }
+
+  return `
+    <article class="item-producto bg-white rounded-2xl p-3 flex flex-col justify-between shadow-sm border border-[#EEF2F6] relative group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
+      ${badgeHTML}
+      <div class="w-full h-32 rounded-xl bg-[#F3F3F9] overflow-hidden relative mb-2.5 flex items-center justify-center p-1.5">
+        <img src="${item.imagen || 'img/ferreteria.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+      </div>
+      <div>
+        <span class="text-[10px] text-[#FF4B3A] uppercase font-bold tracking-wider block truncate">${meta.marca}</span>
+        <h2 class="text-[13px] font-bold text-[#191c20] line-clamp-2 mt-0.5 leading-tight">${item.nombre}</h2>
+        <p class="text-[11px] text-secondary line-clamp-1 mt-0.5">${meta.desc}</p>
+      </div>
+      <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 gap-1">
+        ${precioHTML}
+        ${controlHTML}
+      </div>
+    </article>
+  `;
+}
+
+function renderizarSeccionFerreteria() {
+  const grid = document.getElementById('grid-ferreteria');
+  if (!grid || !productos.ferreteria) return;
+
+  const activos = productos.ferreteria.filter(p => !p.eliminado);
+  const countLbl = document.getElementById('fer-count-lbl');
+  if (countLbl) countLbl.innerText = `Todos (${activos.length})`;
+
+  const inp = document.getElementById('inputBusquedaFerreteria');
+  const q = normalizarTexto(inp ? inp.value : '');
+
+  const filtrados = activos.filter(item => {
+    const meta = typeof obtenerMetadataFerreteria === 'function' ? obtenerMetadataFerreteria(item) : { sub: 'herramientas', marca: '', desc: '' };
+    const matchSub = filtroFerreteriaActual === 'todo' || meta.sub === filtroFerreteriaActual;
+    const matchBusq = !q || normalizarTexto(item.nombre).includes(q) || normalizarTexto(meta.marca).includes(q) || normalizarTexto(meta.desc).includes(q);
+    return matchSub && matchBusq;
+  });
+
+  if (filtrados.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-2 text-center py-10 bg-white rounded-2xl border border-[#EEF2F6] shadow-subtle-card space-y-1.5">
+        <span class="material-symbols-outlined text-3xl text-slate-300">construction</span>
+        <p class="text-xs font-bold text-slate-600">No encontramos ese material</p>
+        <p class="text-[10px] text-slate-400">Consulta al Ferretero Flash por WhatsApp</p>
+      </div>`;
+  } else {
+    grid.innerHTML = filtrados.map(crearTarjetaFerreteriaHTML).join('');
+  }
+  actualizarBarraCarritoFerreteria();
+}
+
+function seleccionarFiltroFerreteria(sub) {
+  filtroFerreteriaActual = sub || 'todo';
+  document.querySelectorAll('.pill-ferreteria').forEach(btn => {
+    btn.className = "pill-ferreteria shrink-0 px-3.5 py-2 rounded-full bg-white border border-gray-200/80 text-secondary text-xs font-semibold shadow-sm flex items-center gap-1.5 active:scale-95 transition-all";
+  });
+  const btnAct = document.getElementById(`pill-fer-${filtroFerreteriaActual}`);
+  if (btnAct) {
+    btnAct.className = "pill-ferreteria shrink-0 px-4 py-2 rounded-full bg-[#0B1B3D] text-white text-xs font-bold shadow-sm flex items-center gap-1.5 active:scale-95 transition-all";
+  }
+  renderizarSeccionFerreteria();
+}
+window.seleccionarFiltroFerreteria = seleccionarFiltroFerreteria;
+
+function filtrarFerreteria() {
+  renderizarSeccionFerreteria();
+}
+window.filtrarFerreteria = filtrarFerreteria;
+
+function actualizarBarraCarritoFerreteria() {
+  const barra = document.getElementById('ferreteria-barra-carrito');
+  const dot = document.getElementById('ferreteria-header-dot');
+  const { total, cant } = calcularTotal();
+
+  if (dot) dot.classList.toggle('hidden', cant === 0);
+  if (!barra) return;
+
+  if (seccionActual === 'ferreteria' && cant > 0) {
+    barra.classList.remove('hidden');
+    const bEl = document.getElementById('ferreteria-cart-badge');
+    const cEl = document.getElementById('ferreteria-cart-count');
+    const tEl = document.getElementById('ferreteria-cart-total');
+    const bsEl = document.getElementById('ferreteria-cart-bs');
+    if (bEl) bEl.innerText = cant;
+    if (cEl) cEl.innerText = `${cant} ${cant === 1 ? 'material' : 'materiales'} • Ferretería Central`;
+    if (tEl) tEl.innerText = total > 0 ? `$${total.toFixed(2)}` : 'Por consultar';
+    if (bsEl) bsEl.innerText = (total > 0 && tasaBCVActual > 0) ? `Ref. ${Math.round(total * tasaBCVActual)} Bs` : '';
+  } else {
+    barra.classList.add('hidden');
+  }
+}
+
+// ================= SECCIÓN: PANADERÍA & PASTELERÍA =================
+function crearTarjetaPanaderiaHTML(item) {
+  const estaAgotado = item.disponible === false;
+  const precioNum = 0;
+  const esConsultar = true;
+  const meta = typeof obtenerMetadataPanaderia === 'function'
+    ? obtenerMetadataPanaderia(item)
+    : { sub: 'panes', marca: 'La Panamericana', desc: 'Recién horneado en Nirgua', badgeCfg: null };
+  const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
+
+  const badgeHTML = meta.badgeCfg
+    ? `<span class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full ${meta.badgeCfg.clase} font-bold text-[10px] tracking-wide shadow-sm flex items-center gap-1">
+         <span class="material-symbols-outlined text-[11px]">${meta.badgeCfg.icon}</span> ${meta.badgeCfg.texto}
+       </span>`
+    : '';
+
+  const refBs = tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Recién horneado';
+  const precioHTML = esConsultar
+    ? `<div class="min-w-0"><p class="text-[13px] font-extrabold text-[#0B1E36] leading-none">Consultar</p><p class="text-[10.5px] font-medium text-slate-400 truncate mt-0.5">En panadería</p></div>`
+    : `<div class="min-w-0"><p class="text-[16px] font-extrabold text-[#0B1E36] leading-none">$${precioNum.toFixed(2)}</p><p class="text-[11px] font-medium text-slate-400 truncate mt-0.5">${refBs}</p></div>`;
+
+  let controlHTML = '';
+  if (estaAgotado) {
+    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>`;
+  } else if (cantEnCarrito > 0) {
+    controlHTML = `
+      <div onclick="event.stopPropagation()" class="flex items-center bg-[#FF4B3A]/10 border border-[#FF4B3A]/30 rounded-full px-1 py-1 gap-1.5 shadow-sm shrink-0">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" class="w-6 h-6 flex items-center justify-center rounded-full bg-[#FF4B3A] text-white shadow-sm active:scale-90 transition-transform">
+          <span class="material-symbols-outlined text-[13px]">remove</span>
+        </button>
+        <span class="text-[12px] font-bold text-[#0B1E36] px-1">${cantEnCarrito}</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" class="w-6 h-6 flex items-center justify-center rounded-full bg-[#FF4B3A] text-white shadow-sm active:scale-90 transition-transform">
+          <span class="material-symbols-outlined text-[13px]">add</span>
+        </button>
+      </div>`;
+  } else {
+    controlHTML = `
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" class="w-8 h-8 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center shadow-md hover:bg-[#FF4B3A]/90 active:scale-90 transition-transform shrink-0">
+        <span class="material-symbols-outlined text-[18px]">add</span>
+      </button>`;
+  }
+
+  return `
+    <article class="item-producto w-full bg-white rounded-2xl p-3 shadow-sm border border-slate-100/90 flex flex-col justify-between transition-all hover:shadow-md cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
+      <div>
+        <div class="relative w-full h-28 rounded-xl overflow-hidden bg-slate-100 mb-2.5 flex items-center justify-center p-1">
+          <img alt="${item.nombre}" loading="lazy" decoding="async" class="w-full h-full object-contain transition-transform duration-300 hover:scale-105" src="${item.imagen || 'img/pan.webp'}" onerror="this.onerror=null; this.src='img/logo.jfif';">
+          ${badgeHTML}
+        </div>
+        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">${meta.marca}</p>
+        <h3 class="text-[14px] font-bold text-slate-800 line-clamp-2 mt-0.5 leading-snug">${item.nombre}</h3>
+        <p class="text-[12px] text-slate-500 truncate mt-0.5">${meta.desc}</p>
+      </div>
+      <div class="flex items-end justify-between mt-3 gap-1">
+        ${precioHTML}
+        ${controlHTML}
+      </div>
+    </article>
+  `;
+}
+
+function renderizarSeccionPanaderia() {
+  const grid = document.getElementById('grid-panaderia-panamericana');
+  if (!grid || !productos.panaderia) return;
+
+  const inp = document.getElementById('inputBusquedaPanaderia');
+  const q = normalizarTexto(inp ? inp.value : '');
+
+  const filtrados = productos.panaderia.filter(item => {
+    if (item.eliminado) return false;
+    const meta = typeof obtenerMetadataPanaderia === 'function' ? obtenerMetadataPanaderia(item) : { sub: 'panes', marca: '', desc: '' };
+    const matchSub = filtroPanaderiaActual === 'todo' || meta.sub === filtroPanaderiaActual;
+    const matchBusq = !q || normalizarTexto(item.nombre).includes(q) || normalizarTexto(meta.marca).includes(q) || normalizarTexto(meta.desc).includes(q);
+    return matchSub && matchBusq;
+  });
+
+  if (filtrados.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-2 text-center py-10 bg-white rounded-2xl border border-slate-100 shadow-subtle-card space-y-1.5">
+        <span class="material-symbols-outlined text-3xl text-slate-300">bakery_dining</span>
+        <p class="text-xs font-bold text-slate-600">No encontramos ese producto de panadería</p>
+      </div>`;
+  } else {
+    grid.innerHTML = filtrados.map(crearTarjetaPanaderiaHTML).join('');
+  }
+  actualizarBarraCarritoPanaderia();
+}
+
+function seleccionarFiltroPanaderia(sub) {
+  filtroPanaderiaActual = sub || 'todo';
+  document.querySelectorAll('.pill-pan').forEach(btn => {
+    btn.className = "pill-pan shrink-0 px-3.5 py-2 rounded-full bg-white text-slate-700 font-semibold text-xs border border-slate-200/90 shadow-sm transition-all active:scale-95 hover:bg-slate-50 flex items-center gap-1.5";
+  });
+  const btnAct = document.getElementById(`pill-pan-${filtroPanaderiaActual}`);
+  if (btnAct) {
+    btnAct.className = "pill-pan shrink-0 px-4 py-2 rounded-full bg-[#0B1E36] text-white font-bold text-xs shadow-sm transition-all active:scale-95 border border-[#0B1E36] flex items-center justify-center";
+  }
+  renderizarSeccionPanaderia();
+}
+window.seleccionarFiltroPanaderia = seleccionarFiltroPanaderia;
+
+function filtrarPanaderia() {
+  renderizarSeccionPanaderia();
+}
+window.filtrarPanaderia = filtrarPanaderia;
+
+function actualizarBarraCarritoPanaderia() {
+  const barra = document.getElementById('panaderia-barra-carrito');
+  const dot = document.getElementById('panaderia-header-dot');
+  const { total, cant } = calcularTotal();
+
+  if (dot) dot.classList.toggle('hidden', cant === 0);
+  if (!barra) return;
+
+  if (seccionActual === 'panaderia' && cant > 0) {
+    barra.classList.remove('hidden');
+    const bEl = document.getElementById('panaderia-cart-badge');
+    const cEl = document.getElementById('panaderia-cart-count');
+    const rEl = document.getElementById('panaderia-cart-resumen');
+    if (bEl) bEl.innerText = cant;
+    if (cEl) cEl.innerHTML = `${cant} en pedido • <span id="panaderia-cart-total" class="text-[#FF4B3A] font-extrabold">$${total.toFixed(2)}</span>`;
+    if (rEl) {
+      const nombres = Object.values(carrito).slice(0, 2).map(i => `${i.cantidad > 1 ? i.cantidad + 'x ' : ''}${i.nombre.split(' ').slice(0, 2).join(' ')}`).join(' + ');
+      rEl.innerText = `${nombres}${Object.keys(carrito).length > 2 ? '...' : ''} • Pago al recibir`;
+    }
+  } else {
+    barra.classList.add('hidden');
+  }
+}
+
+function crearTarjetaBebidaHTML(item) {
+  const estaAgotado = item.disponible === false;
+  const precioNum = 0;
+  const esConsultar = true;
+  const meta = typeof obtenerMetadataBebida === 'function'
+    ? obtenerMetadataBebida(item)
+    : { sub: 'refrescos', marca: 'Bebidas Flash', colorMarca: 'text-[#0B1E36]', desc: 'Entrega fría en Nirgua', badgeCfg: null };
+  const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
+  const esFav = !!favoritosBebidas[item.id];
+
+  const badgeHTML = meta.badgeCfg
+    ? `<div class="absolute top-2.5 left-2.5 z-10 flex items-center gap-1 ${meta.badgeCfg.clase} font-extrabold text-[9px] px-2 py-0.5 rounded-full shadow-sm">
+         <span class="material-symbols-outlined text-[11px]">${meta.badgeCfg.icon}</span>
+         <span>${meta.badgeCfg.texto}</span>
+       </div>`
+    : '';
+
+  const precioHTML = esConsultar
+    ? `<div>
+         <span class="text-xs font-extrabold text-[#0B1E36] tracking-tight">Consultar</span>
+         <span class="block text-[9px] font-semibold text-slate-400">Precio en tienda</span>
+       </div>`
+    : `<div>
+         <span class="text-sm font-extrabold text-[#0B1E36] tracking-tight">$${precioNum.toFixed(2)}</span>
+         <span class="block text-[9px] font-semibold text-slate-400">${tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Pago móvil / Divisas'}</span>
+       </div>`;
+
+  let controlHTML = '';
+  if (estaAgotado) {
+    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>`;
+  } else if (cantEnCarrito > 0) {
+    controlHTML = `
+      <div onclick="event.stopPropagation()" class="flex items-center bg-[#FF4B3A] text-white rounded-xl shadow-glow-coral px-1.5 py-1 gap-1.5">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 active:scale-90 transition-transform">
+          <span class="material-symbols-outlined text-[13px] font-bold">remove</span>
+        </button>
+        <span class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar cantidad" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 active:scale-90 transition-transform">
+          <span class="material-symbols-outlined text-[13px] font-bold">add</span>
+        </button>
+      </div>`;
+  } else {
+    controlHTML = `
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar ${item.nombre} al carrito" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-[#FF4B3A] hover:text-white text-slate-800 flex items-center justify-center active:scale-90 transition-all shadow-sm">
+        <span class="material-symbols-outlined text-[18px]">add</span>
+      </button>`;
+  }
+
+  return `
+    <div class="item-producto bg-white rounded-2xl p-3 flex flex-col justify-between shadow-subtle-card relative group hover:shadow-hover-card transition-shadow border border-[#EEF2F6] ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}">
+      ${badgeHTML}
+      <button type="button" onclick="toggleFavoritoBebida('${item.id}', event)" aria-label="Favorito" class="absolute top-2.5 right-2.5 z-10 w-6 h-6 rounded-full bg-white/90 backdrop-blur flex items-center justify-center ${esFav ? 'text-[#FF4B3A]' : 'text-slate-400 hover:text-[#FF4B3A]'} shadow-sm transition-colors">
+        <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' ${esFav ? 1 : 0};">favorite</span>
+      </button>
+      <div onclick="puyarProductoAgregar('${item.id}', event)" class="cursor-pointer">
+        <div class="w-full h-32 rounded-xl bg-slate-50 flex items-center justify-center overflow-hidden mb-2.5 p-1.5 relative">
+          <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        </div>
+        <div class="space-y-0.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider ${meta.colorMarca} block truncate">${meta.marca}</span>
+          <h3 class="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2">${item.nombre}</h3>
+          <p class="text-[10px] text-slate-400 font-medium truncate">${meta.desc}</p>
+        </div>
+      </div>
+      <div class="pt-3 flex items-center justify-between gap-1.5">
+        ${precioHTML}
+        ${controlHTML}
+      </div>
+    </div>
+  `;
+}
+
+function renderizarSeccionBebidas() {
+  const grid = document.getElementById('grid-bebidas');
+  if (!grid || !productos.bebidas) return;
+
+  const inpBusq = document.getElementById('inputBusquedaBebidas');
+  const q = normalizarTexto(inpBusq ? inpBusq.value : '');
+  const filtrados = productos.bebidas.filter(item => {
+    if (item.eliminado) return false;
+    const meta = typeof obtenerMetadataBebida === 'function' ? obtenerMetadataBebida(item) : { sub: 'refrescos', marca: '' };
+    const matchSub = filtroBebidaActual === 'todo' || meta.sub === filtroBebidaActual;
+    const matchBusq = !q || normalizarTexto(item.nombre).includes(q) || normalizarTexto(meta.marca).includes(q);
+    return matchSub && matchBusq;
+  });
+
+  if (filtrados.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-2 text-center py-10 bg-white rounded-2xl border border-[#EEF2F6] shadow-subtle-card space-y-1.5">
+        <span class="material-symbols-outlined text-3xl text-slate-300">local_bar</span>
+        <p class="text-xs font-bold text-slate-600">No encontramos esa bebida</p>
+        <p class="text-[10px] text-slate-400">Prueba con otro nombre o pídelo personalizado</p>
+      </div>
+    `;
+  } else {
+    grid.innerHTML = filtrados.map(crearTarjetaBebidaHTML).join('');
+  }
+  actualizarBarraCarritoBebidas();
+}
+
+function seleccionarFiltroBebidas(sub) {
+  filtroBebidaActual = sub;
+  document.querySelectorAll('.pill-bebida').forEach(btn => {
+    btn.className = "pill-bebida shrink-0 px-3.5 py-2 rounded-2xl text-xs font-semibold bg-white text-slate-700 shadow-subtle-card hover:text-[#FF4B3A] flex items-center gap-1.5 active:scale-95 transition-transform";
+    const ic = btn.querySelector('.material-symbols-outlined');
+    if (ic) ic.style.fontVariationSettings = "'FILL' 0";
+  });
+  const btnAct = document.getElementById(`pill-bebida-${sub}`);
+  if (btnAct) {
+    btnAct.className = "pill-bebida shrink-0 px-4 py-2 rounded-2xl text-xs font-bold bg-[#0B1E36] text-white shadow-sm flex items-center gap-1.5 active:scale-95 transition-transform";
+    const ic = btnAct.querySelector('.material-symbols-outlined');
+    if (ic) ic.style.fontVariationSettings = "'FILL' 1";
+  }
+  renderizarSeccionBebidas();
+}
+window.seleccionarFiltroBebidas = seleccionarFiltroBebidas;
+
+function filtrarBebidas() {
+  renderizarSeccionBebidas();
+}
+window.filtrarBebidas = filtrarBebidas;
+
+function toggleFavoritoBebida(id, event) {
+  if (event) event.stopPropagation();
+  if (favoritosBebidas[id]) delete favoritosBebidas[id];
+  else favoritosBebidas[id] = true;
+  try {
+    localStorage.setItem('pedidosflash_fav_bebidas', JSON.stringify(favoritosBebidas));
+  } catch (e) {}
+  renderizarSeccionBebidas();
+}
+window.toggleFavoritoBebida = toggleFavoritoBebida;
+
+function actualizarBarraCarritoBebidas() {
+  const barra = document.getElementById('bebidas-barra-carrito');
+  if (!barra) return;
+  const { total, cant } = calcularTotal();
+
+  if (seccionActual === 'bebidas' && cant > 0) {
+    barra.classList.remove('hidden');
+    const txtCant = document.getElementById('bebidas-cart-count');
+    const txtTotal = document.getElementById('bebidas-cart-total');
+    const txtRes = document.getElementById('bebidas-cart-resumen');
+    if (txtCant) txtCant.innerText = `${cant} ${cant === 1 ? 'producto' : 'productos'} en pedido`;
+    if (txtTotal) txtTotal.innerText = `$${total.toFixed(2)}`;
+    if (txtRes) {
+      const nombres = Object.values(carrito).slice(0, 2).map(i => i.nombre).join(' + ');
+      txtRes.innerText = `${nombres}${Object.keys(carrito).length > 2 ? '...' : ''} • Pago móvil / Divisas`;
+    }
+  } else {
+    barra.classList.add('hidden');
+  }
+}
+
+function crearTarjetaViveresHTML(item) {
+  const estaAgotado = item.disponible === false;
+  const precioNum = 0;
+  const esConsultar = true;
+  const meta = typeof obtenerMetadataViveres === 'function'
+    ? obtenerMetadataViveres(item)
+    : { grupo: 'harinas_granos', etiqueta: 'VÍVERES', presentacion: 'Unidad', badgeCfg: null };
+  const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
+
+  const badgeHTML = meta.badgeCfg
+    ? `<span class="absolute top-2 left-2 z-10 text-[9px] font-bold px-2 py-0.5 rounded-full border ${meta.badgeCfg.clase}">
+         ${meta.badgeCfg.texto}
+       </span>`
+    : '';
+
+  const precioHTML = esConsultar
+    ? `<span class="text-[11px] font-extrabold text-[#0B1B3D]">Consultar</span>`
+    : `<span class="text-sm font-extrabold text-[#0B1B3D]">$${precioNum.toFixed(2)}</span>`;
+
+  let controlHTML = '';
+  if (estaAgotado) {
+    controlHTML = `<span class="text-[9px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">Agotado</span>`;
+  } else if (cantEnCarrito > 0) {
+    controlHTML = `
+      <div onclick="event.stopPropagation()" class="flex items-center bg-[#FF4B3A] text-white rounded-full shadow-glow-coral px-1.5 py-0.5 gap-1.5">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-black/10 active:scale-90 transition">
+          <i class="ph-bold ph-minus text-[10px]"></i>
+        </button>
+        <span class="text-[11px] font-black min-w-[10px] text-center">${cantEnCarrito}</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar cantidad" class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-black/10 active:scale-90 transition">
+          <i class="ph-bold ph-plus text-[10px]"></i>
+        </button>
+      </div>`;
+  } else {
+    controlHTML = `
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Añadir ${item.nombre}" class="w-7 h-7 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center active:scale-90 hover:bg-[#E03E2E] transition shadow-sm">
+        <i class="ph-bold ph-plus text-xs"></i>
+      </button>`;
+  }
+
+  return `
+    <article class="item-producto bg-white rounded-2xl p-3 shadow-[0_8px_24px_-4px_rgba(11,27,61,0.08),0_2px_6px_-2px_rgba(11,27,61,0.04)] border border-slate-100/80 flex flex-col justify-between relative group hover:border-slate-200 transition cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.grupo}" onclick="puyarProductoAgregar('${item.id}', event)">
+      ${badgeHTML}
+      <div class="w-full h-28 bg-slate-50 rounded-xl mb-2 flex items-center justify-center p-2 overflow-hidden">
+        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="object-contain h-full w-full rounded-lg mix-blend-multiply group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+      </div>
+      <div class="flex-1 flex flex-col justify-between">
+        <div>
+          <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block truncate">${meta.etiqueta}</span>
+          <h3 class="text-xs font-bold text-slate-800 line-clamp-2 leading-tight mt-0.5">${item.nombre}</h3>
+          <span class="text-[11px] text-slate-500 font-medium block mt-0.5">${meta.presentacion}</span>
+        </div>
+        <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-100">
+          ${precioHTML}
+          ${controlHTML}
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderizarSeccionViveres() {
+  const grid = document.getElementById('grid-viveres');
+  if (!grid || !productos.viveres) return;
+
+  const fuente = filtroViveresActual === 'limpieza'
+    ? (productos.limpieza || [])
+    : productos.viveres;
+
+  const filtrados = fuente.filter(item => {
+    if (item.eliminado) return false;
+    if (filtroViveresActual === 'todos' || filtroViveresActual === 'limpieza') return true;
+    const meta = typeof obtenerMetadataViveres === 'function' ? obtenerMetadataViveres(item) : { grupo: 'harinas_granos' };
+    return meta.grupo === filtroViveresActual;
+  });
+
+  if (filtrados.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-2 text-center py-10 bg-white rounded-2xl border border-slate-100 shadow-subtle-card space-y-1.5">
+        <i class="ph-bold ph-package text-3xl text-slate-300"></i>
+        <p class="text-xs font-bold text-slate-600">No hay productos en esta categoría</p>
+      </div>
+    `;
+  } else {
+    grid.innerHTML = filtrados.map(crearTarjetaViveresHTML).join('');
+  }
+  actualizarBarraCarritoViveres();
+}
+
+function seleccionarFiltroViveres(grupo) {
+  const mapaAlias = {
+    harinas: 'harinas_granos',
+    granos: 'harinas_granos',
+    pastas: 'pastas_enlatados',
+    lacteos: 'lacteos_huevos'
+  };
+  filtroViveresActual = mapaAlias[grupo] || grupo || 'todos';
+
+  document.querySelectorAll('.btn-sub-viveres').forEach(btn => {
+    btn.className = "btn-sub-viveres flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-[#505E83] hover:text-[#0B1B3D] text-xs font-semibold border border-slate-100 shadow-subtle-card whitespace-nowrap active:scale-95 transition";
+  });
+  const btnSel = document.getElementById(`sub-viveres-${filtroViveresActual}`);
+  if (btnSel) {
+    btnSel.className = "btn-sub-viveres flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0B1B3D] text-white text-xs font-bold tracking-tight shadow-sm whitespace-nowrap active:scale-95 transition";
+  }
+  renderizarSeccionViveres();
+}
+window.seleccionarFiltroViveres = seleccionarFiltroViveres;
+
+function actualizarBarraCarritoViveres() {
+  const barra = document.getElementById('viveres-barra-carrito');
+  const dot = document.getElementById('viveres-header-dot');
+  const { total, cant } = calcularTotal();
+
+  if (dot) {
+    if (cant > 0) dot.classList.remove('hidden');
+    else dot.classList.add('hidden');
+  }
+
+  if (!barra) return;
+  if (seccionActual === 'viveres' && cant > 0) {
+    barra.classList.remove('hidden');
+    const badgeEl = document.getElementById('viveres-cart-badge');
+    const countEl = document.getElementById('viveres-cart-count');
+    const totalEl = document.getElementById('viveres-cart-total');
+    if (badgeEl) badgeEl.innerText = cant;
+    if (countEl) countEl.innerText = `${cant} ${cant === 1 ? 'vívere' : 'víveres'} en canasta`;
+    if (totalEl) totalEl.innerText = `$${total.toFixed(2)}`;
+  } else {
+    barra.classList.add('hidden');
+  }
+}
+
+function crearTarjetaCarnesHTML(item) {
+  const estaAgotado = item.disponible === false;
+  const precioNum = 0;
+  const esConsultar = true;
+  const meta = typeof obtenerMetadataCarnes === 'function'
+    ? obtenerMetadataCarnes(item)
+    : { sub: 'res', tagTexto: 'RES', tagClase: 'bg-red-600/90 text-white', desc: 'Corte fresco', pesoBadge: '1 kg' };
+  const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
+
+  let bloqueBottom = '';
+  if (estaAgotado) {
+    bloqueBottom = `
+      <div class="mt-3 pt-2 flex items-center justify-between">
+        <span class="text-xs font-bold text-slate-400 line-through">$${precioNum.toFixed(2)}</span>
+        <span class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1 rounded-xl text-[10px] border border-rose-200">Agotado</span>
+      </div>`;
+  } else if (item.esGranel) {
+    const defGranel = item.defGranel || 500;
+    const minGranel = item.minGranel || 200;
+    const maxGranel = item.maxGranel || 3000;
+    const pasoGranel = item.pasoGranel || 100;
+    const labelPeso = defGranel >= 1000 ? `${(defGranel / 1000).toFixed(1)} kg` : `${defGranel} g`;
+    const minLabel = minGranel >= 1000 ? `${(minGranel / 1000).toFixed(1)}kg` : `${minGranel}g`;
+    const maxLabel = maxGranel >= 1000 ? `${(maxGranel / 1000).toFixed(1)}kg` : `${maxGranel}g`;
+    const precioInicial = (precioNum * defGranel) / 1000;
+
+    bloqueBottom = `
+      <div class="mt-3 pt-2 flex flex-col gap-2">
+        <div class="bg-slate-100 p-2 rounded-xl flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-semibold text-[#64748B]">Peso:</span>
+            <span class="text-[11px] font-extrabold text-[#111827] px-1.5 py-0.5 bg-white rounded-md shadow-sm" id="label-gramos-${item.id}">${labelPeso}</span>
+          </div>
+          <input type="range" id="slider-${item.id}" min="${minGranel}" max="${maxGranel}" step="${pasoGranel}" value="${defGranel}" oninput="actualizarSliderGranel('${item.id}')" onclick="event.stopPropagation()" class="weight-slider w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#FF4B3A] outline-none">
+          <div class="flex items-center justify-between text-[8px] text-slate-400 font-medium px-0.5">
+            <span>${minLabel}</span><span>${maxLabel}</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-between mt-0.5">
+          <div class="flex flex-col">
+            <span class="text-[9px] text-[#64748B] font-semibold leading-none">Total aprox:</span>
+            <span class="text-sm font-extrabold text-[#FF4B3A] tracking-tight mt-0.5" id="precio-granel-${item.id}">$${precioInicial.toFixed(2)}</span>
+          </div>
+          <button type="button" onclick="agregarGranelAlCarrito('${item.id}'); event.stopPropagation();" class="btn-tactil h-8 px-3 rounded-xl bg-[#FF4B3A] hover:bg-[#E53E2F] text-white text-[11px] font-bold flex items-center justify-center gap-1 transition-all shadow-glow-coral">
+            <span class="material-symbols-outlined text-[15px]">shopping_bag</span>
+            <span>Pedir</span>
+          </button>
+        </div>
+      </div>`;
+  } else {
+    const precioTxt = esConsultar
+      ? `<span class="text-xs font-extrabold text-[#0B1E36]">Consultar</span>`
+      : `<span class="text-sm font-extrabold text-[#FF4B3A] tracking-tight">$${precioNum.toFixed(2)}</span>`;
+
+    const accionBtn = cantEnCarrito > 0
+      ? `<div onclick="event.stopPropagation()" class="flex items-center bg-[#FF4B3A] text-white rounded-xl shadow-glow-coral px-1.5 py-1 gap-1.5">
+           <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">-</button>
+           <span class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
+           <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">+</button>
+         </div>`
+      : `<button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" class="btn-tactil h-8 px-3 rounded-xl bg-[#FF4B3A] hover:bg-[#E53E2F] text-white text-[11px] font-bold flex items-center justify-center gap-1 transition-all shadow-glow-coral">
+           <span class="material-symbols-outlined text-[15px]">shopping_bag</span>
+           <span>Pedir</span>
+         </button>`;
+
+    bloqueBottom = `
+      <div class="mt-3 pt-2 flex items-center justify-between gap-1.5 border-t border-slate-100">
+        <div class="flex flex-col">
+          <span class="text-[9px] text-[#64748B] font-semibold leading-none">Precio:</span>
+          <div class="mt-0.5">${precioTxt}</div>
+        </div>
+        ${accionBtn}
+      </div>`;
+  }
+
+  return `
+    <div class="item-producto bg-white rounded-2xl p-2.5 shadow-subtle-card flex flex-col justify-between hover:shadow-hover-card transition-all group border border-[#EEF2F6] cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
+      <div>
+        <div class="relative w-full h-32 rounded-xl overflow-hidden mb-2.5 bg-slate-100 flex items-center justify-center">
+          <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+          <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md ${meta.tagClase} backdrop-blur-sm text-[9px] font-black uppercase tracking-wider">
+            ${meta.tagTexto}
+          </span>
+          <span id="badge-peso-${item.id}" class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md bg-[#0B1E36]/80 text-[10px] font-bold text-white">
+            ${meta.pesoBadge}
+          </span>
+        </div>
+        <h4 class="text-xs font-bold text-[#111827] line-clamp-2 leading-snug">${item.nombre}</h4>
+        <p class="text-[10px] text-[#64748B] font-medium mt-0.5 truncate">${meta.desc}</p>
+      </div>
+      ${bloqueBottom}
+    </div>
+  `;
+}
+
+function renderizarSeccionCarnes() {
+  const grid = document.getElementById('grid-carnes');
+  if (!grid) return;
+
+  const todosCarnes = [
+    ...(productos.carnes || []),
+    ...(productos.charcuteria || [])
+  ];
+
+  const inp = document.getElementById('meat-search');
+  const q = normalizarTexto(inp ? inp.value : '');
+
+  const filtrados = todosCarnes.filter(item => {
+    if (item.eliminado) return false;
+    const meta = typeof obtenerMetadataCarnes === 'function' ? obtenerMetadataCarnes(item) : { sub: 'res', esCombo: false, catOrig: 'carnes' };
+    let matchSub = true;
+    if (filtroCarnesActual === 'combos') {
+      matchSub = !!meta.esCombo;
+    } else if (filtroCarnesActual === 'charcuteria') {
+      matchSub = meta.sub === 'charcuteria' || meta.catOrig === 'charcuteria';
+    } else if (filtroCarnesActual !== 'todos') {
+      matchSub = meta.sub === filtroCarnesActual;
+    }
+    const matchBusq = !q || normalizarTexto(item.nombre).includes(q);
+    return matchSub && matchBusq;
+  });
+
+  const titEl = document.getElementById('titulo-grid-carnes');
+  const titulos = {
+    todos: 'Cortes Frescos del Día',
+    res: 'Carne de Res Seleccionada',
+    pollo: 'Pollo y Aves Frescas',
+    cerdo: 'Cortes de Cochino / Cerdo',
+    charcuteria: 'Charcutería & Quesos',
+    combos: 'Especial Parrilla y Combos'
+  };
+  if (titEl) titEl.innerText = titulos[filtroCarnesActual] || 'Cortes Frescos del Día';
+
+  if (filtrados.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-2 text-center py-10 bg-white rounded-2xl border border-[#EEF2F6] shadow-subtle-card space-y-1.5">
+        <span class="material-symbols-outlined text-3xl text-slate-300">set_meal</span>
+        <p class="text-xs font-bold text-slate-600">No encontramos ese corte o producto</p>
+        <p class="text-[10px] text-slate-400">Prueba con otro filtro o búsqueda</p>
+      </div>
+    `;
+  } else {
+    grid.innerHTML = filtrados.map(crearTarjetaCarnesHTML).join('');
+  }
+  actualizarBarraCarritoCarnes();
+}
+
+function seleccionarFiltroCarnes(sub) {
+  filtroCarnesActual = sub || 'todos';
+  document.querySelectorAll('.pill-carne').forEach(btn => {
+    btn.className = "pill-carne shrink-0 px-4 py-2 rounded-full bg-white text-[#64748B] hover:text-[#111827] text-xs font-semibold shadow-sm flex items-center gap-1.5 active:scale-95 transition-transform";
+    const ic = btn.querySelector('.material-symbols-outlined');
+    if (ic) ic.style.fontVariationSettings = "'FILL' 0";
+  });
+  const btnAct = document.getElementById(`pill-carne-${filtroCarnesActual}`);
+  if (btnAct) {
+    btnAct.className = "pill-carne shrink-0 px-4 py-2 rounded-full bg-[#0B1E36] text-white text-xs font-bold shadow-sm flex items-center gap-1.5 active:scale-95 transition-transform";
+    const ic = btnAct.querySelector('.material-symbols-outlined');
+    if (ic) ic.style.fontVariationSettings = "'FILL' 1";
+  }
+  renderizarSeccionCarnes();
+}
+window.seleccionarFiltroCarnes = seleccionarFiltroCarnes;
+
+function filtrarCarnes() {
+  renderizarSeccionCarnes();
+}
+window.filtrarCarnes = filtrarCarnes;
+
+function actualizarBarraCarritoCarnes() {
+  const barra = document.getElementById('carnes-barra-carrito');
+  if (!barra) return;
+  const { total, cant } = calcularTotal();
+
+  if ((seccionActual === 'carnes' || seccionActual === 'charcuteria') && cant > 0) {
+    barra.classList.remove('hidden');
+    const badgeEl = document.getElementById('carnes-cart-badge');
+    const countEl = document.getElementById('carnes-cart-count');
+    const totalEl = document.getElementById('carnes-cart-total');
+    if (badgeEl) badgeEl.innerText = cant;
+    if (countEl) countEl.innerText = `${cant} ${cant === 1 ? 'producto' : 'productos'} en pedido`;
+    if (totalEl) totalEl.innerText = `$${total.toFixed(2)}`;
+  } else {
+    barra.classList.add('hidden');
   }
 }
 
@@ -359,49 +1467,8 @@ function renderizarCatalogo(forzarTodas = false) {
 
 let tiendaAbiertaActualId = null;
 
-function renderizarLocalesComerciales() {
-  const grid = document.getElementById('grid-locales-comerciales');
-  if (!grid) return;
-  grid.innerHTML = "";
-
-  Object.keys(infoLocales).forEach(tid => {
-    const loc = infoLocales[tid];
-    if (loc.eliminado) return;
-    const idLocal = loc.id || tid;
-    grid.innerHTML += `
-      <button onclick="abrirModalLocal('${idLocal}')" class="btn-tactil group bg-slate-900/90 border border-slate-800 hover:border-accent-yellow p-3 rounded-[24px] flex flex-col items-center text-center gap-2 shadow-lg backdrop-blur-md transition-all">
-        <div class="w-16 h-16 rounded-2xl overflow-hidden bg-slate-950 border border-slate-700 p-1 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-          <img src="${loc.logo || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${loc.nombre}" class="w-full h-full object-cover rounded-xl" onerror="this.onerror=null; this.src='img/logo.jfif';">
-        </div>
-        <div>
-          <h4 class="text-xs font-black text-white leading-tight line-clamp-1">${loc.nombre}</h4>
-          <p class="text-[10px] text-accent-yellow font-bold leading-tight mt-0.5 line-clamp-1">${loc.sub || 'Comercio Asociado'}</p>
-        </div>
-        <span class="text-[9px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">Ver Menú ↗</span>
-      </button>
-    `;
-  });
-  if (window.lucide) lucide.createIcons();
-}
-
-function abrirModalLocal(localId) {
-  tiendaAbiertaActualId = localId;
-  const loc = infoLocales[localId];
-  if (!loc || loc.eliminado) return;
-
-  const titEl = document.getElementById('titulo-modal-local');
-  const subEl = document.getElementById('sub-modal-local');
-  const imgEl = document.getElementById('img-modal-local');
-  if (titEl) titEl.innerText = loc.nombre;
-  if (subEl) subEl.innerText = loc.sub || 'Menú Especial';
-  if (imgEl) imgEl.src = loc.logo || 'img/logo.jfif';
-
-  const contenedor = document.getElementById('grid-modal-productos-local');
-  if (!contenedor) return;
-  contenedor.innerHTML = "";
-
+function obtenerPlatosDeLocal(localId) {
   const mapaPlatosTienda = {};
-
   (productos.comida || []).filter(p => (p.local === localId || p.tiendaId === localId)).forEach(p => {
     mapaPlatosTienda[p.id] = { ...p, tiendaId: localId };
   });
@@ -421,41 +1488,570 @@ function abrirModalLocal(localId) {
       }
     });
   }
+  return Object.values(mapaPlatosTienda);
+}
 
-  const listaPlatos = Object.values(mapaPlatosTienda);
-  if (listaPlatos.length === 0) {
-    contenedor.innerHTML = `
-      <div class="col-span-2 text-center py-8 text-slate-400">
-        <i data-lucide="utensils" class="w-8 h-8 mx-auto mb-2 opacity-40"></i>
-        <p class="text-xs font-semibold">No hay platos disponibles por el momento.</p>
+function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
+  const estaAgotado = item.disponible === false;
+  const precioNum = 0;
+  const esConsultar = true;
+  const meta = typeof obtenerMetadataPlatoComida === 'function'
+    ? obtenerMetadataPlatoComida(item)
+    : { sub: 'especial', desc: 'Preparado al momento con ingredientes frescos.', notaPie: 'Entrega térmica asegurada' };
+  const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
+
+  let badgeHTML = '';
+  if (estaAgotado) {
+    badgeHTML = `<span class="absolute top-1.5 left-1.5 bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-sm">AGOTADO</span>`;
+  } else if (item.badge) {
+    const badgeColor = (item.badge === 'TOP' || item.badge === 'DESTACADO' || item.badge === 'POPULAR') ? 'bg-[#FF4B3A]' : 'bg-[#0B1B3D]';
+    badgeHTML = `<span class="absolute top-1.5 left-1.5 ${badgeColor} text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-sm">${item.badge}</span>`;
+  }
+
+  const loc = item.tiendaId && infoLocales[item.tiendaId] ? infoLocales[item.tiendaId] : null;
+  const localTagHTML = (mostrarLocal && loc)
+    ? `<span class="text-[10px] font-bold text-[#FF4B3A] block truncate mb-0.5">${loc.nombre}</span>`
+    : '';
+
+  const precioHTML = estaAgotado
+    ? `<span class="text-[14px] font-black text-slate-400 line-through">$${precioNum.toFixed(2)}</span>`
+    : esConsultar
+      ? `<span class="text-[13px] font-black text-[#0B1B3D]">Consultar</span>`
+      : `<span class="text-[15px] font-black text-[#0B1B3D]">$${precioNum.toFixed(2)}</span>`;
+
+  let controlHTML = '';
+  if (estaAgotado) {
+    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1 rounded-xl text-[10px] border border-rose-200">Agotado</span>`;
+  } else if (cantEnCarrito > 0) {
+    controlHTML = `
+      <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+        <button type="button" onclick="openCustomizer('${item.id}')" title="Agregar nota" class="w-7 h-7 rounded-lg bg-[#F1F3FF] text-[#505E83] hover:text-[#FF4B3A] flex items-center justify-center active:scale-90 transition">
+          <span class="material-symbols-outlined text-[15px]">tune</span>
+        </button>
+        <div class="flex items-center bg-[#FF4B3A] text-white rounded-xl shadow-sm px-1.5 py-1 gap-1.5">
+          <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">-</button>
+          <span class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
+          <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">+</button>
+        </div>
+      </div>`;
+  } else {
+    controlHTML = `
+      <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+        <button type="button" onclick="openCustomizer('${item.id}')" title="Personalizar" class="w-8 h-8 rounded-xl bg-[#F1F3FF] hover:bg-slate-200 text-[#505E83] flex items-center justify-center active:scale-90 transition">
+          <span class="material-symbols-outlined text-[16px]">tune</span>
+        </button>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" class="bg-[#FF4B3A] hover:bg-[#E63928] text-white px-3 py-1.5 rounded-xl font-bold text-[12px] flex items-center gap-1 shadow-sm active:scale-95 transition-all">
+          <span class="material-symbols-outlined text-[15px]">add</span>
+          <span>Pedir</span>
+        </button>
+      </div>`;
+  }
+
+  return `
+    <div onclick="${mostrarLocal && loc ? `abrirModalLocal('${loc.id || item.tiendaId}')` : `puyarProductoAgregar('${item.id}', event)`}" class="bg-white rounded-3xl p-3 shadow-md border border-slate-100 flex gap-3 relative overflow-hidden group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}">
+      <div class="relative w-28 h-28 flex-shrink-0 rounded-2xl overflow-hidden shadow-inner bg-slate-100">
+        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        ${badgeHTML}
+      </div>
+      <div class="flex-1 flex flex-col justify-between min-w-0">
+        <div>
+          ${localTagHTML}
+          <h4 class="text-[14px] font-black text-[#0B1B3D] leading-snug truncate">${item.nombre}</h4>
+          <p class="text-[11px] text-[#505E83] font-medium line-clamp-2 mt-0.5 leading-relaxed">${meta.desc}</p>
+        </div>
+        <div class="flex items-center justify-between mt-2 pt-1 gap-1.5">
+          <div class="min-w-0">
+            ${precioHTML}
+            <span class="text-[10px] text-[#00B862] block font-bold leading-none truncate mt-0.5">${meta.notaPie}</span>
+          </div>
+          ${controlHTML}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderizarLocalesComerciales() {
+  const grid = document.getElementById('grid-locales-comerciales');
+  if (!grid) return;
+  grid.innerHTML = "";
+
+  const inpBusq = document.getElementById('inputBusquedaComida');
+  const q = normalizarTexto(inpBusq ? inpBusq.value : '');
+
+  const todosLocales = Object.keys(infoLocales)
+    .map(tid => ({ ...infoLocales[tid], id: infoLocales[tid].id || tid }))
+    .filter(loc => !loc.eliminado);
+
+  const filtrados = todosLocales.filter(loc => {
+    const meta = typeof obtenerMetadataLocalComida === 'function' ? obtenerMetadataLocalComida(loc) : { cat: 'hamburguesas', tag: '', direccion: '' };
+    const platos = obtenerPlatosDeLocal(loc.id);
+
+    let matchCat = filtroComidaActual === 'todo' || meta.cat === filtroComidaActual;
+    if (!matchCat && platos.length > 0) {
+      matchCat = platos.some(p => {
+        const pm = typeof obtenerMetadataPlatoComida === 'function' ? obtenerMetadataPlatoComida(p) : { sub: '' };
+        return pm.sub === filtroComidaActual || (filtroComidaActual === 'pollo' && pm.sub === 'acompanantes');
+      });
+    }
+
+    let matchBusq = !q ||
+      normalizarTexto(loc.nombre).includes(q) ||
+      normalizarTexto(loc.sub).includes(q) ||
+      normalizarTexto(meta.tag).includes(q);
+    if (!matchBusq && platos.length > 0) {
+      matchBusq = platos.some(p => normalizarTexto(p.nombre).includes(q));
+    }
+
+    return matchCat && matchBusq;
+  });
+
+  const txtVerTodos = document.getElementById('txt-ver-todos-comida');
+  if (txtVerTodos) {
+    txtVerTodos.innerText = verTodosLocalesComida
+      ? 'Ver carrusel'
+      : `Ver todos (${todosLocales.length})`;
+  }
+
+  if (verTodosLocalesComida) {
+    grid.className = "grid grid-cols-2 gap-3 py-1";
+  } else {
+    grid.className = "w-full overflow-x-auto no-scrollbar -mx-4 px-4 flex gap-3 py-1";
+  }
+
+  if (filtrados.length === 0) {
+    grid.className = "w-full py-4";
+    grid.innerHTML = `
+      <div class="text-center py-8 bg-white rounded-2xl border border-slate-200/70 shadow-sm space-y-1.5">
+        <span class="material-symbols-outlined text-3xl text-slate-300">storefront</span>
+        <p class="text-xs font-bold text-slate-600">No encontramos locales con ese filtro</p>
+        <p class="text-[10px] text-slate-400">Toca "Todos" para ver todos los restaurantes disponibles</p>
       </div>
     `;
   } else {
-    contenedor.innerHTML = listaPlatos.map(crearTarjetaProductoHTML).join('');
+    filtrados.forEach(loc => {
+      const idLocal = loc.id;
+      const meta = typeof obtenerMetadataLocalComida === 'function' ? obtenerMetadataLocalComida(loc) : { portada: loc.logo, direccion: loc.sub, rating: '4.9', tag: '🍔 Comida Rápida', disponible: true };
+      const anchoCard = verTodosLocalesComida ? 'w-full' : 'w-60 flex-shrink-0';
+      const estadoBadge = meta.disponible
+        ? `<span class="absolute top-2 left-2 bg-[#0B1B3D]/90 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Disponible</span>`
+        : `<span class="absolute top-2 left-2 bg-rose-600/90 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-0.5 rounded-md">Cerrado</span>`;
+
+      grid.innerHTML += `
+        <button type="button" onclick="abrirModalLocal('${idLocal}')" class="${anchoCard} btn-tactil bg-white rounded-2xl p-3 shadow-sm border border-slate-200/70 hover:shadow-md transition-all relative flex flex-col justify-between text-left group">
+          <div class="w-full">
+            <div class="relative w-full h-28 rounded-xl overflow-hidden bg-slate-100">
+              <img alt="${loc.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" decoding="async" src="${meta.portada}" onerror="this.onerror=null; this.src='${loc.logo || 'img/logo.jfif'}';">
+              <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+              ${estadoBadge}
+              <span class="absolute top-2 right-2 bg-white/95 backdrop-blur-sm text-[#141C2A] text-[10px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-sm">
+                <span class="material-symbols-outlined text-[12px] text-amber-500" style="font-variation-settings: 'FILL' 1;">star</span> ${meta.rating}
+              </span>
+              <div class="absolute bottom-2 left-2 right-2 flex items-center gap-1.5">
+                <span class="bg-white/20 backdrop-blur-md text-white text-[10px] font-semibold px-2 py-0.5 rounded-full border border-white/20 truncate">
+                  ${meta.tag}
+                </span>
+              </div>
+            </div>
+            <div class="mt-2.5">
+              <div class="flex items-center justify-between gap-1">
+                <h3 class="text-[14px] font-bold text-[#141C2A] truncate">${loc.nombre}</h3>
+                <span class="material-symbols-outlined text-[#FF4B3A] text-[16px] shrink-0" style="font-variation-settings: 'FILL' 1;">verified</span>
+              </div>
+              <p class="text-[11px] text-[#505E83] truncate mt-0.5">${meta.direccion}</p>
+            </div>
+          </div>
+        </button>
+      `;
+    });
   }
 
-  document.getElementById('modal-productos-local').classList.remove('hidden');
+  renderizarPlatosComidaRapida();
+  actualizarBarraCarritoComida();
+}
+
+function renderizarPlatosComidaRapida() {
+  const gridPlatos = document.getElementById('grid-platos-comida');
+  if (!gridPlatos) return;
+
+  const inpBusq = document.getElementById('inputBusquedaComida');
+  const q = normalizarTexto(inpBusq ? inpBusq.value : '');
+
+  let todosPlatos = [];
+  Object.keys(infoLocales).forEach(tid => {
+    const loc = infoLocales[tid];
+    if (!loc || loc.eliminado) return;
+    todosPlatos = todosPlatos.concat(obtenerPlatosDeLocal(loc.id || tid));
+  });
+
+  const filtrados = todosPlatos.filter(p => {
+    const pm = typeof obtenerMetadataPlatoComida === 'function' ? obtenerMetadataPlatoComida(p) : { sub: '' };
+    const matchCat = filtroComidaActual === 'todo' || pm.sub === filtroComidaActual || (filtroComidaActual === 'pollo' && pm.sub === 'acompanantes');
+    const matchBusq = !q || normalizarTexto(p.nombre).includes(q) || normalizarTexto(pm.desc).includes(q);
+    return matchCat && matchBusq;
+  });
+
+  if (filtrados.length === 0) {
+    gridPlatos.innerHTML = `
+      <div class="text-center py-6 bg-white rounded-2xl border border-slate-100 shadow-sm">
+        <p class="text-xs font-bold text-slate-600">No hay platos para esa búsqueda</p>
+      </div>
+    `;
+  } else {
+    gridPlatos.innerHTML = filtrados.map(p => crearTarjetaPlatoComidaHTML(p, true)).join('');
+  }
+}
+
+function seleccionarFiltroComida(sub) {
+  filtroComidaActual = sub || 'todo';
+  document.querySelectorAll('.pill-comida').forEach(btn => {
+    btn.className = "pill-comida flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12px] font-semibold bg-white text-[#505E83] shadow-sm border border-slate-200/70 flex-shrink-0 hover:border-[#FF4B3A]/40 active:scale-95 transition-all";
+  });
+  const btnAct = document.getElementById(`pill-comida-${filtroComidaActual}`);
+  if (btnAct) {
+    btnAct.className = "pill-comida flex items-center gap-1.5 px-4 py-2 rounded-full text-[12px] font-bold bg-[#0B1B3D] text-white shadow-sm flex-shrink-0 active:scale-95 transition-all";
+  }
+  renderizarLocalesComerciales();
+}
+window.seleccionarFiltroComida = seleccionarFiltroComida;
+
+function filtrarComidaRapida() {
+  renderizarLocalesComerciales();
+}
+window.filtrarComidaRapida = filtrarComidaRapida;
+
+function toggleVerTodosLocales() {
+  verTodosLocalesComida = !verTodosLocalesComida;
+  renderizarLocalesComerciales();
+}
+window.toggleVerTodosLocales = toggleVerTodosLocales;
+
+function abrirModalLocal(localId) {
+  tiendaAbiertaActualId = localId;
+  const loc = infoLocales[localId];
+  if (!loc || loc.eliminado) return;
+
+  const meta = typeof obtenerMetadataLocalComida === 'function'
+    ? obtenerMetadataLocalComida(loc)
+    : { portada: loc.logo || 'img/logo.jfif', logo: loc.logo || 'img/logo.jfif', direccion: loc.sub || 'Nirgua Centro', tiempo: '15-25 min', tarifa: '$1.00', horario: 'Abierto' };
+
+  const headerPrincipal = document.getElementById('header-principal');
+  const headerBebidas = document.getElementById('header-bebidas');
+  const headerViveres = document.getElementById('header-viveres');
+  const headerCarnes = document.getElementById('header-carnes');
+  const headerComida = document.getElementById('header-comida');
+  const headerLocal = document.getElementById('header-local-comida');
+  const headerTransporte = document.getElementById('header-transporte');
+  const headerFarmacia = document.getElementById('header-farmacia');
+  const headerFerreteria = document.getElementById('header-ferreteria');
+  const headerPanaderia = document.getElementById('header-panaderia');
+  const mainCat = document.getElementById('main-catalogo');
+  const navInferior = document.getElementById('barra-inferior-cliente');
+
+  if (headerPrincipal) headerPrincipal.classList.add('hidden');
+  if (headerBebidas) headerBebidas.classList.add('hidden');
+  if (headerViveres) headerViveres.classList.add('hidden');
+  if (headerCarnes) headerCarnes.classList.add('hidden');
+  if (headerComida) headerComida.classList.add('hidden');
+  if (headerTransporte) headerTransporte.classList.add('hidden');
+  if (headerFarmacia) headerFarmacia.classList.add('hidden');
+  if (headerFerreteria) headerFerreteria.classList.add('hidden');
+  if (headerPanaderia) headerPanaderia.classList.add('hidden');
+  if (headerLocal) headerLocal.classList.remove('hidden');
+  if (navInferior) navInferior.classList.add('hidden');
+
+  const bannerPromo = document.getElementById('banner-promo-delivery-gratis');
+  const homePills = document.getElementById('home-filter-pills');
+  const btnVolverCat = document.getElementById('btn-volver-categorias');
+  const btnNoLoVes = document.getElementById('btn-no-lo-ves');
+  const widgetFlotante = document.getElementById('widget-total-flotante');
+  if (bannerPromo) bannerPromo.classList.add('hidden');
+  if (homePills) homePills.classList.add('hidden');
+  if (btnVolverCat) btnVolverCat.classList.add('hidden');
+  if (btnNoLoVes) btnNoLoVes.classList.add('hidden');
+  if (widgetFlotante) widgetFlotante.classList.add('hidden');
+  if (mainCat) {
+    mainCat.classList.remove('-mt-3.5');
+    mainCat.classList.add('pt-2');
+    mainCat.scrollTop = 0;
+  }
+
+  document.getElementById('menu-principal-servicios').classList.add('hidden');
+  document.getElementById('contenedor-seccion-activa').classList.remove('hidden');
+  document.querySelectorAll('.seccion-target').forEach(el => {
+    el.classList.add('hidden');
+    el.classList.remove('flex');
+  });
+
+  const vistaLocal = document.getElementById('vista-local-comida');
+  if (vistaLocal) {
+    vistaLocal.classList.remove('hidden');
+    vistaLocal.classList.add('flex');
+  }
+
+  const coverEl = document.getElementById('local-hero-cover');
+  const logoEl = document.getElementById('local-hero-logo');
+  const nomEl = document.getElementById('local-hero-nombre');
+  const dirEl = document.getElementById('local-hero-direccion-txt');
+  const tiempoEl = document.getElementById('local-metric-tiempo');
+  const tarifaEl = document.getElementById('local-metric-tarifa');
+  const horarioEl = document.getElementById('local-metric-horario');
+  const inpBusqLocal = document.getElementById('inputBusquedaLocal');
+  const titMenuEl = document.getElementById('local-menu-titulo');
+
+  if (coverEl) coverEl.style.backgroundImage = `url("${meta.portada}")`;
+  if (logoEl) logoEl.src = meta.logo;
+  if (nomEl) nomEl.innerText = loc.nombre;
+  if (dirEl) dirEl.innerText = meta.direccion;
+  if (tiempoEl) tiempoEl.innerText = meta.tiempo;
+  if (tarifaEl) tarifaEl.innerText = meta.tarifa;
+  if (horarioEl) horarioEl.innerText = meta.horario;
+  if (inpBusqLocal) {
+    inpBusqLocal.value = '';
+    inpBusqLocal.placeholder = `Buscar en el menú de ${loc.nombre}...`;
+  }
+  if (titMenuEl) titMenuEl.innerText = `Favoritos de ${loc.nombre}`;
+
+  actualizarIconoFavoritoLocal();
+
+  filtroCategoriaLocalActual = 'populares';
+  renderizarCategoriasLocal(localId);
+  renderizarMenuLocalActual();
+  actualizarBarraCarritoComida();
   if (window.lucide) lucide.createIcons();
 }
 
 function cerrarModalLocal() {
   tiendaAbiertaActualId = null;
-  document.getElementById('modal-productos-local').classList.add('hidden');
+  cerrarCustomizer();
+  const vistaLocal = document.getElementById('vista-local-comida');
+  if (vistaLocal) {
+    vistaLocal.classList.add('hidden');
+    vistaLocal.classList.remove('flex');
+  }
+  const navInferior = document.getElementById('barra-inferior-cliente');
+  if (navInferior) navInferior.classList.remove('hidden');
+  cambiarSeccion('comida');
+}
+
+function actualizarIconoFavoritoLocal() {
+  const icon = document.getElementById('local-fav-icon');
+  if (!icon || !tiendaAbiertaActualId) return;
+  const esFav = !!favoritosLocales[tiendaAbiertaActualId];
+  icon.style.fontVariationSettings = esFav ? "'FILL' 1" : "'FILL' 0";
+  icon.classList.toggle('text-[#FF4B3A]', esFav);
+  icon.classList.toggle('text-white', !esFav);
+}
+
+function toggleFavoritoLocal() {
+  if (!tiendaAbiertaActualId) return;
+  if (favoritosLocales[tiendaAbiertaActualId]) {
+    delete favoritosLocales[tiendaAbiertaActualId];
+    mostrarToast("Eliminado de tus locales favoritos", "Favoritos", "info");
+  } else {
+    favoritosLocales[tiendaAbiertaActualId] = true;
+    mostrarToast("Guardado en tus locales favoritos ❤️", "Favorito", "success");
+  }
+  try {
+    localStorage.setItem('pedidosflash_fav_locales', JSON.stringify(favoritosLocales));
+  } catch (e) {}
+  actualizarIconoFavoritoLocal();
+}
+window.toggleFavoritoLocal = toggleFavoritoLocal;
+
+function renderizarCategoriasLocal(localId) {
+  const cont = document.getElementById('local-categorias-pills');
+  if (!cont) return;
+
+  const platos = obtenerPlatosDeLocal(localId);
+  const subSet = new Set();
+  platos.forEach(p => {
+    const pm = typeof obtenerMetadataPlatoComida === 'function' ? obtenerMetadataPlatoComida(p) : { sub: 'especial' };
+    if (pm.sub) subSet.add(pm.sub);
+  });
+
+  const etiquetasCat = {
+    populares: '🔥 Populares',
+    combos: 'Combos Familiares',
+    hamburguesas: 'Hamburguesas',
+    pizzas: 'Pizzas',
+    perros: 'Perros & Pepitos',
+    cafe: 'Café & Postres',
+    acompanantes: 'Para Acompañar'
+  };
+
+  const listaCats = ['populares', ...Array.from(subSet)];
+  cont.innerHTML = listaCats.map(c => {
+    const activo = filtroCategoriaLocalActual === c;
+    const clase = activo
+      ? 'bg-[#0B1B3D] text-white font-extrabold'
+      : 'bg-white text-[#505E83] font-bold';
+    return `
+      <button type="button" onclick="seleccionarCategoriaLocal('${c}')" class="px-3.5 py-1.5 rounded-full text-[12px] whitespace-nowrap shadow-sm transition-all ${clase}">
+        ${etiquetasCat[c] || c}
+      </button>
+    `;
+  }).join('');
+}
+
+function seleccionarCategoriaLocal(cat) {
+  filtroCategoriaLocalActual = cat || 'populares';
+  if (tiendaAbiertaActualId) renderizarCategoriasLocal(tiendaAbiertaActualId);
+  renderizarMenuLocalActual();
+}
+window.seleccionarCategoriaLocal = seleccionarCategoriaLocal;
+
+function filtrarMenuLocal() {
+  renderizarMenuLocalActual();
+}
+window.filtrarMenuLocal = filtrarMenuLocal;
+
+function limpiarBusquedaLocal() {
+  const inp = document.getElementById('inputBusquedaLocal');
+  if (inp) inp.value = '';
+  renderizarMenuLocalActual();
+}
+window.limpiarBusquedaLocal = limpiarBusquedaLocal;
+
+function renderizarMenuLocalActual() {
+  if (!tiendaAbiertaActualId) return;
+  const contenedor = document.getElementById('grid-productos-local');
+  if (!contenedor) return;
+
+  const platos = obtenerPlatosDeLocal(tiendaAbiertaActualId);
+  const inp = document.getElementById('inputBusquedaLocal');
+  const q = normalizarTexto(inp ? inp.value : '');
+
+  const filtrados = platos.filter(p => {
+    const pm = typeof obtenerMetadataPlatoComida === 'function' ? obtenerMetadataPlatoComida(p) : { sub: '', desc: '' };
+    const matchCat = filtroCategoriaLocalActual === 'populares' || pm.sub === filtroCategoriaLocalActual;
+    const matchBusq = !q || normalizarTexto(p.nombre).includes(q) || normalizarTexto(pm.desc).includes(q);
+    return matchCat && matchBusq;
+  });
+
+  if (filtrados.length === 0) {
+    contenedor.innerHTML = `
+      <div class="text-center py-8 bg-white rounded-3xl border border-slate-100 shadow-sm space-y-1.5">
+        <span class="material-symbols-outlined text-3xl text-slate-300">restaurant_menu</span>
+        <p class="text-xs font-bold text-slate-600">No encontramos platos con ese criterio</p>
+        <p class="text-[10px] text-slate-400">Prueba otra búsqueda o toca "🔥 Populares"</p>
+      </div>
+    `;
+  } else {
+    contenedor.innerHTML = filtrados.map(p => crearTarjetaPlatoComidaHTML(p, false)).join('');
+  }
+}
+
+function openCustomizer(itemId) {
+  const item = mapaProductos[itemId];
+  if (!item) return;
+  if (item.disponible === false) {
+    mostrarToast("Este plato está temporalmente agotado", "Agotado", "error");
+    return;
+  }
+  itemPersonalizarActual = item;
+  const sheet = document.getElementById('customizer-sheet');
+  const title = document.getElementById('sheet-title');
+  const notaInp = document.getElementById('customizer-nota-input');
+  if (title) {
+    const esCatConsultar = item.categoria === 'farmacia' || item.categoria === 'ferreteria';
+    const p = esCatConsultar ? 0 : (parseFloat(item.precioBase) || 0);
+    title.innerText = p > 0 ? `${item.nombre} ($${p.toFixed(2)})` : item.nombre;
+  }
+  if (notaInp) notaInp.value = '';
+  if (sheet) {
+    sheet.classList.remove('hidden');
+    sheet.classList.add('flex');
+    sheet.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+window.openCustomizer = openCustomizer;
+
+function cerrarCustomizer() {
+  itemPersonalizarActual = null;
+  const sheet = document.getElementById('customizer-sheet');
+  if (sheet) {
+    sheet.classList.add('hidden');
+    sheet.classList.remove('flex');
+  }
+}
+window.cerrarCustomizer = cerrarCustomizer;
+
+function agregarNotaRapidaCustomizer(texto) {
+  const inp = document.getElementById('customizer-nota-input');
+  if (!inp) return;
+  const actual = inp.value.trim();
+  if (!actual) inp.value = texto;
+  else if (!actual.toLowerCase().includes(texto.toLowerCase())) inp.value = `${actual}, ${texto}`;
+}
+window.agregarNotaRapidaCustomizer = agregarNotaRapidaCustomizer;
+
+function confirmCustomizedItem() {
+  if (!itemPersonalizarActual) return;
+  const item = itemPersonalizarActual;
+  const notaInp = document.getElementById('customizer-nota-input');
+  const nota = notaInp ? notaInp.value.trim() : '';
+
+  if (nota) {
+    const idConNota = `${item.id}__nota_${normalizarTexto(nota).replace(/\s+/g, '_')}`;
+    agregarAlCarritoDirecto(idConNota, `${item.nombre} (${nota})`, item.precioBase, 1, item.tiendaId || item.local);
+    notificarPromoDelivery(item.nombre);
+  } else {
+    agregarAlCarritoPorId(item.id, 1);
+  }
+  cerrarCustomizer();
+}
+window.confirmCustomizedItem = confirmCustomizedItem;
+
+function actualizarBarraCarritoComida() {
+  const barra = document.getElementById('comida-barra-carrito');
+  const dotComida = document.getElementById('comida-header-dot');
+  const dotLocal = document.getElementById('local-header-dot');
+  const { total, cant } = calcularTotal();
+
+  [dotComida, dotLocal].forEach(d => {
+    if (!d) return;
+    if (cant > 0) d.classList.remove('hidden');
+    else d.classList.add('hidden');
+  });
+
+  if (!barra) return;
+  if ((seccionActual === 'comida' || tiendaAbiertaActualId) && cant > 0) {
+    barra.classList.remove('hidden');
+    if (tiendaAbiertaActualId) {
+      barra.classList.remove('bottom-[76px]');
+      barra.classList.add('bottom-3');
+    } else {
+      barra.classList.remove('bottom-3');
+      barra.classList.add('bottom-[76px]');
+    }
+    const badgeEl = document.getElementById('comida-cart-badge');
+    const countEl = document.getElementById('comida-cart-count');
+    const totalEl = document.getElementById('comida-cart-total');
+    if (badgeEl) badgeEl.innerText = cant;
+    if (countEl) countEl.innerText = `${cant} ${cant === 1 ? 'plato seleccionado' : 'platos seleccionados'}`;
+    if (totalEl) totalEl.innerText = `$${total.toFixed(2)}`;
+  } else {
+    barra.classList.add('hidden');
+  }
 }
 
 function crearTarjetaProductoHTML(item) {
   const estaAgotado = item.disponible === false;
-  const esConsultar = !item.precioBase || parseFloat(item.precioBase) <= 0;
+  const esCatConsultar = item.categoria === 'farmacia' || item.categoria === 'ferreteria';
+  const esConsultar = esCatConsultar || !item.precioBase || parseFloat(item.precioBase) <= 0;
   const precioMostrar = estaAgotado
-    ? `<span class="text-xs font-bold text-slate-500 line-through">$${parseFloat(item.precioBase || 0).toFixed(2)}</span>`
+    ? (esConsultar
+      ? '<span class="text-[10px] font-bold text-slate-400 line-through">Consultar</span>'
+      : `<span class="text-xs font-bold text-slate-400 line-through">$${parseFloat(item.precioBase || 0).toFixed(2)}</span>`)
     : esConsultar
-      ? '<span class="text-[10px] font-black text-accent-cyan bg-accent-cyan/15 px-2 py-0.5 rounded-md border border-accent-cyan/30">Consultar</span>'
-      : `<span class="text-xs font-black text-accent-yellow">$${parseFloat(item.precioBase).toFixed(2)}</span>`;
+      ? '<span class="text-[10px] font-extrabold text-[#0B1E36] bg-[#0B1E36]/5 px-2 py-0.5 rounded-md border border-[#0B1E36]/15">Consultar</span>'
+      : `<span class="text-xs font-extrabold text-[#FF4B3A]">$${parseFloat(item.precioBase).toFixed(2)}</span>`;
 
   const badgeHTML = estaAgotado
-    ? `<span class="absolute top-1.5 right-1.5 bg-rose-600/90 text-white font-black text-[8px] px-1.5 py-0.5 rounded-md shadow-md z-10 border border-rose-400/50">AGOTADO</span>`
+    ? `<span class="absolute top-2 right-2 bg-rose-600 text-white font-extrabold text-[8px] px-1.5 py-0.5 rounded-md shadow-sm z-10">AGOTADO</span>`
     : item.badge
-      ? `<span class="absolute top-1.5 right-1.5 bg-accent-magenta text-white font-black text-[8px] px-1.5 py-0.5 rounded-md shadow-md z-10">${item.badge}</span>`
+      ? `<span class="absolute top-2 right-2 bg-[#0B1E36] text-white font-extrabold text-[8px] px-1.5 py-0.5 rounded-md shadow-sm z-10">${item.badge}</span>`
       : '';
 
   let bloqueControl = '';
@@ -463,7 +2059,7 @@ function crearTarjetaProductoHTML(item) {
     bloqueControl = `
       <div class="flex items-center justify-between w-full pt-1 gap-1">
         ${precioMostrar}
-        <span class="bg-slate-800/80 text-rose-400 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-500/20">No disponible</span>
+        <span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>
       </div>
     `;
   } else if (item.esGranel) {
@@ -476,12 +2072,12 @@ function crearTarjetaProductoHTML(item) {
 
     bloqueControl = `
       <div class="w-full space-y-1.5 pt-1">
-        <div class="flex justify-between items-center text-[10px] text-slate-300 font-bold px-0.5">
-          <span>Peso: <b id="label-gramos-${item.id}" class="text-accent-cyan">${labelPeso}</b></span>
-          <span id="precio-granel-${item.id}" class="text-accent-yellow font-black">$${precioInicialGranel.toFixed(2)}</span>
+        <div class="flex justify-between items-center text-[10px] text-slate-600 font-bold px-0.5">
+          <span>Peso: <b id="label-gramos-${item.id}" class="text-[#0B1E36]">${labelPeso}</b></span>
+          <span id="precio-granel-${item.id}" class="text-[#FF4B3A] font-extrabold">$${precioInicialGranel.toFixed(2)}</span>
         </div>
-        <input type="range" id="slider-${item.id}" min="${minGranel}" max="${maxGranel}" step="${pasoGranel}" value="${defGranel}" oninput="actualizarSliderGranel('${item.id}')" onclick="event.stopPropagation()" class="w-full accent-accent-cyan h-1.5 bg-slate-800 rounded-lg cursor-pointer">
-        <button onclick="agregarGranelAlCarrito('${item.id}'); event.stopPropagation();" class="btn-tactil w-full bg-gradient-to-r from-accent-cyan to-brand-600 text-slate-950 font-black py-1.5 rounded-xl text-[10px] flex items-center justify-center gap-1 shadow-md">
+        <input type="range" id="slider-${item.id}" min="${minGranel}" max="${maxGranel}" step="${pasoGranel}" value="${defGranel}" oninput="actualizarSliderGranel('${item.id}')" onclick="event.stopPropagation()" class="w-full accent-[#FF4B3A] h-1.5 bg-slate-200 rounded-lg cursor-pointer">
+        <button onclick="agregarGranelAlCarrito('${item.id}'); event.stopPropagation();" class="btn-tactil w-full bg-[#0B1E36] hover:bg-slate-800 text-white font-extrabold py-1.5 rounded-xl text-[10px] flex items-center justify-center gap-1 shadow-sm">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar
         </button>
       </div>
@@ -490,23 +2086,23 @@ function crearTarjetaProductoHTML(item) {
     bloqueControl = `
       <div class="flex items-center justify-between w-full pt-1 gap-1">
         ${precioMostrar}
-        <button onclick="agregarAlCarritoPorId('${item.id}'); event.stopPropagation();" class="btn-tactil bg-accent-cyan hover:bg-cyan-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-[10px] flex items-center gap-1 shadow-md shrink-0">
+        <button onclick="agregarAlCarritoPorId('${item.id}'); event.stopPropagation();" class="btn-tactil bg-[#FF4B3A] hover:bg-[#E53E2F] text-white font-extrabold px-3 py-1.5 rounded-xl text-[10px] flex items-center gap-1 shadow-sm shrink-0">
           <i data-lucide="plus" class="w-3.5 h-3.5 stroke-[3]"></i> Pedir
         </button>
       </div>
     `;
   }
 
-  const cardClases = estaAgotado ? 'opacity-75 grayscale-[25%]' : '';
+  const cardClases = estaAgotado ? 'opacity-70 grayscale-[25%]' : '';
 
   return `
-    <div class="item-producto cursor-pointer active:scale-95 hover:border-cyan-500/60 transition-all select-none bg-slate-950/80 border border-slate-800/80 p-2.5 rounded-[22px] flex flex-col justify-between relative group backdrop-blur-sm shadow-md ${cardClases}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${item.sub || ''}" onclick="puyarProductoAgregar('${item.id}', event)">
+    <div class="item-producto cursor-pointer active:scale-[0.98] hover:border-[#FF4B3A]/40 transition-all select-none bg-white border border-[#EEF2F6] p-2.5 rounded-2xl flex flex-col justify-between relative group shadow-subtle-card hover:shadow-hover-card ${cardClases}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${item.sub || ''}" onclick="puyarProductoAgregar('${item.id}', event)">
       ${badgeHTML}
-      <div class="w-full h-20 rounded-xl overflow-hidden bg-slate-900/60 flex items-center justify-center p-1 relative mb-1.5 pointer-events-none">
+      <div class="w-full h-24 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1.5 relative mb-1.5 pointer-events-none">
         <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
       </div>
       <div class="flex-1 flex flex-col justify-between pointer-events-none">
-        <h5 class="text-xs font-bold text-white leading-tight line-clamp-2 mb-1">${item.nombre}</h5>
+        <h5 class="text-xs font-bold text-[#111827] leading-tight line-clamp-2 mb-1">${item.nombre}</h5>
         <div class="pointer-events-auto">
           ${bloqueControl}
         </div>
@@ -530,9 +2126,9 @@ function puyarProductoAgregar(id, event) {
 
   const card = event && event.currentTarget ? event.currentTarget : null;
   if (card) {
-    card.classList.add('ring-2', 'ring-cyan-400', 'scale-95');
+    card.classList.add('ring-2', 'ring-[#FF4B3A]', 'scale-95');
     setTimeout(() => {
-      card.classList.remove('ring-2', 'ring-cyan-400', 'scale-95');
+      card.classList.remove('ring-2', 'ring-[#FF4B3A]', 'scale-95');
     }, 160);
   }
 
@@ -544,18 +2140,125 @@ function puyarProductoAgregar(id, event) {
 }
 
 function cambiarSeccion(seccion) {
+  seccionActual = seccion;
+  tiendaAbiertaActualId = null;
   document.getElementById('menu-principal-servicios').classList.add('hidden');
   document.getElementById('contenedor-seccion-activa').classList.remove('hidden');
-  document.querySelectorAll('.seccion-target').forEach(el => el.classList.add('hidden'));
+  document.querySelectorAll('.seccion-target').forEach(el => {
+    el.classList.add('hidden');
+    el.classList.remove('flex');
+  });
 
-  if (!categoriasRenderizadas[seccion] && seccion !== 'comida' && seccion !== 'transporte') {
-    renderizarCategoriaIndividual(seccion);
+  const headerPrincipal = document.getElementById('header-principal');
+  const headerBebidas = document.getElementById('header-bebidas');
+  const headerViveres = document.getElementById('header-viveres');
+  const headerCarnes = document.getElementById('header-carnes');
+  const headerComida = document.getElementById('header-comida');
+  const headerLocal = document.getElementById('header-local-comida');
+  const headerTransporte = document.getElementById('header-transporte');
+  const headerFarmacia = document.getElementById('header-farmacia');
+  const headerFerreteria = document.getElementById('header-ferreteria');
+  const headerPanaderia = document.getElementById('header-panaderia');
+  const navInferior = document.getElementById('barra-inferior-cliente');
+  const mainCat = document.getElementById('main-catalogo');
+  const bannerPromo = document.getElementById('banner-promo-delivery-gratis');
+  const homePills = document.getElementById('home-filter-pills');
+  const btnVolverCat = document.getElementById('btn-volver-categorias');
+  const btnNoLoVes = document.getElementById('btn-no-lo-ves');
+  const widgetFlotante = document.getElementById('widget-total-flotante');
+
+  const esCarnesOCharc = (seccion === 'carnes' || seccion === 'charcuteria');
+  const tieneHeaderPropio = (
+    seccion === 'bebidas' || seccion === 'viveres' || esCarnesOCharc ||
+    seccion === 'comida' || seccion === 'transporte' ||
+    seccion === 'farmacia' || seccion === 'ferreteria' || seccion === 'panaderia'
+  );
+
+  if (navInferior) navInferior.classList.remove('hidden');
+  if (headerLocal) headerLocal.classList.add('hidden');
+
+  if (tieneHeaderPropio) {
+    if (headerPrincipal) headerPrincipal.classList.add('hidden');
+    if (headerBebidas) headerBebidas.classList.toggle('hidden', seccion !== 'bebidas');
+    if (headerViveres) headerViveres.classList.toggle('hidden', seccion !== 'viveres');
+    if (headerCarnes) headerCarnes.classList.toggle('hidden', !esCarnesOCharc);
+    if (headerComida) headerComida.classList.toggle('hidden', seccion !== 'comida');
+    if (headerTransporte) headerTransporte.classList.toggle('hidden', seccion !== 'transporte');
+    if (headerFarmacia) headerFarmacia.classList.toggle('hidden', seccion !== 'farmacia');
+    if (headerFerreteria) headerFerreteria.classList.toggle('hidden', seccion !== 'ferreteria');
+    if (headerPanaderia) headerPanaderia.classList.toggle('hidden', seccion !== 'panaderia');
+    if (bannerPromo) bannerPromo.classList.add('hidden');
+    if (homePills) homePills.classList.add('hidden');
+    if (btnVolverCat) btnVolverCat.classList.add('hidden');
+    if (btnNoLoVes) btnNoLoVes.classList.add('hidden');
+    if (widgetFlotante) widgetFlotante.classList.add('hidden');
+    if (mainCat) {
+      mainCat.classList.remove('-mt-3.5');
+      mainCat.classList.toggle('pt-2', seccion !== 'transporte');
+      mainCat.classList.toggle('pt-0', seccion === 'transporte');
+      mainCat.scrollTop = 0;
+    }
+  } else {
+    if (headerPrincipal) headerPrincipal.classList.remove('hidden');
+    if (headerBebidas) headerBebidas.classList.add('hidden');
+    if (headerViveres) headerViveres.classList.add('hidden');
+    if (headerCarnes) headerCarnes.classList.add('hidden');
+    if (headerComida) headerComida.classList.add('hidden');
+    if (headerTransporte) headerTransporte.classList.add('hidden');
+    if (headerFarmacia) headerFarmacia.classList.add('hidden');
+    if (headerFerreteria) headerFerreteria.classList.add('hidden');
+    if (headerPanaderia) headerPanaderia.classList.add('hidden');
+    if (bannerPromo) bannerPromo.classList.remove('hidden');
+    if (homePills) homePills.classList.remove('hidden');
+    if (btnVolverCat) btnVolverCat.classList.remove('hidden');
+    if (btnNoLoVes) btnNoLoVes.classList.remove('hidden');
+    if (widgetFlotante) widgetFlotante.classList.remove('hidden');
+    if (mainCat) {
+      mainCat.classList.add('-mt-3.5');
+      mainCat.classList.remove('pt-2', 'pt-0');
+    }
   }
 
-  const secDestino = document.getElementById(`sec-${seccion}`);
+  if (esCarnesOCharc) {
+    seleccionarFiltroCarnes(seccion === 'charcuteria' ? 'charcuteria' : 'todos');
+    categoriasRenderizadas.carnes = true;
+    categoriasRenderizadas.charcuteria = true;
+  } else if (seccion === 'comida') {
+    renderizarLocalesComerciales();
+    categoriasRenderizadas.comida = true;
+  } else if (!categoriasRenderizadas[seccion] && seccion !== 'transporte') {
+    renderizarCategoriaIndividual(seccion);
+  } else if (seccion === 'bebidas') {
+    renderizarSeccionBebidas();
+  } else if (seccion === 'viveres') {
+    renderizarSeccionViveres();
+  } else if (seccion === 'farmacia') {
+    renderizarSeccionFarmacia();
+  } else if (seccion === 'ferreteria') {
+    renderizarSeccionFerreteria();
+  } else if (seccion === 'panaderia') {
+    renderizarSeccionPanaderia();
+  }
+
+  const secDestino = document.getElementById(esCarnesOCharc ? 'sec-carnes' : `sec-${seccion}`);
   if (secDestino) secDestino.classList.remove('hidden');
 
   if (seccion === 'transporte') {
+    actualizarNavActivo('transporte');
+  } else {
+    actualizarNavActivo('catalogo');
+  }
+  actualizarBarraCarritoBebidas();
+  actualizarBarraCarritoViveres();
+  actualizarBarraCarritoCarnes();
+  actualizarBarraCarritoComida();
+  actualizarBarraCarritoFarmacia();
+  actualizarBarraCarritoFerreteria();
+  actualizarBarraCarritoPanaderia();
+
+  if (seccion === 'transporte') {
+    actualizarRecapTransporte();
+    actualizarUIPreciosTransporte();
     setTimeout(() => {
       if (typeof L === 'undefined') return;
       if (!mapaRuta) {
@@ -565,20 +2268,14 @@ function cambiarSeccion(seccion) {
         mapaRuta.on('click', (e) => {
           puntoDestino = [e.latlng.lat, e.latlng.lng];
           textoDestinoStr = `Punto en Mapa (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`;
-          document.getElementById('inputBuscadorDestino').value = textoDestinoStr;
-          document.getElementById('instruccion-mapa').innerText = "✨ ¡Destino marcado!";
+          const inpDest = document.getElementById('inputBuscadorDestino');
+          if (inpDest) inpDest.value = textoDestinoStr;
+          const instr = document.getElementById('instruccion-mapa');
+          if (instr) instr.innerText = "✨ ¡Destino marcado!";
 
-          if (window.marcadorDestRef) mapaRuta.removeLayer(window.marcadorDestRef);
-          window.marcadorDestRef = L.marker(puntoDestino, {
-            icon: L.divIcon({
-              className: 'custom-pin',
-              html: '<div style="background:linear-gradient(135deg, #ff007a, #d946ef); width:32px; height:32px; border-radius:50%; border:2px solid white; display:flex; align-items:center; justify-content:center; box-shadow: 0 0 16px #ff007a;"><i data-lucide="flag" style="width:16px; height:16px; color:#ffffff;"></i></div>',
-              iconSize: [32, 32],
-              iconAnchor: [16, 16]
-            })
-          }).addTo(mapaRuta).bindPopup(`🏁 ${textoDestinoStr}`).openPopup();
-          if (window.lucide) lucide.createIcons();
+          fijarMarcadorDestinoMapa(puntoDestino, textoDestinoStr);
           trazarLineaRuta();
+          actualizarRecapTransporte();
           mostrarToast("Destino fijado en el mapa", "Ruta Lista", "success");
         });
 
@@ -595,6 +2292,31 @@ function cambiarSeccion(seccion) {
         mapaRuta.invalidateSize();
       }
     }, 200);
+  }
+}
+
+function fijarMarcadorDestinoMapa(coords, etiqueta) {
+  if (!mapaRuta || typeof L === 'undefined' || !coords) return;
+  if (window.marcadorDestRef) mapaRuta.removeLayer(window.marcadorDestRef);
+  window.marcadorDestRef = L.marker(coords, {
+    icon: L.divIcon({
+      className: 'custom-pin',
+      html: '<div style="background:linear-gradient(135deg, #FF4B3A, #d82d1c); width:32px; height:32px; border-radius:50%; border:2px solid white; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 14px rgba(255,75,58,0.6);"><i data-lucide="flag" style="width:15px; height:15px; color:#ffffff;"></i></div>',
+      iconSize: [32, 32],
+      iconAnchor: [16, 16]
+    })
+  }).addTo(mapaRuta).bindPopup(`🏁 ${etiqueta}`).openPopup();
+  if (window.lucide) lucide.createIcons();
+}
+
+function actualizarRecapTransporte() {
+  const elOrig = document.getElementById('transporte-recap-origen');
+  const elDest = document.getElementById('transporte-recap-destino');
+  if (elOrig) elOrig.innerText = textoOrigenStr || 'Mi Ubicación (GPS)';
+  if (elDest) {
+    elDest.innerText = (textoDestinoStr && textoDestinoStr !== 'No seleccionado')
+      ? textoDestinoStr
+      : 'Toca aquí o en el mapa para destino';
   }
 }
 
@@ -624,17 +2346,20 @@ function usarGpsActualComoOrigen() {
     return;
   }
   const lblBtn = document.getElementById('lbl-transporte-gps-rapido');
-  if (lblBtn) lblBtn.innerText = "Conectando al GPS...";
+  if (lblBtn) lblBtn.innerText = "Conectando...";
 
   navigator.geolocation.getCurrentPosition((pos) => {
     puntoOrigen = [pos.coords.latitude, pos.coords.longitude];
     textoOrigenStr = "📍 Mi Ubicación Actual (GPS)";
-    document.getElementById('inputBuscadorOrigen').value = "📍 Mi Ubicación Actual";
+    const inpOrig = document.getElementById('inputBuscadorOrigen');
+    if (inpOrig) inpOrig.value = "📍 Mi Ubicación Actual";
     if (lblBtn) lblBtn.innerText = "✓ GPS Actual";
     actualizarMarcadorOrigen();
+    actualizarRecapTransporte();
     if (mapaRuta) mapaRuta.setView(puntoOrigen, 16);
     if (puntoDestino) trazarLineaRuta();
-    document.getElementById('instruccion-mapa').innerText = "🏁 Destino o toca en el mapa";
+    const instr = document.getElementById('instruccion-mapa');
+    if (instr) instr.innerText = "🏁 Destino o toca en el mapa";
     mostrarToast("📍 Origen fijado por GPS con éxito", "Ubicación Lista", "success");
   }, () => {
     if (lblBtn) lblBtn.innerText = "Mi GPS";
@@ -643,14 +2368,17 @@ function usarGpsActualComoOrigen() {
 }
 
 function fijarDestinoRapido(nombre) {
-  document.getElementById('inputBuscadorDestino').value = nombre;
+  const inp = document.getElementById('inputBuscadorDestino');
+  if (inp) inp.value = nombre;
   buscarPuntoDestinoPorTexto();
 }
 
 function buscarPuntoOrigenPorTexto() {
-  const texto = document.getElementById('inputBuscadorOrigen').value.trim();
+  const inp = document.getElementById('inputBuscadorOrigen');
+  const texto = inp ? inp.value.trim() : '';
   if (!texto) return;
   textoOrigenStr = texto;
+  actualizarRecapTransporte();
   buscarUbicacionNirguaPrecisa(texto, (lat, lon) => {
     puntoOrigen = [lat, lon];
     actualizarMarcadorOrigen();
@@ -660,23 +2388,17 @@ function buscarPuntoOrigenPorTexto() {
 }
 
 function buscarPuntoDestinoPorTexto() {
-  const texto = document.getElementById('inputBuscadorDestino').value.trim();
+  const inp = document.getElementById('inputBuscadorDestino');
+  const texto = inp ? inp.value.trim() : '';
   if (!texto) return;
   textoDestinoStr = texto;
-  document.getElementById('instruccion-mapa').innerText = "✨ ¡Destino fijado con éxito!";
+  actualizarRecapTransporte();
+  const instr = document.getElementById('instruccion-mapa');
+  if (instr) instr.innerText = "✨ ¡Destino fijado con éxito!";
   buscarUbicacionNirguaPrecisa(texto, (lat, lon) => {
     puntoDestino = [lat, lon];
     if (mapaRuta && typeof L !== 'undefined') {
-      if (window.marcadorDestRef) mapaRuta.removeLayer(window.marcadorDestRef);
-      window.marcadorDestRef = L.marker(puntoDestino, {
-        icon: L.divIcon({
-          className: 'custom-pin',
-          html: '<div style="background:linear-gradient(135deg, #ff007a, #d946ef); width:32px; height:32px; border-radius:50%; border:2px solid white; display:flex; align-items:center; justify-content:center; box-shadow: 0 0 16px #ff007a;"><i data-lucide="flag" style="width:16px; height:16px; color:#ffffff;"></i></div>',
-          iconSize: [32, 32],
-          iconAnchor: [16, 16]
-        })
-      }).addTo(mapaRuta).bindPopup(`🏁 ${texto}`).openPopup();
-      if (window.lucide) lucide.createIcons();
+      fijarMarcadorDestinoMapa(puntoDestino, texto);
       mapaRuta.setView(puntoDestino, 16);
       trazarLineaRuta();
     }
@@ -705,15 +2427,15 @@ function trazarLineaRuta() {
     .then(data => {
       if (data.routes && data.routes.length > 0) {
         const latLngs = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-        lineaTrayecto = L.polyline(latLngs, { color: '#00f2fe', weight: 5, opacity: 0.9 }).addTo(mapaRuta);
+        lineaTrayecto = L.polyline(latLngs, { color: '#FF4B3A', weight: 5, opacity: 0.9 }).addTo(mapaRuta);
         mapaRuta.fitBounds(lineaTrayecto.getBounds(), { padding: [30, 30] });
 
         const distKm = (data.routes[0].distance / 1000).toFixed(1);
         const durMin = Math.max(1, Math.round(data.routes[0].duration / 60));
         const distEl = document.getElementById('lbl-hud-distancia');
         const durEl = document.getElementById('lbl-hud-tiempo');
-        if (distEl) distEl.innerText = `${distKm} km • Ruta trazada`;
-        if (durEl) durEl.innerText = `~${durMin} min aprox`;
+        if (distEl) distEl.innerText = `${distKm} km • ${textoDestinoStr}`;
+        if (durEl) durEl.innerText = `~${durMin} min`;
       } else {
         trazarLineaDirecta();
       }
@@ -723,15 +2445,72 @@ function trazarLineaRuta() {
 function trazarLineaDirecta() {
   if (!mapaRuta || typeof L === 'undefined') return;
   if (lineaTrayecto) mapaRuta.removeLayer(lineaTrayecto);
-  lineaTrayecto = L.polyline([puntoOrigen, puntoDestino], { color: '#00f2fe', weight: 4, dashArray: '6, 8', opacity: 0.85 }).addTo(mapaRuta);
+  lineaTrayecto = L.polyline([puntoOrigen, puntoDestino], { color: '#FF4B3A', weight: 4, dashArray: '6, 8', opacity: 0.85 }).addTo(mapaRuta);
   mapaRuta.fitBounds(lineaTrayecto.getBounds(), { padding: [30, 30] });
 }
 
 function volverAlMenuPrincipal() {
-  document.getElementById('inputBusqueda').value = "";
+  seccionActual = 'inicio';
+  tiendaAbiertaActualId = null;
+  const headerPrincipal = document.getElementById('header-principal');
+  const headerBebidas = document.getElementById('header-bebidas');
+  const headerViveres = document.getElementById('header-viveres');
+  const headerCarnes = document.getElementById('header-carnes');
+  const headerComida = document.getElementById('header-comida');
+  const headerLocal = document.getElementById('header-local-comida');
+  const headerTransporte = document.getElementById('header-transporte');
+  const headerFarmacia = document.getElementById('header-farmacia');
+  const headerFerreteria = document.getElementById('header-ferreteria');
+  const headerPanaderia = document.getElementById('header-panaderia');
+  const navInferior = document.getElementById('barra-inferior-cliente');
+  const mainCat = document.getElementById('main-catalogo');
+  const bannerPromo = document.getElementById('banner-promo-delivery-gratis');
+  const homePills = document.getElementById('home-filter-pills');
+  const btnVolverCat = document.getElementById('btn-volver-categorias');
+  const btnNoLoVes = document.getElementById('btn-no-lo-ves');
+  const widgetFlotante = document.getElementById('widget-total-flotante');
+
+  if (headerPrincipal) headerPrincipal.classList.remove('hidden');
+  if (headerBebidas) headerBebidas.classList.add('hidden');
+  if (headerViveres) headerViveres.classList.add('hidden');
+  if (headerCarnes) headerCarnes.classList.add('hidden');
+  if (headerComida) headerComida.classList.add('hidden');
+  if (headerLocal) headerLocal.classList.add('hidden');
+  if (headerTransporte) headerTransporte.classList.add('hidden');
+  if (headerFarmacia) headerFarmacia.classList.add('hidden');
+  if (headerFerreteria) headerFerreteria.classList.add('hidden');
+  if (headerPanaderia) headerPanaderia.classList.add('hidden');
+  if (navInferior) navInferior.classList.remove('hidden');
+  if (bannerPromo) bannerPromo.classList.remove('hidden');
+  if (homePills) homePills.classList.remove('hidden');
+  if (btnVolverCat) btnVolverCat.classList.remove('hidden');
+  if (btnNoLoVes) btnNoLoVes.classList.remove('hidden');
+  if (widgetFlotante) widgetFlotante.classList.remove('hidden');
+  if (mainCat) {
+    mainCat.classList.add('-mt-3.5');
+    mainCat.classList.remove('pt-2', 'pt-0');
+  }
+  actualizarBarraCarritoBebidas();
+  actualizarBarraCarritoViveres();
+  actualizarBarraCarritoCarnes();
+  actualizarBarraCarritoComida();
+  actualizarBarraCarritoFarmacia();
+  actualizarBarraCarritoFerreteria();
+  actualizarBarraCarritoPanaderia();
+
+  const inp = document.getElementById('inputBusqueda');
+  if (inp) inp.value = "";
   document.getElementById('contenedor-seccion-activa').classList.add('hidden');
   document.getElementById('menu-principal-servicios').classList.remove('hidden');
   document.querySelectorAll('.item-producto').forEach(card => card.style.display = "flex");
+  actualizarNavActivo('inicio');
+  document.querySelectorAll('.pill-filtro-home').forEach(btn => {
+    btn.className = "pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200/90 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group";
+  });
+  const pillTodo = document.getElementById('pill-home-todo');
+  if (pillTodo) {
+    pillTodo.className = "pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0B1E36] text-white text-xs font-bold shadow-md shadow-[#0B1E36]/20 active:scale-95 transition-all";
+  }
 }
 
 // ================= MOTOR INTELIGENTE DE BÚSQUEDA Y RECONOCIMIENTO =================
@@ -820,7 +2599,62 @@ function abrirSelectorCapturaLista() {
   guardarRespaldoCarrito();
   document.getElementById('modal-opciones-captura').classList.remove('hidden');
 }
-function cerrarSelectorCapturaLista() { document.getElementById('modal-opciones-captura').classList.add('hidden'); }
+function cerrarSelectorCapturaLista() {
+  document.getElementById('modal-opciones-captura').classList.add('hidden');
+  const drawer = document.getElementById('paste-list-drawer');
+  const pasteBtn = document.getElementById('opt-paste');
+  const chevron = document.getElementById('paste-chevron');
+  if (drawer) {
+    drawer.classList.add('hidden');
+    drawer.classList.remove('flex');
+  }
+  if (pasteBtn) pasteBtn.setAttribute('aria-expanded', 'false');
+  if (chevron) chevron.textContent = 'chevron_right';
+}
+
+function toggleDrawerPegarLista() {
+  const drawer = document.getElementById('paste-list-drawer');
+  const pasteBtn = document.getElementById('opt-paste');
+  const chevron = document.getElementById('paste-chevron');
+  const textarea = document.getElementById('textarea-lista-inline');
+  if (!drawer) return;
+
+  const isHidden = drawer.classList.contains('hidden');
+  if (isHidden) {
+    drawer.classList.remove('hidden');
+    drawer.classList.add('flex');
+    if (pasteBtn) pasteBtn.setAttribute('aria-expanded', 'true');
+    if (chevron) chevron.textContent = 'expand_more';
+    if (textarea) textarea.focus();
+  } else {
+    drawer.classList.add('hidden');
+    drawer.classList.remove('flex');
+    if (pasteBtn) pasteBtn.setAttribute('aria-expanded', 'false');
+    if (chevron) chevron.textContent = 'chevron_right';
+  }
+}
+
+function procesarTextoDrawerInline() {
+  const textarea = document.getElementById('textarea-lista-inline');
+  if (!textarea) return;
+  const texto = textarea.value.trim();
+  if (!texto) {
+    textarea.focus();
+    return;
+  }
+
+  textarea.value = "";
+  cerrarSelectorCapturaLista();
+  guardarRespaldoCarrito();
+
+  const modalFoto = document.getElementById('modal-foto-resultado');
+  document.getElementById('img-preview-foto').src = "img/logo.jfif";
+  document.getElementById('laser-scan-anim').style.display = 'none';
+  document.getElementById('loader-foto-ia').classList.add('hidden');
+  modalFoto.classList.remove('hidden');
+
+  analizarTextoYMostrarListaCompleta(texto);
+}
 
 async function dispararCamara() {
   cerrarSelectorCapturaLista();
@@ -1084,7 +2918,8 @@ function renderizarListaDetectadaModal() {
     const esProd = it.resultado.tipo === 'producto';
     const prod = esProd ? it.resultado.producto : null;
     const nombre = esProd ? prod.nombre : it.resultado.nombre;
-    const subtotal = esProd ? (prod.precioBase * it.cantidad) : 0;
+    const esConsultarProd = esProd && (prod.categoria === 'farmacia' || prod.categoria === 'ferreteria' || !(parseFloat(prod.precioBase) > 0));
+    const subtotal = (esProd && !esConsultarProd) ? (prod.precioBase * it.cantidad) : 0;
 
     if (it.seleccionado) {
       cantSeleccionada++;
@@ -1096,7 +2931,7 @@ function renderizarListaDetectadaModal() {
         <button onclick="toggleSeleccionarItemScan(${idx})" class="w-6 h-6 rounded-lg border ${it.seleccionado ? 'bg-accent-cyan text-slate-950' : 'bg-slate-900 text-transparent'} flex items-center justify-center font-black">✓</button>
         <div class="flex-1 min-w-0">
           <h5 class="text-xs font-bold text-white truncate">${nombre}</h5>
-          <span class="text-[10px] text-accent-yellow font-black">${esProd ? '$' + subtotal.toFixed(2) : 'Variable'}</span>
+          <span class="text-[10px] text-accent-yellow font-black">${esProd ? (esConsultarProd ? 'A consultar' : '$' + subtotal.toFixed(2)) : 'Variable'}</span>
         </div>
         <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl">
           <button onclick="ajustarCantItemScan(${idx}, -1)" class="w-5 h-5 bg-slate-800 text-white rounded text-xs">-</button>
@@ -1153,41 +2988,238 @@ function cerrarModalFotoResultado() {
   document.getElementById('modal-foto-resultado').classList.add('hidden');
 }
 
+// ================= SISTEMA AVANZADO DE DICTADO POR VOZ =================
 let reconocedorWeb = null;
-function activarAsistenteVoz() {
-  document.getElementById('modal-asistente-voz').classList.remove('hidden');
-  document.getElementById('input-texto-dictado').value = "";
+let escuchandoVoz = false;
+let destinoInputVoz = null; // null = modal lista IA | 'id_input' = dictado directo en un campo
+let textoAcumuladoVoz = "";
+
+function activarAsistenteVoz(inputDestinoId = null) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  destinoInputVoz = inputDestinoId;
+  textoAcumuladoVoz = "";
+
+  // Dictado directo en un input (buscador principal, farmacia o encargo personalizado)
+  if (destinoInputVoz) {
+    if (!SpeechRecognition) {
+      mostrarToast("Tu navegador no soporta dictado por voz. Prueba con Chrome o Edge.", "Voz no disponible", "error");
+      return;
+    }
+    const inp = document.getElementById(destinoInputVoz);
+    if (inp) {
+      textoAcumuladoVoz = inp.value.trim() ? inp.value.trim() + " " : "";
+      inp.focus();
+    }
+    iniciarReconocimientoVoz();
+    return;
+  }
+
+  // Modal de Dictado de Lista completa con IA
+  if (typeof cerrarSelectorCapturaLista === 'function') cerrarSelectorCapturaLista();
+  const modal = document.getElementById('modal-asistente-voz');
+  const txtArea = document.getElementById('input-texto-dictado');
+  if (modal) modal.classList.remove('hidden');
+  if (txtArea) txtArea.value = "";
+
+  if (!SpeechRecognition) {
+    if (typeof actualizarEstadoVisualMic === 'function') actualizarEstadoVisualMic(false);
+    const lbl = document.getElementById('lbl-estado-voz-modal');
+    if (lbl) lbl.innerText = "Dictado no disponible aquí — escribe o usa una sugerencia";
+    return;
+  }
+  
   iniciarReconocimientoVoz();
 }
+window.activarAsistenteVoz = activarAsistenteVoz;
 
 function iniciarReconocimientoVoz() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) return;
+
+  if (escuchandoVoz && reconocedorWeb) {
+    detenerReconocimientoVoz();
+    return;
+  }
+
   try {
     if (reconocedorWeb) reconocedorWeb.abort();
     reconocedorWeb = new SpeechRecognition();
     reconocedorWeb.lang = 'es-VE';
-    reconocedorWeb.onresult = (e) => {
-      const dicho = Array.from(e.results).map(r => r[0].transcript).join(' ');
-      document.getElementById('input-texto-dictado').value = dicho;
-      if (e.results[0].isFinal) setTimeout(procesarTextoDesdeModalVoz, 500);
+    reconocedorWeb.continuous = !destinoInputVoz;
+    reconocedorWeb.interimResults = true;
+
+    reconocedorWeb.onstart = () => {
+      escuchandoVoz = true;
+      actualizarEstadoVisualMic(true);
+      if (navigator.vibrate) navigator.vibrate(40);
+      mostrarToast("🎙️ Escuchando... Habla ahora", "Dictado Activo", "info");
     };
+
+    reconocedorWeb.onresult = (event) => {
+      let textoInterino = "";
+      let textoFinal = "";
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcripcion = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          textoFinal += transcripcion + " ";
+        } else {
+          textoInterino += transcripcion;
+        }
+      }
+
+      if (textoFinal) {
+        const limpio = textoFinal
+          .replace(/\b(coma|y también|además|otro)\b/gi, ',')
+          .trim();
+        textoAcumuladoVoz += (textoAcumuladoVoz && !textoAcumuladoVoz.endsWith(',') ? ', ' : ' ') + limpio;
+        textoAcumuladoVoz = textoAcumuladoVoz.replace(/^,\s*/, '').trim();
+      }
+
+      const textoMostrar = (textoAcumuladoVoz + (textoInterino ? ' ' + textoInterino : '')).trim();
+
+      if (destinoInputVoz) {
+        const inp = document.getElementById(destinoInputVoz);
+        if (inp) {
+          inp.value = textoMostrar;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      } else {
+        const txtModal = document.getElementById('input-texto-dictado');
+        if (txtModal) txtModal.value = textoMostrar;
+      }
+    };
+
+    reconocedorWeb.onerror = (event) => {
+      escuchandoVoz = false;
+      actualizarEstadoVisualMic(false);
+      if (event.error === 'not-allowed') {
+        mostrarToast("Permiso de micrófono denegado. Actívalo en tu navegador.", "Permiso Requerido", "error");
+      } else if (event.error === 'no-speech') {
+        mostrarToast("No se detectó voz. Toca el micrófono e intenta de nuevo.", "Sin audio", "info");
+      } else if (event.error !== 'aborted') {
+        mostrarToast("Error con el micrófono: " + event.error, "Aviso", "error");
+      }
+    };
+
+    reconocedorWeb.onend = () => {
+      escuchandoVoz = false;
+      actualizarEstadoVisualMic(false);
+    };
+
     reconocedorWeb.start();
-  } catch (e) {}
+  } catch (e) {
+    escuchandoVoz = false;
+    actualizarEstadoVisualMic(false);
+    console.warn("Error iniciando voz:", e);
+  }
 }
+window.iniciarReconocimientoVoz = iniciarReconocimientoVoz;
+
+function detenerReconocimientoVoz() {
+  escuchandoVoz = false;
+  actualizarEstadoVisualMic(false);
+  if (reconocedorWeb) {
+    try { reconocedorWeb.stop(); } catch (e) {}
+  }
+}
+window.detenerReconocimientoVoz = detenerReconocimientoVoz;
+
+function actualizarEstadoVisualMic(activo) {
+  document.querySelectorAll('[data-mic-btn]').forEach(btn => {
+    if (activo) {
+      btn.classList.add('animate-pulse', 'text-[#FF4B3A]', 'ring-2', 'ring-[#FF4B3A]/40');
+    } else {
+      btn.classList.remove('animate-pulse', 'text-[#FF4B3A]', 'ring-2', 'ring-[#FF4B3A]/40');
+    }
+  });
+
+  const btnCirculo = document.getElementById('btn-circulo-microfono');
+  const micRing = document.getElementById('mic-pulse-ring');
+  const micRing2 = document.getElementById('mic-pulse-ring-2');
+  const micIcon = document.getElementById('mic-icon');
+  const eqEl = document.getElementById('voice-eq');
+  const titleEl = document.getElementById('voice-modal-title');
+  const estadoLbl = document.getElementById('lbl-estado-voz-modal');
+
+  if (btnCirculo) {
+    btnCirculo.setAttribute('aria-pressed', String(activo));
+  }
+  if (micRing) micRing.classList.toggle('is-paused', !activo);
+  if (micRing2) micRing2.classList.toggle('is-paused', !activo);
+  if (eqEl) eqEl.classList.toggle('eq-paused', !activo);
+  if (micIcon) micIcon.textContent = activo ? 'mic' : 'mic_off';
+  if (titleEl) {
+    titleEl.textContent = activo ? 'Te estoy escuchando...' : 'Dictado en pausa';
+  }
+  if (estadoLbl) {
+    estadoLbl.textContent = activo
+      ? 'Di lo que necesitas (ej: "un café y una harina pan")'
+      : 'Toca el micrófono para continuar hablando';
+  }
+}
+
+function aplicarSugerenciaVoz(texto) {
+  const inp = document.getElementById('input-texto-dictado');
+  if (!inp) return;
+  textoAcumuladoVoz = texto;
+  inp.value = texto;
+  inp.focus();
+}
+window.aplicarSugerenciaVoz = aplicarSugerenciaVoz;
+
+function limpiarTextoDictadoVoz() {
+  const inp = document.getElementById('input-texto-dictado');
+  textoAcumuladoVoz = "";
+  if (inp) {
+    inp.value = "";
+    inp.focus();
+  }
+}
+window.limpiarTextoDictadoVoz = limpiarTextoDictadoVoz;
 
 function procesarTextoDesdeModalVoz() {
-  const txt = document.getElementById('input-texto-dictado').value.trim();
-  if (!txt) return;
-  cerrarModalVoz();
-  analizarTextoYMostrarListaCompleta(txt);
-  document.getElementById('modal-foto-resultado').classList.remove('hidden');
+  detenerReconocimientoVoz();
+  const txtEl = document.getElementById('input-texto-dictado');
+  const txt = txtEl ? txtEl.value.trim() : '';
+  if (!txt) {
+    if (txtEl) txtEl.focus();
+    mostrarToast("Dicta o escribe al menos un producto", "Lista vacía", "error");
+    return;
+  }
+
+  const searchIcon = document.getElementById('search-btn-icon');
+  const searchLabel = document.getElementById('search-btn-label');
+  if (searchIcon) searchIcon.textContent = 'check_circle';
+  if (searchLabel) searchLabel.textContent = 'Buscando...';
+
+  setTimeout(() => {
+    if (searchIcon) searchIcon.textContent = 'search';
+    if (searchLabel) searchLabel.textContent = 'Buscar y Agregar';
+    cerrarModalVoz();
+
+    const modalFoto = document.getElementById('modal-foto-resultado');
+    const imgPrev = document.getElementById('img-preview-foto');
+    const laser = document.getElementById('laser-scan-anim');
+    const loader = document.getElementById('loader-foto-ia');
+
+    if (imgPrev) imgPrev.src = "img/logo.jfif";
+    if (laser) laser.style.display = 'none';
+    if (loader) loader.classList.add('hidden');
+    if (modalFoto) modalFoto.classList.remove('hidden');
+
+    analizarTextoYMostrarListaCompleta(txt);
+  }, 280);
 }
+window.procesarTextoDesdeModalVoz = procesarTextoDesdeModalVoz;
 
 function cerrarModalVoz() {
-  if (reconocedorWeb) try { reconocedorWeb.abort(); } catch (e) {}
-  document.getElementById('modal-asistente-voz').classList.add('hidden');
+  detenerReconocimientoVoz();
+  const modal = document.getElementById('modal-asistente-voz');
+  if (modal) modal.classList.add('hidden');
 }
+window.cerrarModalVoz = cerrarModalVoz;
 
 // ================= FUNCIONES DE CARRITO =================
 function actualizarSliderGranel(id) {
@@ -1195,11 +3227,18 @@ function actualizarSliderGranel(id) {
   if (!item) return;
   const gramos = parseInt(document.getElementById(`slider-${id}`).value, 10);
   const sub = (item.precioBase * gramos) / 1000;
-  document.getElementById(`label-gramos-${id}`).innerText = gramos >= 1000 ? `${(gramos / 1000).toFixed(1)}kg` : `${gramos}g`;
+  const txtPeso = gramos >= 1000 ? `${(gramos / 1000).toFixed(1)} kg` : `${gramos} g`;
+  document.getElementById(`label-gramos-${id}`).innerText = txtPeso;
   document.getElementById(`precio-granel-${id}`).innerText = `$${sub.toFixed(2)}`;
+  const badgePeso = document.getElementById(`badge-peso-${id}`);
+  if (badgePeso) badgePeso.innerText = txtPeso;
 }
 
 function notificarPromoDelivery(nombreProd) {
+  if (seccionActual === 'bebidas') {
+    mostrarToast(`¡${nombreProd} agregado a tu pedido!`, "Canasta", "success");
+    return;
+  }
   const { cant } = calcularTotal();
   if (cant > 20) {
     mostrarToast(`¡${nombreProd} agregado! 🎉 ¡Llevas ${cant} productos y tu DELIVERY ES GRATIS ($0.00)!`, "¡Promo Flash Activa!", "success");
@@ -1249,8 +3288,11 @@ function agregarAlCarritoDirecto(id, nombre, precio, cantidad = 1, tiendaId = nu
   if (tiendaId && infoLocales[tiendaId]) {
     tNom = infoLocales[tiendaId].nombre;
   }
-  const precioNum = parseFloat(precio) || 0;
-  const esConsultar = precioNum <= 0;
+  const baseProdId = String(id).split('__nota_')[0];
+  const prodCatalogo = mapaProductos[id] || mapaProductos[baseProdId] || null;
+  const esCatConsultar = prodCatalogo && (prodCatalogo.categoria === 'farmacia' || prodCatalogo.categoria === 'ferreteria');
+  const precioNum = esCatConsultar ? 0 : (parseFloat(precio) || 0);
+  const esConsultar = esCatConsultar || precioNum <= 0;
 
   if (!carrito[id]) {
     carrito[id] = {
@@ -1267,40 +3309,109 @@ function agregarAlCarritoDirecto(id, nombre, precio, cantidad = 1, tiendaId = nu
   actualizarTotales();
 }
 
+let fotoEncargoPersonalizadoBase64 = null;
+
 function abrirModalPersonalizado() {
-  document.getElementById('modal-personalizado').classList.remove('hidden');
-  document.getElementById('input-nombre-personalizado').focus();
+  const modal = document.getElementById('modal-personalizado');
+  const txt = document.getElementById('input-nombre-personalizado');
+  const fb = document.getElementById('custom-feedback');
+  if (fb) fb.classList.add('hidden');
+  if (modal) modal.classList.remove('hidden');
+  if (txt) setTimeout(() => txt.focus(), 80);
 }
+window.abrirModalPersonalizado = abrirModalPersonalizado;
 
 function cerrarModalPersonalizado() {
-  document.getElementById('modal-personalizado').classList.add('hidden');
-  document.getElementById('input-nombre-personalizado').value = "";
+  const modal = document.getElementById('modal-personalizado');
+  const txt = document.getElementById('input-nombre-personalizado');
+  const fb = document.getElementById('custom-feedback');
+  if (modal) modal.classList.add('hidden');
+  if (txt) txt.value = "";
+  if (fb) fb.classList.add('hidden');
+  limpiarFotoEncargoPersonalizado();
 }
+window.cerrarModalPersonalizado = cerrarModalPersonalizado;
+
+async function previsualizarFotoEncargoPersonalizado(event) {
+  const file = event && event.target && event.target.files ? event.target.files[0] : null;
+  if (!file) return;
+
+  const titleEl = document.getElementById('photo-label-title');
+  const thumbEl = document.getElementById('custom-photo-thumb');
+  const iconEl = document.getElementById('custom-photo-icon');
+  const btnQuitar = document.getElementById('btn-quitar-foto-custom');
+
+  if (titleEl) titleEl.innerText = file.name;
+
+  try {
+    fotoEncargoPersonalizadoBase64 = await comprimirImagenArchivo(file, 800);
+    if (thumbEl && fotoEncargoPersonalizadoBase64) {
+      thumbEl.src = fotoEncargoPersonalizadoBase64;
+      thumbEl.classList.remove('hidden');
+    }
+    if (iconEl) iconEl.classList.add('hidden');
+    if (btnQuitar) btnQuitar.classList.remove('hidden');
+  } catch (e) {
+    fotoEncargoPersonalizadoBase64 = null;
+  }
+}
+window.previsualizarFotoEncargoPersonalizado = previsualizarFotoEncargoPersonalizado;
+
+function limpiarFotoEncargoPersonalizado(event) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  fotoEncargoPersonalizadoBase64 = null;
+  const inp = document.getElementById('custom-photo-input');
+  const titleEl = document.getElementById('photo-label-title');
+  const thumbEl = document.getElementById('custom-photo-thumb');
+  const iconEl = document.getElementById('custom-photo-icon');
+  const btnQuitar = document.getElementById('btn-quitar-foto-custom');
+
+  if (inp) inp.value = "";
+  if (titleEl) titleEl.innerText = "Adjuntar foto o récipe";
+  if (thumbEl) {
+    thumbEl.src = "";
+    thumbEl.classList.add('hidden');
+  }
+  if (iconEl) iconEl.classList.remove('hidden');
+  if (btnQuitar) btnQuitar.classList.add('hidden');
+}
+window.limpiarFotoEncargoPersonalizado = limpiarFotoEncargoPersonalizado;
 
 function guardarProductoPersonalizadoFlotante() {
-  const txt = document.getElementById('input-nombre-personalizado').value.trim();
-  if (!txt) return;
+  const textarea = document.getElementById('input-nombre-personalizado');
+  const feedback = document.getElementById('custom-feedback');
+  const txt = textarea ? textarea.value.trim() : '';
+
+  if (!txt) {
+    if (textarea) textarea.focus();
+    if (feedback) {
+      feedback.innerText = "Escribe qué necesitas antes de agregar el encargo.";
+      feedback.classList.remove('hidden');
+    }
+    mostrarToast("Describe tu encargo primero", "Campo Requerido", "error");
+    return;
+  }
+
   const idU = `pers_${Date.now()}`;
-  carrito[idU] = { nombre: `${txt} (A Pedido)`, precio: 0, esPersonalizado: true, cantidad: 1 };
+  const tieneFoto = !!fotoEncargoPersonalizadoBase64;
+  carrito[idU] = {
+    nombre: `${txt} (Encargo Especial${tieneFoto ? ' + Foto' : ''})`,
+    precio: 0,
+    esPersonalizado: true,
+    fotoReferencia: fotoEncargoPersonalizadoBase64 || null,
+    cantidad: 1
+  };
+
   actualizarTotales();
   cerrarModalPersonalizado();
-  mostrarToast("Producto agregado a tu lista", "Añadido", "success");
+  mostrarToast("¡Encargo especial agregado a tu pedido!", "Encargo Listo", "success");
 }
 
 function filtrarSubViveres(subTipo) {
-  document.querySelectorAll('.btn-sub-viveres').forEach(btn => {
-    btn.classList.remove('bg-accent-magenta', 'text-white', 'border-accent-magenta/50', 'font-black');
-    btn.classList.add('bg-slate-950/80', 'text-slate-300', 'border-slate-800', 'font-bold');
-  });
-  const btnSel = document.getElementById(`sub-viveres-${subTipo}`);
-  if (btnSel) {
-    btnSel.classList.remove('bg-slate-950/80', 'text-slate-300', 'border-slate-800', 'font-bold');
-    btnSel.classList.add('bg-accent-magenta', 'text-white', 'border-accent-magenta/50', 'font-black');
-  }
-  document.querySelectorAll('#grid-viveres .item-producto').forEach(item => {
-    const subItem = item.getAttribute('data-sub');
-    item.style.display = (subTipo === 'todos' || subItem === subTipo) ? "flex" : "none";
-  });
+  seleccionarFiltroViveres(subTipo);
 }
 
 function cambiarCantCarrito(id, delta) {
@@ -1310,6 +3421,16 @@ function cambiarCantCarrito(id, delta) {
   }
   actualizarTotales();
   renderizarModalCarrito();
+
+  const pasoDatos = document.getElementById('paso-datos');
+  if (pasoDatos && !pasoDatos.classList.contains('hidden') && !esPagoTransporteDirecto) {
+    if (calcularTotal().cant === 0) {
+      volverAPaso1();
+      mostrarToast("Tu carrito quedó vacío", "Mi Carrito", "info");
+    } else {
+      prepararPaso2Datos();
+    }
+  }
 }
 
 function calcularTotal() {
@@ -1346,19 +3467,19 @@ function actualizarTotales() {
     barraPromo.style.width = `${pct}%`;
     if (cant > 20) {
       badgePromo.innerHTML = `✓ ¡GRATIS! (${cant})`;
-      badgePromo.className = "text-[10px] font-black font-mono bg-emerald-500 text-slate-950 px-2 py-0.5 rounded-full block animate-pulse";
-      txtPromo.innerText = "Delivery $0.00 (Gratis)";
-      txtPromo.className = "text-[9px] text-emerald-400 font-bold block mt-0.5";
+      badgePromo.className = "text-[9px] font-black font-mono bg-emerald-500 text-slate-950 px-2 py-0.5 rounded-full animate-pulse";
+      txtPromo.innerText = "Envío $0.00";
+      txtPromo.className = "text-[9px] text-emerald-300 font-bold";
     } else if (cant === 20) {
       badgePromo.innerText = "20/20";
-      badgePromo.className = "text-[10px] font-black font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full block";
-      txtPromo.innerText = "¡Falta 1 para gratis!";
-      txtPromo.className = "text-[9px] text-accent-yellow font-bold block mt-0.5";
+      badgePromo.className = "text-[9px] font-black font-mono bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full";
+      txtPromo.innerText = "¡Falta 1!";
+      txtPromo.className = "text-[9px] text-amber-300 font-bold";
     } else {
       badgePromo.innerText = `${cant}/20`;
-      badgePromo.className = "text-[10px] font-black font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full block";
-      txtPromo.innerText = `Faltan ${20 - cant} prods`;
-      txtPromo.className = "text-[9px] text-slate-400 block mt-0.5";
+      badgePromo.className = "text-[9px] font-black font-mono bg-white/15 text-white border border-white/20 px-2 py-0.5 rounded-full";
+      txtPromo.innerText = `Faltan ${20 - cant}`;
+      txtPromo.className = "text-[9px] text-white/75 font-medium";
     }
   }
 
@@ -1371,6 +3492,51 @@ function actualizarTotales() {
       cerrarModalCarrito();
     }
   }
+
+  if (categoriasRenderizadas.bebidas) {
+    renderizarSeccionBebidas();
+  } else {
+    actualizarBarraCarritoBebidas();
+  }
+
+  if (categoriasRenderizadas.viveres) {
+    renderizarSeccionViveres();
+  } else {
+    actualizarBarraCarritoViveres();
+  }
+
+  if (categoriasRenderizadas.carnes || categoriasRenderizadas.charcuteria) {
+    renderizarSeccionCarnes();
+  } else {
+    actualizarBarraCarritoCarnes();
+  }
+
+  if (categoriasRenderizadas.farmacia) {
+    renderizarSeccionFarmacia();
+  } else {
+    actualizarBarraCarritoFarmacia();
+  }
+
+  if (categoriasRenderizadas.ferreteria) {
+    renderizarSeccionFerreteria();
+  } else {
+    actualizarBarraCarritoFerreteria();
+  }
+
+  if (categoriasRenderizadas.panaderia) {
+    renderizarSeccionPanaderia();
+  } else {
+    actualizarBarraCarritoPanaderia();
+  }
+
+  if (seccionActual === 'comida' || tiendaAbiertaActualId) {
+    if (tiendaAbiertaActualId) {
+      renderizarMenuLocalActual();
+    } else {
+      renderizarPlatosComidaRapida();
+    }
+  }
+  actualizarBarraCarritoComida();
 }
 
 function abrirModalCarrito() {
@@ -1378,9 +3544,49 @@ function abrirModalCarrito() {
     mostrarToast("Tu canasta está vacía. Selecciona un producto.", "Canasta Vacía", "info");
     return;
   }
-  renderizarModalCarrito();
-  document.getElementById('modal-carrito-detalle').classList.remove('hidden');
+  irAPaso2();
 }
+
+function vaciarCarrito() {
+  if (esPagoTransporteDirecto) {
+    volverAPaso1();
+    return;
+  }
+  carrito = {};
+  actualizarTotales();
+  volverAPaso1();
+  mostrarToast("Se vació tu carrito", "Mi Carrito", "info");
+}
+window.vaciarCarrito = vaciarCarrito;
+
+function toggleEditorEntrega(forzarAbrir = null) {
+  const editor = document.getElementById('editor-entrega-checkout');
+  if (!editor) return;
+  if (forzarAbrir === true) editor.classList.remove('hidden');
+  else if (forzarAbrir === false) editor.classList.add('hidden');
+  else editor.classList.toggle('hidden');
+}
+window.toggleEditorEntrega = toggleEditorEntrega;
+
+function sincronizarResumenEntrega() {
+  const nom = (document.getElementById('nombreCliente') || {}).value || '';
+  const tel = (document.getElementById('telefonoCliente') || {}).value || '';
+  const dir = (document.getElementById('direccion') || {}).value || '';
+
+  const resDir = document.getElementById('checkout-resumen-direccion');
+  const resCli = document.getElementById('checkout-resumen-cliente');
+  if (resDir) {
+    resDir.innerText = dir.trim() ? dir.trim() : 'Toca "Cambiar" para ingresar tu dirección';
+  }
+  if (resCli) {
+    if (nom.trim() || tel.trim()) {
+      resCli.innerText = [nom.trim(), tel.trim()].filter(Boolean).join(' • ');
+    } else {
+      resCli.innerText = 'Completa tu nombre y teléfono';
+    }
+  }
+}
+window.sincronizarResumenEntrega = sincronizarResumenEntrega;
 
 function cerrarModalCarrito() {
   document.getElementById('modal-carrito-detalle').classList.add('hidden');
@@ -1447,8 +3653,10 @@ function irAPaso2() {
     return;
   }
   esPagoTransporteDirecto = false;
-  document.getElementById('titulo-paso-2').innerText = "Finalizar Pedido";
-  document.getElementById('titulo-resumen-paso2').innerText = "Artículos en Canasta";
+  const tit2 = document.getElementById('titulo-paso-2');
+  const titRes = document.getElementById('titulo-resumen-paso2');
+  if (tit2) tit2.innerText = "Mi Carrito";
+  if (titRes) titRes.innerText = "Tus Productos";
   prepararPaso2Datos();
   if (!clienteLatActual) {
     obtenerUbicacionGPS(true);
@@ -1456,15 +3664,24 @@ function irAPaso2() {
 }
 
 function irAPagarTransporteDirecto() {
+  if (transporteModoZona === 'rural' && rutaRuralActual) {
+    puntoDestino = [rutaRuralActual.lat, rutaRuralActual.lng];
+    textoDestinoStr = rutaRuralActual.name;
+    precioTransporte = tipoTransporteSeleccionado === 'carro' ? rutaRuralActual.carroUsd : rutaRuralActual.motoUsd;
+  }
   if (!puntoDestino) {
+    const editor = document.getElementById('transporte-editor-ruta');
+    if (editor) editor.classList.remove('hidden');
     mostrarToast("Toca el mapa o escribe a dónde vas.", "Destino Requerido", "info");
     return;
   }
   esPagoTransporteDirecto = true;
   clienteLatActual = puntoDestino[0];
   clienteLngActual = puntoDestino[1];
-  document.getElementById('titulo-paso-2').innerText = "Solicitud de Transporte";
-  document.getElementById('titulo-resumen-paso2').innerText = "Detalle del Viaje";
+  const tit2 = document.getElementById('titulo-paso-2');
+  const titRes = document.getElementById('titulo-resumen-paso2');
+  if (tit2) tit2.innerText = "Solicitud de Transporte";
+  if (titRes) titRes.innerText = "Detalle del Viaje";
   if (textoDestinoStr && textoDestinoStr !== "No seleccionado") {
     document.getElementById('direccion').value = textoDestinoStr;
   }
@@ -1473,52 +3690,121 @@ function irAPagarTransporteDirecto() {
 
 function prepararPaso2Datos() {
   const listaResumen = document.getElementById('resumen-lista-paso2');
+  const promoCard = document.getElementById('checkout-promo-envio');
+  const btnAgregarMas = document.getElementById('btn-agregar-mas-super');
+  const cantUnidadesEl = document.getElementById('checkout-cant-unidades');
+  const subLabelEl = document.getElementById('checkout-subtotal-label');
+  const subValEl = document.getElementById('checkout-subtotal-val');
+  const delRowEl = document.getElementById('checkout-delivery-row');
+  const delValEl = document.getElementById('checkout-delivery-val');
+  const bcvRefEl = document.getElementById('checkout-bcv-ref');
+  const totalResumenEl = document.getElementById('total-precio-resumen');
+  const btnTotalEl = document.getElementById('checkout-btn-total');
+
+  if (!listaResumen) return;
   listaResumen.innerHTML = "";
 
   if (esPagoTransporteDirecto) {
+    if (promoCard) promoCard.classList.add('hidden');
+    if (btnAgregarMas) btnAgregarMas.classList.add('hidden');
+    if (delRowEl) delRowEl.classList.add('hidden');
+    if (cantUnidadesEl) cantUnidadesEl.innerText = "1 viaje";
+
     const nombreServicio = `Transporte: ${claseCarreraSeleccionada}`;
-    const txtBsResumen = tasaBCVActual > 0 ? ` (${formatearBs(precioTransporte)})` : '';
-    listaResumen.innerHTML += `<div class="flex justify-between items-center"><span class="text-slate-200">1x ${nombreServicio}</span><span class="text-accent-yellow font-black">$${precioTransporte.toFixed(2)}${txtBsResumen}</span></div>`;
-    document.getElementById('total-precio-resumen').innerText = `$${precioTransporte.toFixed(2)}${txtBsResumen}`;
+    const txtBsResumen = tasaBCVActual > 0 ? ` • ${formatearBs(precioTransporte)}` : '';
+    listaResumen.innerHTML = `
+      <div class="flex items-center gap-3 bg-slate-50/80 p-2.5 rounded-xl">
+        <div class="w-14 h-14 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-sm border border-slate-100">
+          <span class="material-symbols-outlined text-2xl text-[#FF4B3A]">two_wheeler</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h2 class="text-sm font-bold text-slate-900 truncate">${nombreServicio}</h2>
+          <span class="text-xs text-slate-400 font-medium block truncate">${textoDestinoStr}</span>
+          <span class="text-sm font-black text-slate-900 mt-1 block">$${precioTransporte.toFixed(2)}</span>
+        </div>
+      </div>
+    `;
+
+    if (subLabelEl) subLabelEl.innerText = "Tarifa de Viaje (1)";
+    if (subValEl) subValEl.innerText = `$${precioTransporte.toFixed(2)}`;
+    if (bcvRefEl) bcvRefEl.innerText = tasaBCVActual > 0 ? `Ref. ${formatearBs(precioTransporte)}` : 'Tasa BCV referencial';
+    if (totalResumenEl) totalResumenEl.innerText = `$${precioTransporte.toFixed(2)}${txtBsResumen}`;
+    if (btnTotalEl) btnTotalEl.innerText = `$${precioTransporte.toFixed(2)}`;
   } else {
+    if (promoCard) promoCard.classList.remove('hidden');
+    if (btnAgregarMas) btnAgregarMas.classList.remove('hidden');
+    if (delRowEl) delRowEl.classList.remove('hidden');
+
     const { total, cant } = calcularTotal();
     const esDeliveryGratis = cant > 20;
     const costoDelivery = esDeliveryGratis ? 0.00 : 1.00;
     const totalFinal = total + costoDelivery;
 
-    Object.keys(carrito).forEach(id => {
-      const item = carrito[id];
-      const precioTxt = item.esPersonalizado ? `<span class="text-accent-cyan font-bold">Variable</span>` : `<span class="text-accent-yellow font-black">$${(item.cantidad * item.precio).toFixed(2)}</span>`;
-      listaResumen.innerHTML += `<div class="flex justify-between items-center"><span class="text-slate-200">${item.cantidad}x ${item.nombre}</span>${precioTxt}</div>`;
-    });
+    if (cantUnidadesEl) cantUnidadesEl.innerText = `${cant} ${cant === 1 ? 'unidad' : 'unidades'}`;
 
-    listaResumen.innerHTML += `
-      <div class="pt-2 border-t border-slate-800/80 flex justify-between items-center">
-        <span class="text-slate-300 text-xs font-semibold flex items-center gap-1">
-          🛵 Tarifa de Delivery Nirgua:
-        </span>
-        <span class="${esDeliveryGratis ? 'text-emerald-400 font-black' : 'text-slate-300 font-bold'} text-xs">
-          ${esDeliveryGratis ? '¡GRATIS! ($0.00)' : '$1.00'}
-        </span>
-      </div>
-    `;
+    const promoBadge = document.getElementById('checkout-promo-badge');
+    const promoSub = document.getElementById('checkout-promo-sub');
+    const promoCount = document.getElementById('checkout-promo-count');
+    const promoBar = document.getElementById('checkout-promo-bar');
 
-    if (esDeliveryGratis) {
-      listaResumen.innerHTML += `
-        <div class="bg-emerald-950/60 border border-emerald-500/40 rounded-xl p-2 text-center text-[11px] text-emerald-300 font-bold">
-          🎉 ¡Promo Flash! Llevas ${cant} productos (más de 20). ¡Tu delivery es 100% GRATIS!
-        </div>
-      `;
-    } else {
-      const faltan = 21 - cant;
-      listaResumen.innerHTML += `
-        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2 text-center text-[10px] text-slate-400">
-          💡 ¡Compra más de 20 productos y el delivery es gratis! (Llevas ${cant}, faltan ${faltan})
-        </div>
-      `;
+    if (promoBadge && promoSub && promoCount && promoBar) {
+      const pct = Math.min(100, Math.round((cant / 20) * 100));
+      promoBar.style.width = `${pct}%`;
+      promoCount.innerText = `${cant} / 20`;
+      if (esDeliveryGratis) {
+        promoBadge.innerText = "¡Desbloqueado!";
+        promoSub.innerText = "¡Tu delivery en Nirgua va por la casa!";
+      } else {
+        const faltan = 21 - cant;
+        promoBadge.innerText = `Faltan ${faltan}`;
+        promoSub.innerText = `Agrega ${faltan} ${faltan === 1 ? 'producto' : 'productos'} más`;
+      }
     }
 
-    document.getElementById('total-precio-resumen').innerText = `$${totalFinal.toFixed(2)}`;
+    Object.keys(carrito).forEach(id => {
+      const item = carrito[id];
+      const baseId = id.includes('_') && !mapaProductos[id] ? id.split('_')[0] : id;
+      const prodRef = mapaProductos[id] || mapaProductos[baseId] || null;
+      const imgSrc = (prodRef && prodRef.imagen) ? prodRef.imagen : 'img/logo.jfif';
+      const subTxt = item.tiendaNombre ? item.tiendaNombre : (item.esPersonalizado ? 'Bajo pedido' : 'Supermercado Flash');
+      const unitTxt = item.esPersonalizado
+        ? `<span class="text-xs font-bold text-[#0B1E36]">Variable</span>`
+        : `<span class="text-sm font-black text-slate-900">$${(item.precio || 0).toFixed(2)}</span><span class="text-[10px] text-slate-400">c/u</span>`;
+
+      listaResumen.innerHTML += `
+        <div class="flex items-center gap-3 py-2 bg-slate-50/70 p-2.5 rounded-xl">
+          <img class="w-14 h-14 rounded-lg object-contain bg-white p-1 shrink-0 shadow-sm" src="${imgSrc}" alt="${item.nombre}" onerror="this.onerror=null; this.src='img/logo.jfif';">
+          <div class="flex-1 min-w-0">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 truncate">${item.nombre}</h2>
+            <span class="text-[11px] text-slate-400 font-medium block truncate">${subTxt}</span>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              ${unitTxt}
+            </div>
+          </div>
+          <div class="flex items-center bg-white rounded-xl shadow-sm p-1 shrink-0 border border-slate-100">
+            <button onclick="cambiarCantCarrito('${id}', -1)" aria-label="Disminuir" class="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-[#FF4B3A] hover:bg-slate-50 active:scale-90 transition-all" type="button">
+              <span class="material-symbols-outlined text-base">remove</span>
+            </button>
+            <span class="w-6 text-center text-xs font-black text-slate-800">${item.cantidad}</span>
+            <button onclick="cambiarCantCarrito('${id}', 1)" aria-label="Aumentar" class="w-7 h-7 flex items-center justify-center rounded-lg text-[#FF4B3A] hover:bg-[#FF4B3A]/10 active:scale-90 transition-all" type="button">
+              <span class="material-symbols-outlined text-base">add</span>
+            </button>
+          </div>
+        </div>
+      `;
+    });
+
+    if (subLabelEl) subLabelEl.innerText = `Subtotal Productos (${cant})`;
+    if (subValEl) subValEl.innerText = `$${total.toFixed(2)}`;
+    if (delValEl) {
+      delValEl.innerText = esDeliveryGratis ? '¡GRATIS! ($0.00)' : '$1.00';
+      delValEl.className = esDeliveryGratis ? 'font-black text-emerald-600' : 'font-bold text-slate-800';
+    }
+    if (bcvRefEl) {
+      bcvRefEl.innerText = tasaBCVActual > 0 ? `Ref. ${formatearBs(totalFinal)}` : 'Tasa BCV referencial';
+    }
+    if (totalResumenEl) totalResumenEl.innerText = `$${totalFinal.toFixed(2)}`;
+    if (btnTotalEl) btnTotalEl.innerText = `$${totalFinal.toFixed(2)}`;
   }
 
   if (usuarioActivo) {
@@ -1533,8 +3819,17 @@ function prepararPaso2Datos() {
     }
   }
 
+  sincronizarResumenEntrega();
+
+  const faltaDato =
+    !document.getElementById('nombreCliente').value.trim() ||
+    !document.getElementById('telefonoCliente').value.trim() ||
+    (!esPagoTransporteDirecto && !document.getElementById('direccion').value.trim());
+  toggleEditorEntrega(faltaDato);
+
   document.getElementById('paso-catalogo').classList.add('hidden');
   document.getElementById('paso-datos').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
 }
 
 function volverAPaso1() {
@@ -1552,21 +3847,21 @@ function seleccionarMetodoPago(metodo) {
   const cajaDiv = document.getElementById('caja-pago-divisas');
 
   [btnMovil, btnEfec, btnDiv].forEach(b => {
-    b.className = "btn-tactil p-2.5 rounded-xl border-2 border-slate-800 bg-slate-900 text-slate-300 text-xs font-bold flex flex-col items-center justify-center gap-1";
+    if (b) b.className = "btn-tactil bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center justify-center gap-1 text-center opacity-80";
   });
-  [cajaMovil, cajaEfec, cajaDiv].forEach(c => c.classList.add('hidden'));
+  [cajaMovil, cajaEfec, cajaDiv].forEach(c => { if (c) c.classList.add('hidden'); });
 
   if (metodo === 'pago_movil') {
-    btnMovil.className = "btn-tactil p-2.5 rounded-xl border-2 border-accent-cyan bg-accent-cyan/20 text-white text-xs font-black flex flex-col items-center justify-center gap-1 shadow-glow-cyan";
-    cajaMovil.classList.remove('hidden');
+    if (btnMovil) btnMovil.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-[#0B1E36] flex flex-col items-center justify-center gap-1 text-center shadow-sm";
+    if (cajaMovil) cajaMovil.classList.remove('hidden');
     metodoPagoActual = 'Pago Móvil';
   } else if (metodo === 'efectivo') {
-    btnEfec.className = "btn-tactil p-2.5 rounded-xl border-2 border-accent-yellow bg-accent-yellow/20 text-white text-xs font-black flex flex-col items-center justify-center gap-1 shadow-glow-yellow";
-    cajaEfec.classList.remove('hidden');
+    if (btnEfec) btnEfec.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-emerald-600 flex flex-col items-center justify-center gap-1 text-center shadow-sm";
+    if (cajaEfec) cajaEfec.classList.remove('hidden');
     metodoPagoActual = 'Efectivo';
   } else {
-    btnDiv.className = "btn-tactil p-2.5 rounded-xl border-2 border-accent-emerald bg-accent-emerald/20 text-white text-xs font-black flex flex-col items-center justify-center gap-1 shadow-glow-emerald";
-    cajaDiv.classList.remove('hidden');
+    if (btnDiv) btnDiv.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-amber-500 flex flex-col items-center justify-center gap-1 text-center shadow-sm";
+    if (cajaDiv) cajaDiv.classList.remove('hidden');
     metodoPagoActual = 'Zelle / Divisas';
   }
   document.getElementById('metodoPagoElegido').value = `${metodoPagoActual} (Al Recibir)`;
@@ -1607,13 +3902,13 @@ function seleccionarBeneficiario(tipo) {
   const inputTipo = document.getElementById('tipoBeneficiario');
 
   if (tipo === 'mio') {
-    btnMio.className = "btn-tactil p-2 rounded-xl border-2 border-accent-cyan bg-accent-cyan/20 text-white text-xs font-black";
-    btnTercero.className = "btn-tactil p-2 rounded-xl border-2 border-slate-800 bg-slate-900 text-slate-300 text-xs font-bold";
+    btnMio.className = "btn-tactil p-2 rounded-xl border-2 border-[#0B1E36] bg-[#0B1E36] text-white text-xs font-bold";
+    btnTercero.className = "btn-tactil p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold";
     contenedorTercero.classList.add('hidden');
     inputTipo.value = "Es para mí";
   } else {
-    btnTercero.className = "btn-tactil p-2 rounded-xl border-2 border-accent-magenta bg-accent-magenta/20 text-white text-xs font-black";
-    btnMio.className = "btn-tactil p-2 rounded-xl border-2 border-slate-800 bg-slate-900 text-slate-300 text-xs font-bold";
+    btnTercero.className = "btn-tactil p-2 rounded-xl border-2 border-[#FF4B3A] bg-[#FF4B3A] text-white text-xs font-bold";
+    btnMio.className = "btn-tactil p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold";
     contenedorTercero.classList.remove('hidden');
     inputTipo.value = "Es para otra persona";
   }
@@ -1629,11 +3924,267 @@ let tarifasTransporte = {
 };
 let claveTarifaSeleccionada = 'moto_corta';
 let claseCarreraSeleccionada = 'Moto Corta / Urbana';
+let transporteModoZona = 'urbano'; // 'urbano' | 'interurbano' | 'rural'
+let cuponTransporteAplicado = '';
+let notaChoferTransporte = '';
+let rutaRuralActual = {
+  id: 'salom',
+  name: 'Salom',
+  eta: '14 km • ~18 min',
+  motoUsd: 4.00,
+  carroUsd: 7.50,
+  lat: 10.1489,
+  lng: -68.4775
+};
+
+const RURAL_ROUTES_META = {
+  salom: { motoUsd: 4.00, carroUsd: 7.50 },
+  hatoviejo: { motoUsd: 3.50, carroUsd: 6.00 },
+  temerla: { motoUsd: 2.50, carroUsd: 4.50 },
+  corozo: { motoUsd: 2.00, carroUsd: 3.50 }
+};
 
 function formatearBs(montoUsd) {
   if (!tasaBCVActual || tasaBCVActual <= 0) return '';
-  return `Bs. ${(montoUsd * tasaBCVActual).toFixed(2)}`;
+  return `Bs. ${(montoUsd * tasaBCVActual).toFixed(2).replace('.', ',')}`;
 }
+
+function toggleEditorRutaTransporte() {
+  const ed = document.getElementById('transporte-editor-ruta');
+  if (ed) ed.classList.toggle('hidden');
+}
+window.toggleEditorRutaTransporte = toggleEditorRutaTransporte;
+
+function setTransporteCategoria(modo) {
+  transporteModoZona = modo || 'urbano';
+
+  const pillUrb = document.getElementById('pill-trans-urbano');
+  const pillInt = document.getElementById('pill-trans-interurbano');
+  const pillRur = document.getElementById('pill-trans-rural');
+
+  const clsAct = "trans-cat-pill btn-tactil flex-1 py-2 px-3 rounded-full bg-inverse-surface text-white text-xs font-bold shadow-md flex items-center justify-center gap-1.5 whitespace-nowrap ring-1 ring-white/10";
+  const clsInact = "trans-cat-pill btn-tactil flex-1 py-2 px-3 rounded-full bg-white text-secondary text-xs font-bold shadow-sm border border-slate-200 hover:bg-slate-50 flex items-center justify-center gap-1.5 whitespace-nowrap";
+
+  if (pillUrb) pillUrb.className = modo === 'urbano' ? clsAct : clsInact;
+  if (pillInt) pillInt.className = modo === 'interurbano' ? clsAct : clsInact;
+  if (pillRur) pillRur.className = modo === 'rural' ? clsAct : clsInact;
+
+  const hUrb = document.getElementById('header-transporte-urbano');
+  const hRur = document.getElementById('header-transporte-rural');
+  const pUrb = document.getElementById('transporte-panel-urbano');
+  const pRur = document.getElementById('transporte-panel-rural');
+
+  if (modo === 'rural') {
+    if (hUrb) hUrb.classList.add('hidden');
+    if (hRur) hRur.classList.remove('hidden');
+    if (pUrb) pUrb.classList.add('hidden');
+    if (pRur) {
+      pRur.classList.remove('hidden');
+      pRur.classList.add('flex');
+    }
+    aplicarRutaRuralEnUI();
+  } else {
+    if (hRur) hRur.classList.add('hidden');
+    if (hUrb) hUrb.classList.remove('hidden');
+    if (pRur) {
+      pRur.classList.add('hidden');
+      pRur.classList.remove('flex');
+    }
+    if (pUrb) pUrb.classList.remove('hidden');
+
+    if (modo === 'interurbano') {
+      if (tipoTransporteSeleccionado === 'carro') {
+        seleccionarTarifaEspecifica('carro', 'carro_salon', 'Carro Salón / Extensa');
+      } else {
+        seleccionarTarifaEspecifica('moto', 'moto_media', 'Moto Media / Sectores');
+      }
+    } else {
+      if (tipoTransporteSeleccionado === 'carro') {
+        seleccionarTarifaEspecifica('carro', 'carro_corto', 'Carro Corto / Estándar');
+      } else {
+        seleccionarTarifaEspecifica('moto', 'moto_corta', 'Moto Corta / Urbana');
+      }
+    }
+  }
+}
+window.setTransporteCategoria = setTransporteCategoria;
+
+function selectRoute(id, mUsd, cUsd, name, eta, lat, lng) {
+  rutaRuralActual = {
+    id,
+    name,
+    eta,
+    motoUsd: parseFloat(mUsd) || 4.00,
+    carroUsd: parseFloat(cUsd) || 7.50,
+    lat: lat || 10.1489,
+    lng: lng || -68.4775
+  };
+  aplicarRutaRuralEnUI();
+}
+window.selectRoute = selectRoute;
+
+function setModeAndSelect(mode, id, mUsd, cUsd, name, eta, lat, lng) {
+  tipoTransporteSeleccionado = mode;
+  selectRoute(id, mUsd, cUsd, name, eta, lat, lng);
+}
+window.setModeAndSelect = setModeAndSelect;
+
+function setGlobalVehicleMode(mode) {
+  tipoTransporteSeleccionado = mode;
+  aplicarRutaRuralEnUI();
+}
+window.setGlobalVehicleMode = setGlobalVehicleMode;
+
+function aplicarRutaRuralEnUI() {
+  const r = rutaRuralActual;
+  const isMoto = tipoTransporteSeleccionado !== 'carro';
+  const finalUsd = isMoto ? r.motoUsd : r.carroUsd;
+  const vehicleText = isMoto ? 'Moto' : 'Carro';
+
+  precioTransporte = finalUsd;
+  claseCarreraSeleccionada = `Ruta Rural: ${r.name} (${vehicleText})`;
+  puntoDestino = [r.lat, r.lng];
+  textoDestinoStr = r.name;
+
+  if (mapaRuta && typeof L !== 'undefined') {
+    fijarMarcadorDestinoMapa(puntoDestino, r.name);
+    trazarLineaRuta();
+  }
+
+  const distEl = document.getElementById('lbl-hud-distancia');
+  const durEl = document.getElementById('lbl-hud-tiempo');
+  if (distEl) distEl.innerText = `Nirgua ➔ ${r.name}`;
+  if (durEl) durEl.innerText = r.eta;
+
+  const btnMoto = document.getElementById('btn-mode-moto');
+  const btnCarro = document.getElementById('btn-mode-carro');
+  if (btnMoto && btnCarro) {
+    if (isMoto) {
+      btnMoto.className = "px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 bg-primary text-white shadow-sm";
+      btnCarro.className = "px-3 py-1 rounded-lg text-xs font-semibold text-secondary hover:text-on-surface transition-all flex items-center gap-1";
+    } else {
+      btnCarro.className = "px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 bg-primary text-white shadow-sm";
+      btnMoto.className = "px-3 py-1 rounded-lg text-xs font-semibold text-secondary hover:text-on-surface transition-all flex items-center gap-1";
+    }
+  }
+
+  ['salom', 'hatoviejo', 'temerla', 'corozo'].forEach(key => {
+    const card = document.getElementById(`route-card-${key}`);
+    const check = document.getElementById(`check-${key}`);
+    const boxMoto = document.getElementById(`box-${key}-moto`);
+    const boxCarro = document.getElementById(`box-${key}-carro`);
+    if (!card || !check || !boxMoto || !boxCarro) return;
+
+    if (key === r.id) {
+      card.className = `route-card rounded-2xl p-3.5 bg-white border-2 border-primary shadow-md bg-gradient-to-br from-primary/5 via-white to-white transition-all cursor-pointer relative ${key === 'salom' ? 'mt-1' : ''}`;
+      check.innerText = "check_circle";
+      check.className = "material-symbols-outlined text-[22px] text-primary";
+      if (isMoto) {
+        boxMoto.className = "moto-box p-2 rounded-xl border-2 border-primary bg-primary/10 flex flex-col justify-between transition-all";
+        boxCarro.className = "carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low hover:bg-slate-100 flex flex-col justify-between transition-all";
+      } else {
+        boxCarro.className = "carro-box p-2 rounded-xl border-2 border-primary bg-primary/10 flex flex-col justify-between transition-all";
+        boxMoto.className = "moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low hover:bg-slate-100 flex flex-col justify-between transition-all";
+      }
+    } else {
+      card.className = `route-card rounded-2xl p-3.5 bg-white border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all cursor-pointer relative ${key === 'salom' ? 'mt-1' : ''}`;
+      check.innerText = "radio_button_unchecked";
+      check.className = "material-symbols-outlined text-[22px] text-slate-300";
+      boxMoto.className = "moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all";
+      boxCarro.className = "carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all";
+    }
+  });
+
+  actualizarUIPreciosTransporte();
+}
+
+function abrirModalRutasRurales() {
+  const modal = document.getElementById('rural-routes-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+window.abrirModalRutasRurales = abrirModalRutasRurales;
+
+function cerrarModalRutasRurales() {
+  const modal = document.getElementById('rural-routes-modal');
+  if (modal) modal.classList.add('hidden');
+}
+window.cerrarModalRutasRurales = cerrarModalRutasRurales;
+
+function filtrarModalRutasRurales() {
+  const inp = document.getElementById('input-busqueda-rural-modal');
+  const q = normalizarTexto(inp ? inp.value : '');
+  document.querySelectorAll('.item-ruta-rural-modal').forEach(el => {
+    const nom = normalizarTexto(el.getAttribute('data-nombre') || el.innerText);
+    el.style.display = !q || nom.includes(q) ? 'flex' : 'none';
+  });
+}
+window.filtrarModalRutasRurales = filtrarModalRutasRurales;
+
+function seleccionarRutaRuralDesdeModal(id, mUsd, cUsd, name, eta, lat, lng) {
+  cerrarModalRutasRurales();
+  setTransporteCategoria('rural');
+  selectRoute(id, mUsd, cUsd, name, eta, lat, lng);
+  mostrarToast(`Ruta seleccionada: ${name}`, "Ruta Rural Lista", "success");
+}
+window.seleccionarRutaRuralDesdeModal = seleccionarRutaRuralDesdeModal;
+
+function cotizarRutaRuralEspecial(nombreZona) {
+  cerrarModalRutasRurales();
+  setTransporteCategoria('urbano');
+  const inpDest = document.getElementById('inputBuscadorDestino');
+  if (inpDest) inpDest.value = nombreZona;
+  textoDestinoStr = nombreZona;
+  actualizarRecapTransporte();
+  const ed = document.getElementById('transporte-editor-ruta');
+  if (ed) ed.classList.remove('hidden');
+  buscarPuntoDestinoPorTexto();
+  mostrarToast(`Destino "${nombreZona}" fijado. Confirma tarifa con el chofer.`, "Cotizar Ruta", "info");
+}
+window.cotizarRutaRuralEspecial = cotizarRutaRuralEspecial;
+
+function toggleSelectorPagoTransporte() {
+  const chips = document.getElementById('transporte-pago-chips');
+  if (!chips) return;
+  if (chips.classList.contains('hidden')) {
+    chips.classList.remove('hidden');
+    chips.classList.add('grid');
+  } else {
+    chips.classList.add('hidden');
+    chips.classList.remove('grid');
+  }
+}
+window.toggleSelectorPagoTransporte = toggleSelectorPagoTransporte;
+
+function seleccionarMetodoPagoTransporte(metodo, label) {
+  seleccionarMetodoPago(metodo);
+  const lbl = document.getElementById('transporte-metodo-pago-lbl');
+  if (lbl) lbl.innerText = label;
+  const chips = document.getElementById('transporte-pago-chips');
+  if (chips) {
+    chips.classList.add('hidden');
+    chips.classList.remove('grid');
+  }
+  mostrarToast(`Pago seleccionado: ${label}`, "Método de Pago", "success");
+}
+window.seleccionarMetodoPagoTransporte = seleccionarMetodoPagoTransporte;
+
+function toggleExtraTransporte(tipo) {
+  const box = document.getElementById(tipo === 'cupon' ? 'transporte-cupon-box' : 'transporte-nota-box');
+  if (box) box.classList.toggle('hidden');
+}
+window.toggleExtraTransporte = toggleExtraTransporte;
+
+function aplicarCuponTransporte() {
+  const inp = document.getElementById('input-cupon-transporte');
+  const cod = inp ? inp.value.trim().toUpperCase() : '';
+  if (!cod) {
+    mostrarToast("Escribe un código de cupón", "Cupón", "info");
+    return;
+  }
+  cuponTransporteAplicado = cod;
+  mostrarToast(`Cupón "${cod}" adjuntado a tu solicitud`, "Cupón Aplicado", "success");
+}
+window.aplicarCuponTransporte = aplicarCuponTransporte;
 
 function actualizarUIPreciosTransporte() {
   Object.keys(tarifasTransporte).forEach(clave => {
@@ -1641,20 +4192,58 @@ function actualizarUIPreciosTransporte() {
     const elUsd = document.getElementById(`val-${clave}`);
     const elBs = document.getElementById(`bs-${clave}`);
     if (elUsd) elUsd.innerText = `$${val.toFixed(2)}`;
-    if (elBs) elBs.innerText = formatearBs(val);
+    if (elBs) elBs.innerText = formatearBs(val) || 'Ref. BCV';
+  });
+
+  // Actualizar precios en tarjetas rurales si hay tasa BCV
+  Object.keys(RURAL_ROUTES_META).forEach(rKey => {
+    const meta = RURAL_ROUTES_META[rKey];
+    const bsM = document.getElementById(`bs-${rKey}-moto`);
+    const bsC = document.getElementById(`bs-${rKey}-carro`);
+    if (bsM) bsM.innerText = formatearBs(meta.motoUsd) || 'Tasa BCV';
+    if (bsC) bsC.innerText = formatearBs(meta.carroUsd) || 'Tasa BCV';
   });
 
   const baseMoto = document.getElementById('lbl-precio-base-moto');
+  const bsBaseMoto = document.getElementById('bs-base-moto');
   const baseCarro = document.getElementById('lbl-precio-base-carro');
-  if (baseMoto) baseMoto.innerText = `Desde $${tarifasTransporte.moto_corta.toFixed(2)}`;
-  if (baseCarro) baseCarro.innerText = `Desde $${tarifasTransporte.carro_corto.toFixed(2)}`;
+  const bsBaseCarro = document.getElementById('bs-base-carro');
+
+  const motoActUsd = tipoTransporteSeleccionado === 'moto' && transporteModoZona !== 'rural'
+    ? (parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || tarifasTransporte.moto_corta)
+    : tarifasTransporte.moto_corta;
+  const carroActUsd = tipoTransporteSeleccionado === 'carro' && transporteModoZona !== 'rural'
+    ? (parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || tarifasTransporte.carro_corto)
+    : tarifasTransporte.carro_corto;
+
+  if (baseMoto) baseMoto.innerText = `$${motoActUsd.toFixed(2)}`;
+  if (bsBaseMoto) bsBaseMoto.innerText = formatearBs(motoActUsd) || 'Ref. BCV';
+  if (baseCarro) baseCarro.innerText = `$${carroActUsd.toFixed(2)}`;
+  if (bsBaseCarro) bsBaseCarro.innerText = formatearBs(carroActUsd) || 'Ref. BCV';
 
   const badgeTasa = document.getElementById('badge-tasa-bcv-transporte');
   if (badgeTasa && tasaBCVActual > 0) {
     badgeTasa.innerText = `BCV: Bs. ${tasaBCVActual.toFixed(2)}`;
   }
 
-  precioTransporte = parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || 1.00;
+  const isMoto = tipoTransporteSeleccionado !== 'carro';
+  if (transporteModoZona === 'rural' && rutaRuralActual) {
+    precioTransporte = isMoto ? rutaRuralActual.motoUsd : rutaRuralActual.carroUsd;
+  } else {
+    precioTransporte = parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || 1.00;
+  }
+
+  const ctaIcon = document.getElementById('cta-vehicle-icon');
+  const ctaTitle = document.getElementById('cta-button-text');
+  if (ctaIcon) ctaIcon.innerText = isMoto ? 'two_wheeler' : 'directions_car';
+  if (ctaTitle) {
+    if (transporteModoZona === 'rural' && rutaRuralActual) {
+      ctaTitle.innerText = `Solicitar ${isMoto ? 'Moto' : 'Carro'} a ${rutaRuralActual.name}`;
+    } else {
+      ctaTitle.innerText = isMoto ? 'Solicitar Moto Flash' : 'Solicitar Carro Flash';
+    }
+  }
+
   const btnViaje = document.getElementById('txt-precio-btn-viaje');
   if (btnViaje) {
     const txtBs = tasaBCVActual > 0 ? ` • ${formatearBs(precioTransporte)}` : '';
@@ -1666,21 +4255,30 @@ function seleccionarCategoriaVehiculo(categoria) {
   tipoTransporteSeleccionado = categoria;
   const btnMoto = document.getElementById('btn-cat-moto');
   const btnCarro = document.getElementById('btn-cat-carro');
+  const radioMoto = document.getElementById('radio-moto');
+  const radioCarro = document.getElementById('radio-carro');
   const boxMoto = document.getElementById('opciones-tarifa-moto');
   const boxCarro = document.getElementById('opciones-tarifa-carro');
 
+  const clsCardAct = "btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border-2 border-primary shadow-md bg-gradient-to-b from-primary/5 via-white to-white flex flex-col justify-between transition-all duration-200";
+  const clsCardInact = "btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border border-slate-200 shadow-sm hover:border-slate-300 flex flex-col justify-between transition-all duration-200";
+
   if (categoria === 'moto') {
-    btnMoto.className = "btn-tactil p-2.5 rounded-2xl border-2 border-accent-cyan bg-accent-cyan/20 text-white text-xs font-black flex flex-col items-center justify-center gap-1 shadow-glow-cyan transition relative";
-    btnCarro.className = "btn-tactil p-2.5 rounded-2xl border-2 border-slate-800 bg-slate-900 text-slate-300 text-xs font-bold flex flex-col items-center justify-center gap-1 transition relative";
-    boxMoto.classList.remove('hidden');
-    boxCarro.classList.add('hidden');
-    seleccionarTarifaEspecifica('moto', 'moto_corta', 'Moto Corta / Urbana');
+    if (btnMoto) btnMoto.className = clsCardAct;
+    if (btnCarro) btnCarro.className = clsCardInact;
+    if (radioMoto) { radioMoto.innerText = "check_circle"; radioMoto.className = "material-symbols-outlined text-[20px] text-primary"; }
+    if (radioCarro) { radioCarro.innerText = "radio_button_unchecked"; radioCarro.className = "material-symbols-outlined text-[20px] text-slate-300"; }
+    if (boxMoto) boxMoto.classList.remove('hidden');
+    if (boxCarro) boxCarro.classList.add('hidden');
+    seleccionarTarifaEspecifica('moto', transporteModoZona === 'interurbano' ? 'moto_media' : 'moto_corta', transporteModoZona === 'interurbano' ? 'Moto Media / Sectores' : 'Moto Corta / Urbana');
   } else {
-    btnCarro.className = "btn-tactil p-2.5 rounded-2xl border-2 border-accent-cyan bg-accent-cyan/20 text-white text-xs font-black flex flex-col items-center justify-center gap-1 shadow-glow-cyan transition relative";
-    btnMoto.className = "btn-tactil p-2.5 rounded-2xl border-2 border-slate-800 bg-slate-900 text-slate-300 text-xs font-bold flex flex-col items-center justify-center gap-1 transition relative";
-    boxCarro.classList.remove('hidden');
-    boxMoto.classList.add('hidden');
-    seleccionarTarifaEspecifica('carro', 'carro_corto', 'Carro Corto / Estándar');
+    if (btnCarro) btnCarro.className = clsCardAct;
+    if (btnMoto) btnMoto.className = clsCardInact;
+    if (radioCarro) { radioCarro.innerText = "check_circle"; radioCarro.className = "material-symbols-outlined text-[20px] text-primary"; }
+    if (radioMoto) { radioMoto.innerText = "radio_button_unchecked"; radioMoto.className = "material-symbols-outlined text-[20px] text-slate-300"; }
+    if (boxCarro) boxCarro.classList.remove('hidden');
+    if (boxMoto) boxMoto.classList.add('hidden');
+    seleccionarTarifaEspecifica('carro', transporteModoZona === 'interurbano' ? 'carro_salon' : 'carro_corto', transporteModoZona === 'interurbano' ? 'Carro Salón / Extensa' : 'Carro Corto / Estándar');
   }
 }
 
@@ -1691,12 +4289,12 @@ function seleccionarTarifaEspecifica(vehiculo, clave, etiquetaClase) {
   precioTransporte = parseFloat(tarifasTransporte[clave]) || 1.00;
 
   document.querySelectorAll('.btn-tarifa-unidad').forEach(btn => {
-    btn.className = "btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-800 bg-slate-900 text-slate-300 text-center flex flex-col items-center justify-center gap-0.5";
+    btn.className = "btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5";
   });
 
   const btnSel = document.getElementById(`btn-tarifa-${clave}`);
   if (btnSel) {
-    btnSel.className = "btn-tarifa-unidad btn-tactil p-2 rounded-xl border-2 border-accent-cyan bg-accent-cyan/20 text-white text-center flex flex-col items-center justify-center gap-0.5 shadow-glow-cyan";
+    btnSel.className = "btn-tarifa-unidad btn-tactil p-2 rounded-xl border-2 border-primary bg-primary/10 text-on-surface text-center flex flex-col items-center justify-center gap-0.5 shadow-sm";
   }
 
   actualizarUIPreciosTransporte();
@@ -1713,33 +4311,47 @@ function seleccionarTransporte(tipo, costo) {
   }
 }
 
-function sincronizarTarifasTransporteDesdeFirebase() {
-  if (!firebaseActivo || !db) return;
-  db.ref('configuracion_tarifas_transporte').on('value', (snap) => {
-    const t = snap.val();
-    if (t) {
-      if (t.moto_corta !== undefined) tarifasTransporte.moto_corta = parseFloat(t.moto_corta);
-      if (t.moto_media !== undefined) tarifasTransporte.moto_media = parseFloat(t.moto_media);
-      if (t.moto_salon !== undefined) tarifasTransporte.moto_salon = parseFloat(t.moto_salon);
-      if (t.carro_corto !== undefined) tarifasTransporte.carro_corto = parseFloat(t.carro_corto);
-      if (t.carro_salon !== undefined) tarifasTransporte.carro_salon = parseFloat(t.carro_salon);
-      actualizarUIPreciosTransporte();
+function aplicarObjetoTarifasPB(t) {
+  if (!t) return;
+  if (t.moto_corta !== undefined) tarifasTransporte.moto_corta = parseFloat(t.moto_corta);
+  if (t.moto_media !== undefined) tarifasTransporte.moto_media = parseFloat(t.moto_media);
+  if (t.moto_salon !== undefined) tarifasTransporte.moto_salon = parseFloat(t.moto_salon);
+  if (t.carro_corto !== undefined) tarifasTransporte.carro_corto = parseFloat(t.carro_corto);
+  if (t.carro_salon !== undefined) tarifasTransporte.carro_salon = parseFloat(t.carro_salon);
+  actualizarUIPreciosTransporte();
+}
+
+async function sincronizarTarifasTransporteDesdePB() {
+  if (!pbActivo || !pb) return;
+  try {
+    const lista = await pb.collection('configuracion_tarifas_transporte').getList(1, 1, { sort: '-updated' });
+    if (lista.items && lista.items[0]) {
+      aplicarObjetoTarifasPB(lista.items[0]);
     }
-  });
+    pb.collection('configuracion_tarifas_transporte').subscribe('*', (e) => {
+      if (e.record) aplicarObjetoTarifasPB(e.record);
+    }).catch(() => {});
+  } catch (err) {
+    console.warn("Tarifas transporte PB:", err?.message || err);
+  }
 }
 
 function reiniciarPuntosRuta() {
   puntoDestino = null;
   textoDestinoStr = "No seleccionado";
-  document.getElementById('inputBuscadorOrigen').value = "";
-  document.getElementById('inputBuscadorDestino').value = "";
-  document.getElementById('instruccion-mapa').innerText = "📍 Toca mapa o escribe";
+  const inpOrig = document.getElementById('inputBuscadorOrigen');
+  const inpDest = document.getElementById('inputBuscadorDestino');
+  const instr = document.getElementById('instruccion-mapa');
+  if (inpOrig) inpOrig.value = "";
+  if (inpDest) inpDest.value = "";
+  if (instr) instr.innerText = "Toca mapa o escribe";
   const distEl = document.getElementById('lbl-hud-distancia');
   const durEl = document.getElementById('lbl-hud-tiempo');
-  if (distEl) distEl.innerText = "Toca mapa para fijar ruta";
+  if (distEl) distEl.innerText = "Toca el mapa o elige destino";
   if (durEl) durEl.innerText = "~3 min";
   if (window.marcadorDestRef && mapaRuta) mapaRuta.removeLayer(window.marcadorDestRef);
   if (lineaTrayecto && mapaRuta) mapaRuta.removeLayer(lineaTrayecto);
+  actualizarRecapTransporte();
   mostrarToast("Puntos de ruta reiniciados", "Mapa", "info");
 }
 
@@ -1750,7 +4362,6 @@ function filtrarProductos() {
     return;
   }
 
-  // Asegurar que todas las categorías del catálogo estén renderizadas antes de filtrar
   CATEGORIAS_CATALOGO.forEach(cat => {
     if (!categoriasRenderizadas[cat]) renderizarCategoriaIndividual(cat);
   });
@@ -1759,8 +4370,9 @@ function filtrarProductos() {
   document.getElementById('contenedor-seccion-activa').classList.remove('hidden');
 
   document.querySelectorAll('.seccion-target').forEach(el => {
-    if (el.id === 'sec-transporte' || el.id === 'sec-comida') {
+    if (el.id === 'sec-transporte' || el.id === 'sec-comida' || el.id === 'vista-local-comida') {
       el.classList.add('hidden');
+      el.classList.remove('flex');
       return;
     }
     let tieneCoincidencia = false;
@@ -1803,9 +4415,14 @@ function obtenerUbicacionGPS(silencioso = false) {
       if (lngInput) lngInput.value = clienteLngActual;
 
       if (lblGps) lblGps.innerHTML = `📍 Ubicación GPS detectada con éxito`;
+      const gpsPill = document.getElementById('checkout-gps-estado-pill');
+      if (gpsPill) {
+        gpsPill.innerText = '✓ GPS listo';
+        gpsPill.className = 'text-[10px] font-bold text-emerald-600';
+      }
       if (btnGps) {
         btnGps.disabled = false;
-        btnGps.className = "btn-tactil w-full bg-emerald-950/80 text-accent-emerald border-2 border-emerald-500/60 font-black py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 shadow-glow-emerald";
+        btnGps.className = "btn-tactil w-full bg-emerald-50 text-emerald-700 border-2 border-emerald-400 font-extrabold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2";
       }
       if (!silencioso) mostrarToast("📍 Ubicación GPS detectada con éxito", "GPS Listo", "success");
     },
@@ -1829,10 +4446,12 @@ function enviarPedidoAConductor() {
   const montoPaga = document.getElementById('montoPagaCliente').value.trim();
 
   if (!nombre || !telefono) {
+    toggleEditorEntrega(true);
     mostrarToast("Por favor completa tu Nombre y Teléfono.", "Campos Requeridos", "error");
     return;
   }
   if (!esPagoTransporteDirecto && !direccion) {
+    toggleEditorEntrega(true);
     mostrarToast("Por favor ingresa la dirección de entrega.", "Dirección Requerida", "error");
     return;
   }
@@ -1858,6 +4477,7 @@ function enviarPedidoAConductor() {
         precio: it.precio || 0,
         cantidad: it.cantidad,
         esPersonalizado: it.esPersonalizado || false,
+        fotoReferencia: it.fotoReferencia || null,
         tiendaId: it.tiendaId || null,
         tiendaNombre: it.tiendaNombre || null
       });
@@ -1927,6 +4547,1138 @@ function enviarPedidoAConductor() {
   }
   const nombreTiendaCliente = esRestauranteComida ? (tiendaDetectadaNombre || (infoLocales[tiendaDetectadaId] ? infoLocales[tiendaDetectadaId].nombre : 'Comercio Aliado')) : (esPagoTransporteDirecto ? 'Transporte Flash' : 'Supermercado Flash');
 
+  const inpNotaTrans = document.getElementById('input-nota-transporte');
+  notaChoferTransporte = inpNotaTrans ? inpNotaTrans.value.trim() : '';
+
+  if (pbActivo && pb) {
+    try {
+      const payloadPedidoPB = {
+        orden: numOrden,
+        origenPedido: 'App Cliente Web',
+        tipoServicio: esPagoTransporteDirecto ? 'transporte' : 'delivery',
+        vehiculoRequerido: esPagoTransporteDirecto ? (tipoTransporteSeleccionado === 'carro' ? 'Carro' : 'Moto') : 'Cualquiera',
+        claseCarrera: esPagoTransporteDirecto ? claseCarreraSeleccionada : '',
+        notaChofer: esPagoTransporteDirecto ? notaChoferTransporte : '',
+        cupon: esPagoTransporteDirecto ? cuponTransporteAplicado : '',
+        cliente: nombre,
+        telefono: limpiarTelefonoId(telefono) || telefono,
+        telefonoOriginal: telefono,
+        direccion: direccion || textoDestinoStr || 'Ubicación especificada',
+        ubicacionGPS: ubicacionGPSFinal,
+        lat: latDestinoFinal,
+        lng: lngDestinoFinal,
+        destinoLat: latDestinoFinal,
+        destinoLng: lngDestinoFinal,
+        origenLat: latOrigenFinal,
+        origenLng: lngOrigenFinal,
+        metodoPago: `${metodoPagoActual} (Pago Contra Entrega)`,
+        pagoContraEntrega: true,
+        pagaCon: montoPaga || '',
+        subtotal: totalProductos,
+        costoDelivery: costoDelivery,
+        deliveryGratis: esDeliveryGratis,
+        cantProductos: cantProductos,
+        total: montoTotalCalculado,
+        totalBs: tasaBCVActual > 0 ? parseFloat((montoTotalCalculado * tasaBCVActual).toFixed(2)) : 0,
+        estado: 'pendiente',
+        chofer: 'Sin Asignar',
+        choferTelefono: '',
+        tiendaId: esRestauranteComida ? (tiendaDetectadaId || '') : 'supermercado_flash',
+        tiendaNombre: esRestauranteComida ? (tiendaDetectadaNombre || '') : 'Supermercado Flash',
+        tiendaPublicaCliente: nombreTiendaCliente,
+        esSupermercadoFlash: !esRestauranteComida && !esPagoTransporteDirecto,
+        porcentajeComision: tiendaDetectadaId ? tiendaPctComision : 0,
+        comisionFlash: comisionFlash,
+        netoTienda: netoTienda,
+        anotadoEnCuenta: !!tiendaDetectadaId,
+        items: listaItemsArray,
+        fecha: new Date().toISOString()
+      };
+
+      pb.collection('pedidos').create(payloadPedidoPB)
+        .then((recordCreado) => {
+          const idRealPB = recordCreado && recordCreado.id ? recordCreado.id : null;
+          if (idRealPB) {
+            try {
+              let hist = JSON.parse(localStorage.getItem('pedidosflash_historial') || '[]');
+              hist = hist.map(h => (h.orden === numOrden ? { ...h, id: idRealPB } : h));
+              localStorage.setItem('pedidosflash_historial', JSON.stringify(hist));
+            } catch (e) {}
+            activarRastreoPedidoCliente(idRealPB);
+          }
+        })
+        .catch((err) => {
+          console.error("Error al guardar pedido en PocketBase:", err);
+        });
+
+      if (telefono) {
+        const telLimpio = limpiarTelefonoId(telefono);
+        if (telLimpio) {
+          pb.collection('usuarios_clientes')
+            .getFirstListItem(`telefono="${telLimpio}"`)
+            .catch(() => {
+              return pb.collection('usuarios_clientes').create({
+                nombre: nombre,
+                telefono: telLimpio,
+                telefonoOriginal: telefono,
+                direccion: direccion || '',
+                pin: usuarioActivo && usuarioActivo.pin ? usuarioActivo.pin : '0000'
+              });
+            })
+            .catch(() => {});
+        }
+      }
+
+      const registroHistorial = {
+        id: numOrden,
+        orden: numOrden,
+        tipoServicio: esPagoTransporteDirecto ? 'transporte' : 'delivery',
+        fecha: new Date().toISOString(),
+        total: montoTotalCalculado,
+        deliveryGratis: esDeliveryGratis,
+        costoDelivery: costoDelivery,
+        direccion: direccion || textoDestinoStr || 'Ubicación especificada',
+        estado: 'pendiente',
+        tiendaNombre: nombreTiendaCliente,
+        items: listaItemsArray
+      };
+      guardarEnHistorialCliente(registroHistorial);
+      activarRastreoPedidoCliente(numOrden);
+
+      if (tiendaDetectadaId && esRestauranteComida) {
+        const descItems = listaItemsArray.map(i => `${i.cantidad}x ${i.nombre}`).join(', ');
+        pb.collection('cuentas_tiendas').create({
+          tiendaId: tiendaDetectadaId,
+          orden: numOrden,
+          concepto: descItems,
+          montoVenta: totalVentaTienda,
+          porcentajeComision: tiendaPctComision,
+          comisionFlash: comisionFlash,
+          netoTienda: netoTienda,
+          cliente: nombre,
+          fecha: new Date().toISOString()
+        }).catch(() => {});
+      }
+    } catch (e) {
+      console.error("Error al registrar en PocketBase:", e);
+    }
+  } else {
+    const nuevoPedidoId = `offline_${Date.now()}`;
+    const registroHistorial = {
+      id: nuevoPedidoId,
+      orden: numOrden,
+      tipoServicio: esPagoTransporteDirecto ? 'transporte' : 'delivery',
+      fecha: new Date().toISOString(),
+      total: montoTotalCalculado,
+      deliveryGratis: esDeliveryGratis,
+      costoDelivery: costoDelivery,
+      direccion: direccion || textoDestinoStr || 'Ubicación especificada',
+      estado: 'pendiente',
+      tiendaNombre: nombreTiendaCliente,
+      items: listaItemsArray
+    };
+    guardarEnHistorialCliente(registroHistorial);
+    activarRastreoPedidoCliente(nuevoPedidoId);
+  }
+
+  carrito = {};
+  actualizarTotales();
+  volverAPaso1();
+  mostrarToast("Se vació tu carrito", "Mi Carrito", "info");
+}
+window.vaciarCarrito = vaciarCarrito;
+
+function toggleEditorEntrega(forzarAbrir = null) {
+  const editor = document.getElementById('editor-entrega-checkout');
+  if (!editor) return;
+  if (forzarAbrir === true) editor.classList.remove('hidden');
+  else if (forzarAbrir === false) editor.classList.add('hidden');
+  else editor.classList.toggle('hidden');
+}
+window.toggleEditorEntrega = toggleEditorEntrega;
+
+function sincronizarResumenEntrega() {
+  const nom = (document.getElementById('nombreCliente') || {}).value || '';
+  const tel = (document.getElementById('telefonoCliente') || {}).value || '';
+  const dir = (document.getElementById('direccion') || {}).value || '';
+
+  const resDir = document.getElementById('checkout-resumen-direccion');
+  const resCli = document.getElementById('checkout-resumen-cliente');
+  if (resDir) {
+    resDir.innerText = dir.trim() ? dir.trim() : 'Toca "Cambiar" para ingresar tu dirección';
+  }
+  if (resCli) {
+    if (nom.trim() || tel.trim()) {
+      resCli.innerText = [nom.trim(), tel.trim()].filter(Boolean).join(' • ');
+    } else {
+      resCli.innerText = 'Completa tu nombre y teléfono';
+    }
+  }
+}
+window.sincronizarResumenEntrega = sincronizarResumenEntrega;
+
+function cerrarModalCarrito() {
+  document.getElementById('modal-carrito-detalle').classList.add('hidden');
+}
+
+function renderizarModalCarrito() {
+  const contenedor = document.getElementById('lista-modal-carrito');
+  const { total, cant } = calcularTotal();
+  const esDeliveryGratis = cant > 20;
+  const costoDelivery = esDeliveryGratis ? 0.00 : 1.00;
+  const totalConDelivery = total + costoDelivery;
+
+  document.getElementById('modal-carrito-monto-total').innerText = `$${totalConDelivery.toFixed(2)}`;
+
+  const avisoPromoModal = document.getElementById('modal-carrito-promo-aviso');
+  if (avisoPromoModal) {
+    if (esDeliveryGratis) {
+      avisoPromoModal.className = "bg-emerald-950/80 border border-emerald-500/50 rounded-xl p-2 text-center text-[10px] text-emerald-300 font-bold";
+      avisoPromoModal.innerHTML = `🎉 ¡Llevas ${cant} productos! ¡Tu delivery es GRATIS ($0.00)!`;
+    } else if (cant === 20) {
+      avisoPromoModal.className = "bg-amber-950/80 border border-amber-500/50 rounded-xl p-2 text-center text-[10px] text-amber-300 font-bold";
+      avisoPromoModal.innerHTML = `⚡ ¡Llevas 20 productos! Compra más de 20 productos y el delivery es gratis (¡Falta 1 solo!)`;
+    } else {
+      const faltan = 21 - cant;
+      avisoPromoModal.className = "bg-slate-950/90 border border-emerald-500/30 rounded-xl p-2 text-center text-[10px] text-emerald-400 font-medium";
+      avisoPromoModal.innerHTML = `🎁 Compra más de 20 productos y el delivery es gratis (Llevas ${cant}/20, faltan ${faltan})`;
+    }
+  }
+
+  contenedor.innerHTML = "";
+  Object.keys(carrito).forEach(id => {
+    const item = carrito[id];
+    const precioTxt = item.esPersonalizado
+      ? `<span class="text-[10px] text-accent-cyan font-bold block">A Pedido (Precio Variable)</span>`
+      : `<span class="text-xs text-accent-yellow font-black">$${(item.cantidad * item.precio).toFixed(2)}</span>`;
+
+    const esRestaurante = item.tiendaId && (infoLocales[item.tiendaId] || item.tiendaId === 'moravos' || item.tiendaId === 'fran_chero' || item.tiendaId === 'antons' || item.tiendaId === 'zirus');
+    const nomT = (item.tiendaId && infoLocales[item.tiendaId]) ? infoLocales[item.tiendaId].nombre : item.tiendaNombre;
+    const tiendaLabel = esRestaurante && nomT
+      ? `<span class="text-[9px] text-amber-400 font-bold block">🏪 ${nomT}</span>`
+      : `<span class="text-[9px] text-cyan-400 font-semibold block">⚡ Supermercado Flash</span>`;
+
+    contenedor.innerHTML += `
+      <div class="flex items-center justify-between bg-slate-950/85 p-3 rounded-2xl border border-slate-800">
+        <div class="flex-1 pr-2">
+          <h5 class="text-xs font-bold text-white line-clamp-1">${item.nombre}</h5>
+          ${tiendaLabel}
+          ${precioTxt}
+        </div>
+        <div class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <button onclick="cambiarCantCarrito('${id}', -1)" type="button" class="btn-tactil w-7 h-7 bg-slate-800 text-white font-black rounded-lg text-xs flex items-center justify-center">-</button>
+          <span class="text-xs font-black text-white w-5 text-center">${item.cantidad}</span>
+          <button onclick="cambiarCantCarrito('${id}', 1)" type="button" class="btn-tactil w-7 h-7 bg-accent-magenta text-white font-black rounded-lg text-xs flex items-center justify-center">+</button>
+        </div>
+      </div>
+    `;
+  });
+  if (window.lucide) lucide.createIcons();
+}
+
+function irAPaso2() {
+  if (calcularTotal().cant === 0) {
+    mostrarToast("Agrega al menos un artículo para continuar.", "Canasta Vacía", "info");
+    return;
+  }
+  esPagoTransporteDirecto = false;
+  const tit2 = document.getElementById('titulo-paso-2');
+  const titRes = document.getElementById('titulo-resumen-paso2');
+  if (tit2) tit2.innerText = "Mi Carrito";
+  if (titRes) titRes.innerText = "Tus Productos";
+  prepararPaso2Datos();
+  if (!clienteLatActual) {
+    obtenerUbicacionGPS(true);
+  }
+}
+
+function irAPagarTransporteDirecto() {
+  if (transporteModoZona === 'rural' && rutaRuralActual) {
+    puntoDestino = [rutaRuralActual.lat, rutaRuralActual.lng];
+    textoDestinoStr = rutaRuralActual.name;
+    precioTransporte = tipoTransporteSeleccionado === 'carro' ? rutaRuralActual.carroUsd : rutaRuralActual.motoUsd;
+  }
+  if (!puntoDestino) {
+    const editor = document.getElementById('transporte-editor-ruta');
+    if (editor) editor.classList.remove('hidden');
+    mostrarToast("Toca el mapa o escribe a dónde vas.", "Destino Requerido", "info");
+    return;
+  }
+  esPagoTransporteDirecto = true;
+  clienteLatActual = puntoDestino[0];
+  clienteLngActual = puntoDestino[1];
+  const tit2 = document.getElementById('titulo-paso-2');
+  const titRes = document.getElementById('titulo-resumen-paso2');
+  if (tit2) tit2.innerText = "Solicitud de Transporte";
+  if (titRes) titRes.innerText = "Detalle del Viaje";
+  if (textoDestinoStr && textoDestinoStr !== "No seleccionado") {
+    document.getElementById('direccion').value = textoDestinoStr;
+  }
+  prepararPaso2Datos();
+}
+
+function prepararPaso2Datos() {
+  const listaResumen = document.getElementById('resumen-lista-paso2');
+  const promoCard = document.getElementById('checkout-promo-envio');
+  const btnAgregarMas = document.getElementById('btn-agregar-mas-super');
+  const cantUnidadesEl = document.getElementById('checkout-cant-unidades');
+  const subLabelEl = document.getElementById('checkout-subtotal-label');
+  const subValEl = document.getElementById('checkout-subtotal-val');
+  const delRowEl = document.getElementById('checkout-delivery-row');
+  const delValEl = document.getElementById('checkout-delivery-val');
+  const bcvRefEl = document.getElementById('checkout-bcv-ref');
+  const totalResumenEl = document.getElementById('total-precio-resumen');
+  const btnTotalEl = document.getElementById('checkout-btn-total');
+
+  if (!listaResumen) return;
+  listaResumen.innerHTML = "";
+
+  if (esPagoTransporteDirecto) {
+    if (promoCard) promoCard.classList.add('hidden');
+    if (btnAgregarMas) btnAgregarMas.classList.add('hidden');
+    if (delRowEl) delRowEl.classList.add('hidden');
+    if (cantUnidadesEl) cantUnidadesEl.innerText = "1 viaje";
+
+    const nombreServicio = `Transporte: ${claseCarreraSeleccionada}`;
+    const txtBsResumen = tasaBCVActual > 0 ? ` • ${formatearBs(precioTransporte)}` : '';
+    listaResumen.innerHTML = `
+      <div class="flex items-center gap-3 bg-slate-50/80 p-2.5 rounded-xl">
+        <div class="w-14 h-14 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-sm border border-slate-100">
+          <span class="material-symbols-outlined text-2xl text-[#FF4B3A]">two_wheeler</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h2 class="text-sm font-bold text-slate-900 truncate">${nombreServicio}</h2>
+          <span class="text-xs text-slate-400 font-medium block truncate">${textoDestinoStr}</span>
+          <span class="text-sm font-black text-slate-900 mt-1 block">$${precioTransporte.toFixed(2)}</span>
+        </div>
+      </div>
+    `;
+
+    if (subLabelEl) subLabelEl.innerText = "Tarifa de Viaje (1)";
+    if (subValEl) subValEl.innerText = `$${precioTransporte.toFixed(2)}`;
+    if (bcvRefEl) bcvRefEl.innerText = tasaBCVActual > 0 ? `Ref. ${formatearBs(precioTransporte)}` : 'Tasa BCV referencial';
+    if (totalResumenEl) totalResumenEl.innerText = `$${precioTransporte.toFixed(2)}${txtBsResumen}`;
+    if (btnTotalEl) btnTotalEl.innerText = `$${precioTransporte.toFixed(2)}`;
+  } else {
+    if (promoCard) promoCard.classList.remove('hidden');
+    if (btnAgregarMas) btnAgregarMas.classList.remove('hidden');
+    if (delRowEl) delRowEl.classList.remove('hidden');
+
+    const { total, cant } = calcularTotal();
+    const esDeliveryGratis = cant > 20;
+    const costoDelivery = esDeliveryGratis ? 0.00 : 1.00;
+    const totalFinal = total + costoDelivery;
+
+    if (cantUnidadesEl) cantUnidadesEl.innerText = `${cant} ${cant === 1 ? 'unidad' : 'unidades'}`;
+
+    const promoBadge = document.getElementById('checkout-promo-badge');
+    const promoSub = document.getElementById('checkout-promo-sub');
+    const promoCount = document.getElementById('checkout-promo-count');
+    const promoBar = document.getElementById('checkout-promo-bar');
+
+    if (promoBadge && promoSub && promoCount && promoBar) {
+      const pct = Math.min(100, Math.round((cant / 20) * 100));
+      promoBar.style.width = `${pct}%`;
+      promoCount.innerText = `${cant} / 20`;
+      if (esDeliveryGratis) {
+        promoBadge.innerText = "¡Desbloqueado!";
+        promoSub.innerText = "¡Tu delivery en Nirgua va por la casa!";
+      } else {
+        const faltan = 21 - cant;
+        promoBadge.innerText = `Faltan ${faltan}`;
+        promoSub.innerText = `Agrega ${faltan} ${faltan === 1 ? 'producto' : 'productos'} más`;
+      }
+    }
+
+    Object.keys(carrito).forEach(id => {
+      const item = carrito[id];
+      const baseId = id.includes('_') && !mapaProductos[id] ? id.split('_')[0] : id;
+      const prodRef = mapaProductos[id] || mapaProductos[baseId] || null;
+      const imgSrc = (prodRef && prodRef.imagen) ? prodRef.imagen : 'img/logo.jfif';
+      const subTxt = item.tiendaNombre ? item.tiendaNombre : (item.esPersonalizado ? 'Bajo pedido' : 'Supermercado Flash');
+      const unitTxt = item.esPersonalizado
+        ? `<span class="text-xs font-bold text-[#0B1E36]">Variable</span>`
+        : `<span class="text-sm font-black text-slate-900">$${(item.precio || 0).toFixed(2)}</span><span class="text-[10px] text-slate-400">c/u</span>`;
+
+      listaResumen.innerHTML += `
+        <div class="flex items-center gap-3 py-2 bg-slate-50/70 p-2.5 rounded-xl">
+          <img class="w-14 h-14 rounded-lg object-contain bg-white p-1 shrink-0 shadow-sm" src="${imgSrc}" alt="${item.nombre}" onerror="this.onerror=null; this.src='img/logo.jfif';">
+          <div class="flex-1 min-w-0">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 truncate">${item.nombre}</h2>
+            <span class="text-[11px] text-slate-400 font-medium block truncate">${subTxt}</span>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              ${unitTxt}
+            </div>
+          </div>
+          <div class="flex items-center bg-white rounded-xl shadow-sm p-1 shrink-0 border border-slate-100">
+            <button onclick="cambiarCantCarrito('${id}', -1)" aria-label="Disminuir" class="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-[#FF4B3A] hover:bg-slate-50 active:scale-90 transition-all" type="button">
+              <span class="material-symbols-outlined text-base">remove</span>
+            </button>
+            <span class="w-6 text-center text-xs font-black text-slate-800">${item.cantidad}</span>
+            <button onclick="cambiarCantCarrito('${id}', 1)" aria-label="Aumentar" class="w-7 h-7 flex items-center justify-center rounded-lg text-[#FF4B3A] hover:bg-[#FF4B3A]/10 active:scale-90 transition-all" type="button">
+              <span class="material-symbols-outlined text-base">add</span>
+            </button>
+          </div>
+        </div>
+      `;
+    });
+
+    if (subLabelEl) subLabelEl.innerText = `Subtotal Productos (${cant})`;
+    if (subValEl) subValEl.innerText = `$${total.toFixed(2)}`;
+    if (delValEl) {
+      delValEl.innerText = esDeliveryGratis ? '¡GRATIS! ($0.00)' : '$1.00';
+      delValEl.className = esDeliveryGratis ? 'font-black text-emerald-600' : 'font-bold text-slate-800';
+    }
+    if (bcvRefEl) {
+      bcvRefEl.innerText = tasaBCVActual > 0 ? `Ref. ${formatearBs(totalFinal)}` : 'Tasa BCV referencial';
+    }
+    if (totalResumenEl) totalResumenEl.innerText = `$${totalFinal.toFixed(2)}`;
+    if (btnTotalEl) btnTotalEl.innerText = `$${totalFinal.toFixed(2)}`;
+  }
+
+  if (usuarioActivo) {
+    if (usuarioActivo.nombre && !document.getElementById('nombreCliente').value) {
+      document.getElementById('nombreCliente').value = usuarioActivo.nombre;
+    }
+    if (usuarioActivo.telefono && !document.getElementById('telefonoCliente').value) {
+      document.getElementById('telefonoCliente').value = usuarioActivo.telefono;
+    }
+    if (usuarioActivo.direccion && !document.getElementById('direccion').value) {
+      document.getElementById('direccion').value = usuarioActivo.direccion;
+    }
+  }
+
+  sincronizarResumenEntrega();
+
+  const faltaDato =
+    !document.getElementById('nombreCliente').value.trim() ||
+    !document.getElementById('telefonoCliente').value.trim() ||
+    (!esPagoTransporteDirecto && !document.getElementById('direccion').value.trim());
+  toggleEditorEntrega(faltaDato);
+
+  document.getElementById('paso-catalogo').classList.add('hidden');
+  document.getElementById('paso-datos').classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function volverAPaso1() {
+  document.getElementById('paso-datos').classList.add('hidden');
+  document.getElementById('paso-catalogo').classList.remove('hidden');
+}
+
+function seleccionarMetodoPago(metodo) {
+  const btnMovil = document.getElementById('btn-pago-movil');
+  const btnEfec = document.getElementById('btn-pago-efectivo');
+  const btnDiv = document.getElementById('btn-pago-divisas');
+
+  const cajaMovil = document.getElementById('caja-pago-movil');
+  const cajaEfec = document.getElementById('caja-pago-efectivo');
+  const cajaDiv = document.getElementById('caja-pago-divisas');
+
+  [btnMovil, btnEfec, btnDiv].forEach(b => {
+    if (b) b.className = "btn-tactil bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center justify-center gap-1 text-center opacity-80";
+  });
+  [cajaMovil, cajaEfec, cajaDiv].forEach(c => { if (c) c.classList.add('hidden'); });
+
+  if (metodo === 'pago_movil') {
+    if (btnMovil) btnMovil.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-[#0B1E36] flex flex-col items-center justify-center gap-1 text-center shadow-sm";
+    if (cajaMovil) cajaMovil.classList.remove('hidden');
+    metodoPagoActual = 'Pago Móvil';
+  } else if (metodo === 'efectivo') {
+    if (btnEfec) btnEfec.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-emerald-600 flex flex-col items-center justify-center gap-1 text-center shadow-sm";
+    if (cajaEfec) cajaEfec.classList.remove('hidden');
+    metodoPagoActual = 'Efectivo';
+  } else {
+    if (btnDiv) btnDiv.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-amber-500 flex flex-col items-center justify-center gap-1 text-center shadow-sm";
+    if (cajaDiv) cajaDiv.classList.remove('hidden');
+    metodoPagoActual = 'Zelle / Divisas';
+  }
+  document.getElementById('metodoPagoElegido').value = `${metodoPagoActual} (Al Recibir)`;
+}
+
+function fijarMontoPaga(monto) {
+  document.getElementById('montoPagaCliente').value = monto;
+  mostrarToast(`Pagas con: ${monto}`, "Vuelto", "info");
+}
+
+function copiarDatosPagoMovil(banco) {
+  let datos = "";
+  let nombreBanco = "";
+
+  if (banco === 'provincial') {
+    datos = "Banco Provincial (0108) - 04144205169 - V-31060250";
+    nombreBanco = "Banco Provincial";
+  } else {
+    datos = "Banco de Venezuela (0102) - 04262566854 - V-12286636";
+    nombreBanco = "Banco de Venezuela";
+  }
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(datos).then(() => {
+      mostrarToast(`Datos de ${nombreBanco} copiados`, "Copiado", "success");
+    }).catch(() => {
+      mostrarToast(datos, nombreBanco, "info");
+    });
+  } else {
+    mostrarToast(datos, nombreBanco, "info");
+  }
+}
+
+function seleccionarBeneficiario(tipo) {
+  const btnMio = document.getElementById('btn-beneficiario-mio');
+  const btnTercero = document.getElementById('btn-beneficiario-tercero');
+  const contenedorTercero = document.getElementById('contenedor-tercero');
+  const inputTipo = document.getElementById('tipoBeneficiario');
+
+  if (tipo === 'mio') {
+    btnMio.className = "btn-tactil p-2 rounded-xl border-2 border-[#0B1E36] bg-[#0B1E36] text-white text-xs font-bold";
+    btnTercero.className = "btn-tactil p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold";
+    contenedorTercero.classList.add('hidden');
+    inputTipo.value = "Es para mí";
+  } else {
+    btnTercero.className = "btn-tactil p-2 rounded-xl border-2 border-[#FF4B3A] bg-[#FF4B3A] text-white text-xs font-bold";
+    btnMio.className = "btn-tactil p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold";
+    contenedorTercero.classList.remove('hidden');
+    inputTipo.value = "Es para otra persona";
+  }
+}
+
+// ================= TARIFAS DE TRANSPORTE SINCRONIZADAS CON ADMIN =================
+let tarifasTransporte = {
+  moto_corta: 1.00,
+  moto_media: 3.50,
+  moto_salon: 4.00,
+  carro_corto: 4.00,
+  carro_salon: 8.00
+};
+let claveTarifaSeleccionada = 'moto_corta';
+let claseCarreraSeleccionada = 'Moto Corta / Urbana';
+let transporteModoZona = 'urbano'; // 'urbano' | 'interurbano' | 'rural'
+let cuponTransporteAplicado = '';
+let notaChoferTransporte = '';
+let rutaRuralActual = {
+  id: 'salom',
+  name: 'Salom',
+  eta: '14 km • ~18 min',
+  motoUsd: 4.00,
+  carroUsd: 7.50,
+  lat: 10.1489,
+  lng: -68.4775
+};
+
+const RURAL_ROUTES_META = {
+  salom: { motoUsd: 4.00, carroUsd: 7.50 },
+  hatoviejo: { motoUsd: 3.50, carroUsd: 6.00 },
+  temerla: { motoUsd: 2.50, carroUsd: 4.50 },
+  corozo: { motoUsd: 2.00, carroUsd: 3.50 }
+};
+
+function formatearBs(montoUsd) {
+  if (!tasaBCVActual || tasaBCVActual <= 0) return '';
+  return `Bs. ${(montoUsd * tasaBCVActual).toFixed(2).replace('.', ',')}`;
+}
+
+function toggleEditorRutaTransporte() {
+  const ed = document.getElementById('transporte-editor-ruta');
+  if (ed) ed.classList.toggle('hidden');
+}
+window.toggleEditorRutaTransporte = toggleEditorRutaTransporte;
+
+function setTransporteCategoria(modo) {
+  transporteModoZona = modo || 'urbano';
+
+  const pillUrb = document.getElementById('pill-trans-urbano');
+  const pillInt = document.getElementById('pill-trans-interurbano');
+  const pillRur = document.getElementById('pill-trans-rural');
+
+  const clsAct = "trans-cat-pill btn-tactil flex-1 py-2 px-3 rounded-full bg-inverse-surface text-white text-xs font-bold shadow-md flex items-center justify-center gap-1.5 whitespace-nowrap ring-1 ring-white/10";
+  const clsInact = "trans-cat-pill btn-tactil flex-1 py-2 px-3 rounded-full bg-white text-secondary text-xs font-bold shadow-sm border border-slate-200 hover:bg-slate-50 flex items-center justify-center gap-1.5 whitespace-nowrap";
+
+  if (pillUrb) pillUrb.className = modo === 'urbano' ? clsAct : clsInact;
+  if (pillInt) pillInt.className = modo === 'interurbano' ? clsAct : clsInact;
+  if (pillRur) pillRur.className = modo === 'rural' ? clsAct : clsInact;
+
+  const hUrb = document.getElementById('header-transporte-urbano');
+  const hRur = document.getElementById('header-transporte-rural');
+  const pUrb = document.getElementById('transporte-panel-urbano');
+  const pRur = document.getElementById('transporte-panel-rural');
+
+  if (modo === 'rural') {
+    if (hUrb) hUrb.classList.add('hidden');
+    if (hRur) hRur.classList.remove('hidden');
+    if (pUrb) pUrb.classList.add('hidden');
+    if (pRur) {
+      pRur.classList.remove('hidden');
+      pRur.classList.add('flex');
+    }
+    aplicarRutaRuralEnUI();
+  } else {
+    if (hRur) hRur.classList.add('hidden');
+    if (hUrb) hUrb.classList.remove('hidden');
+    if (pRur) {
+      pRur.classList.add('hidden');
+      pRur.classList.remove('flex');
+    }
+    if (pUrb) pUrb.classList.remove('hidden');
+
+    if (modo === 'interurbano') {
+      if (tipoTransporteSeleccionado === 'carro') {
+        seleccionarTarifaEspecifica('carro', 'carro_salon', 'Carro Salón / Extensa');
+      } else {
+        seleccionarTarifaEspecifica('moto', 'moto_media', 'Moto Media / Sectores');
+      }
+    } else {
+      if (tipoTransporteSeleccionado === 'carro') {
+        seleccionarTarifaEspecifica('carro', 'carro_corto', 'Carro Corto / Estándar');
+      } else {
+        seleccionarTarifaEspecifica('moto', 'moto_corta', 'Moto Corta / Urbana');
+      }
+    }
+  }
+}
+window.setTransporteCategoria = setTransporteCategoria;
+
+function selectRoute(id, mUsd, cUsd, name, eta, lat, lng) {
+  rutaRuralActual = {
+    id,
+    name,
+    eta,
+    motoUsd: parseFloat(mUsd) || 4.00,
+    carroUsd: parseFloat(cUsd) || 7.50,
+    lat: lat || 10.1489,
+    lng: lng || -68.4775
+  };
+  aplicarRutaRuralEnUI();
+}
+window.selectRoute = selectRoute;
+
+function setModeAndSelect(mode, id, mUsd, cUsd, name, eta, lat, lng) {
+  tipoTransporteSeleccionado = mode;
+  selectRoute(id, mUsd, cUsd, name, eta, lat, lng);
+}
+window.setModeAndSelect = setModeAndSelect;
+
+function setGlobalVehicleMode(mode) {
+  tipoTransporteSeleccionado = mode;
+  aplicarRutaRuralEnUI();
+}
+window.setGlobalVehicleMode = setGlobalVehicleMode;
+
+function aplicarRutaRuralEnUI() {
+  const r = rutaRuralActual;
+  const isMoto = tipoTransporteSeleccionado !== 'carro';
+  const finalUsd = isMoto ? r.motoUsd : r.carroUsd;
+  const vehicleText = isMoto ? 'Moto' : 'Carro';
+
+  precioTransporte = finalUsd;
+  claseCarreraSeleccionada = `Ruta Rural: ${r.name} (${vehicleText})`;
+  puntoDestino = [r.lat, r.lng];
+  textoDestinoStr = r.name;
+
+  if (mapaRuta && typeof L !== 'undefined') {
+    fijarMarcadorDestinoMapa(puntoDestino, r.name);
+    trazarLineaRuta();
+  }
+
+  const distEl = document.getElementById('lbl-hud-distancia');
+  const durEl = document.getElementById('lbl-hud-tiempo');
+  if (distEl) distEl.innerText = `Nirgua ➔ ${r.name}`;
+  if (durEl) durEl.innerText = r.eta;
+
+  const btnMoto = document.getElementById('btn-mode-moto');
+  const btnCarro = document.getElementById('btn-mode-carro');
+  if (btnMoto && btnCarro) {
+    if (isMoto) {
+      btnMoto.className = "px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 bg-primary text-white shadow-sm";
+      btnCarro.className = "px-3 py-1 rounded-lg text-xs font-semibold text-secondary hover:text-on-surface transition-all flex items-center gap-1";
+    } else {
+      btnCarro.className = "px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 bg-primary text-white shadow-sm";
+      btnMoto.className = "px-3 py-1 rounded-lg text-xs font-semibold text-secondary hover:text-on-surface transition-all flex items-center gap-1";
+    }
+  }
+
+  ['salom', 'hatoviejo', 'temerla', 'corozo'].forEach(key => {
+    const card = document.getElementById(`route-card-${key}`);
+    const check = document.getElementById(`check-${key}`);
+    const boxMoto = document.getElementById(`box-${key}-moto`);
+    const boxCarro = document.getElementById(`box-${key}-carro`);
+    if (!card || !check || !boxMoto || !boxCarro) return;
+
+    if (key === r.id) {
+      card.className = `route-card rounded-2xl p-3.5 bg-white border-2 border-primary shadow-md bg-gradient-to-br from-primary/5 via-white to-white transition-all cursor-pointer relative ${key === 'salom' ? 'mt-1' : ''}`;
+      check.innerText = "check_circle";
+      check.className = "material-symbols-outlined text-[22px] text-primary";
+      if (isMoto) {
+        boxMoto.className = "moto-box p-2 rounded-xl border-2 border-primary bg-primary/10 flex flex-col justify-between transition-all";
+        boxCarro.className = "carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low hover:bg-slate-100 flex flex-col justify-between transition-all";
+      } else {
+        boxCarro.className = "carro-box p-2 rounded-xl border-2 border-primary bg-primary/10 flex flex-col justify-between transition-all";
+        boxMoto.className = "moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low hover:bg-slate-100 flex flex-col justify-between transition-all";
+      }
+    } else {
+      card.className = `route-card rounded-2xl p-3.5 bg-white border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all cursor-pointer relative ${key === 'salom' ? 'mt-1' : ''}`;
+      check.innerText = "radio_button_unchecked";
+      check.className = "material-symbols-outlined text-[22px] text-slate-300";
+      boxMoto.className = "moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all";
+      boxCarro.className = "carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all";
+    }
+  });
+
+  actualizarUIPreciosTransporte();
+}
+
+function abrirModalRutasRurales() {
+  const modal = document.getElementById('rural-routes-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+window.abrirModalRutasRurales = abrirModalRutasRurales;
+
+function cerrarModalRutasRurales() {
+  const modal = document.getElementById('rural-routes-modal');
+  if (modal) modal.classList.add('hidden');
+}
+window.cerrarModalRutasRurales = cerrarModalRutasRurales;
+
+function filtrarModalRutasRurales() {
+  const inp = document.getElementById('input-busqueda-rural-modal');
+  const q = normalizarTexto(inp ? inp.value : '');
+  document.querySelectorAll('.item-ruta-rural-modal').forEach(el => {
+    const nom = normalizarTexto(el.getAttribute('data-nombre') || el.innerText);
+    el.style.display = !q || nom.includes(q) ? 'flex' : 'none';
+  });
+}
+window.filtrarModalRutasRurales = filtrarModalRutasRurales;
+
+function seleccionarRutaRuralDesdeModal(id, mUsd, cUsd, name, eta, lat, lng) {
+  cerrarModalRutasRurales();
+  setTransporteCategoria('rural');
+  selectRoute(id, mUsd, cUsd, name, eta, lat, lng);
+  mostrarToast(`Ruta seleccionada: ${name}`, "Ruta Rural Lista", "success");
+}
+window.seleccionarRutaRuralDesdeModal = seleccionarRutaRuralDesdeModal;
+
+function cotizarRutaRuralEspecial(nombreZona) {
+  cerrarModalRutasRurales();
+  setTransporteCategoria('urbano');
+  const inpDest = document.getElementById('inputBuscadorDestino');
+  if (inpDest) inpDest.value = nombreZona;
+  textoDestinoStr = nombreZona;
+  actualizarRecapTransporte();
+  const ed = document.getElementById('transporte-editor-ruta');
+  if (ed) ed.classList.remove('hidden');
+  buscarPuntoDestinoPorTexto();
+  mostrarToast(`Destino "${nombreZona}" fijado. Confirma tarifa con el chofer.`, "Cotizar Ruta", "info");
+}
+window.cotizarRutaRuralEspecial = cotizarRutaRuralEspecial;
+
+function toggleSelectorPagoTransporte() {
+  const chips = document.getElementById('transporte-pago-chips');
+  if (!chips) return;
+  if (chips.classList.contains('hidden')) {
+    chips.classList.remove('hidden');
+    chips.classList.add('grid');
+  } else {
+    chips.classList.add('hidden');
+    chips.classList.remove('grid');
+  }
+}
+window.toggleSelectorPagoTransporte = toggleSelectorPagoTransporte;
+
+function seleccionarMetodoPagoTransporte(metodo, label) {
+  seleccionarMetodoPago(metodo);
+  const lbl = document.getElementById('transporte-metodo-pago-lbl');
+  if (lbl) lbl.innerText = label;
+  const chips = document.getElementById('transporte-pago-chips');
+  if (chips) {
+    chips.classList.add('hidden');
+    chips.classList.remove('grid');
+  }
+  mostrarToast(`Pago seleccionado: ${label}`, "Método de Pago", "success");
+}
+window.seleccionarMetodoPagoTransporte = seleccionarMetodoPagoTransporte;
+
+function toggleExtraTransporte(tipo) {
+  const box = document.getElementById(tipo === 'cupon' ? 'transporte-cupon-box' : 'transporte-nota-box');
+  if (box) box.classList.toggle('hidden');
+}
+window.toggleExtraTransporte = toggleExtraTransporte;
+
+function aplicarCuponTransporte() {
+  const inp = document.getElementById('input-cupon-transporte');
+  const cod = inp ? inp.value.trim().toUpperCase() : '';
+  if (!cod) {
+    mostrarToast("Escribe un código de cupón", "Cupón", "info");
+    return;
+  }
+  cuponTransporteAplicado = cod;
+  mostrarToast(`Cupón "${cod}" adjuntado a tu solicitud`, "Cupón Aplicado", "success");
+}
+window.aplicarCuponTransporte = aplicarCuponTransporte;
+
+function actualizarUIPreciosTransporte() {
+  Object.keys(tarifasTransporte).forEach(clave => {
+    const val = parseFloat(tarifasTransporte[clave]) || 0;
+    const elUsd = document.getElementById(`val-${clave}`);
+    const elBs = document.getElementById(`bs-${clave}`);
+    if (elUsd) elUsd.innerText = `$${val.toFixed(2)}`;
+    if (elBs) elBs.innerText = formatearBs(val) || 'Ref. BCV';
+  });
+
+  // Actualizar precios en tarjetas rurales si hay tasa BCV
+  Object.keys(RURAL_ROUTES_META).forEach(rKey => {
+    const meta = RURAL_ROUTES_META[rKey];
+    const bsM = document.getElementById(`bs-${rKey}-moto`);
+    const bsC = document.getElementById(`bs-${rKey}-carro`);
+    if (bsM) bsM.innerText = formatearBs(meta.motoUsd) || 'Tasa BCV';
+    if (bsC) bsC.innerText = formatearBs(meta.carroUsd) || 'Tasa BCV';
+  });
+
+  const baseMoto = document.getElementById('lbl-precio-base-moto');
+  const bsBaseMoto = document.getElementById('bs-base-moto');
+  const baseCarro = document.getElementById('lbl-precio-base-carro');
+  const bsBaseCarro = document.getElementById('bs-base-carro');
+
+  const motoActUsd = tipoTransporteSeleccionado === 'moto' && transporteModoZona !== 'rural'
+    ? (parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || tarifasTransporte.moto_corta)
+    : tarifasTransporte.moto_corta;
+  const carroActUsd = tipoTransporteSeleccionado === 'carro' && transporteModoZona !== 'rural'
+    ? (parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || tarifasTransporte.carro_corto)
+    : tarifasTransporte.carro_corto;
+
+  if (baseMoto) baseMoto.innerText = `$${motoActUsd.toFixed(2)}`;
+  if (bsBaseMoto) bsBaseMoto.innerText = formatearBs(motoActUsd) || 'Ref. BCV';
+  if (baseCarro) baseCarro.innerText = `$${carroActUsd.toFixed(2)}`;
+  if (bsBaseCarro) bsBaseCarro.innerText = formatearBs(carroActUsd) || 'Ref. BCV';
+
+  const badgeTasa = document.getElementById('badge-tasa-bcv-transporte');
+  if (badgeTasa && tasaBCVActual > 0) {
+    badgeTasa.innerText = `BCV: Bs. ${tasaBCVActual.toFixed(2)}`;
+  }
+
+  const isMoto = tipoTransporteSeleccionado !== 'carro';
+  if (transporteModoZona === 'rural' && rutaRuralActual) {
+    precioTransporte = isMoto ? rutaRuralActual.motoUsd : rutaRuralActual.carroUsd;
+  } else {
+    precioTransporte = parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || 1.00;
+  }
+
+  const ctaIcon = document.getElementById('cta-vehicle-icon');
+  const ctaTitle = document.getElementById('cta-button-text');
+  if (ctaIcon) ctaIcon.innerText = isMoto ? 'two_wheeler' : 'directions_car';
+  if (ctaTitle) {
+    if (transporteModoZona === 'rural' && rutaRuralActual) {
+      ctaTitle.innerText = `Solicitar ${isMoto ? 'Moto' : 'Carro'} a ${rutaRuralActual.name}`;
+    } else {
+      ctaTitle.innerText = isMoto ? 'Solicitar Moto Flash' : 'Solicitar Carro Flash';
+    }
+  }
+
+  const btnViaje = document.getElementById('txt-precio-btn-viaje');
+  if (btnViaje) {
+    const txtBs = tasaBCVActual > 0 ? ` • ${formatearBs(precioTransporte)}` : '';
+    btnViaje.innerText = `$${precioTransporte.toFixed(2)}${txtBs}`;
+  }
+}
+
+function seleccionarCategoriaVehiculo(categoria) {
+  tipoTransporteSeleccionado = categoria;
+  const btnMoto = document.getElementById('btn-cat-moto');
+  const btnCarro = document.getElementById('btn-cat-carro');
+  const radioMoto = document.getElementById('radio-moto');
+  const radioCarro = document.getElementById('radio-carro');
+  const boxMoto = document.getElementById('opciones-tarifa-moto');
+  const boxCarro = document.getElementById('opciones-tarifa-carro');
+
+  const clsCardAct = "btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border-2 border-primary shadow-md bg-gradient-to-b from-primary/5 via-white to-white flex flex-col justify-between transition-all duration-200";
+  const clsCardInact = "btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border border-slate-200 shadow-sm hover:border-slate-300 flex flex-col justify-between transition-all duration-200";
+
+  if (categoria === 'moto') {
+    if (btnMoto) btnMoto.className = clsCardAct;
+    if (btnCarro) btnCarro.className = clsCardInact;
+    if (radioMoto) { radioMoto.innerText = "check_circle"; radioMoto.className = "material-symbols-outlined text-[20px] text-primary"; }
+    if (radioCarro) { radioCarro.innerText = "radio_button_unchecked"; radioCarro.className = "material-symbols-outlined text-[20px] text-slate-300"; }
+    if (boxMoto) boxMoto.classList.remove('hidden');
+    if (boxCarro) boxCarro.classList.add('hidden');
+    seleccionarTarifaEspecifica('moto', transporteModoZona === 'interurbano' ? 'moto_media' : 'moto_corta', transporteModoZona === 'interurbano' ? 'Moto Media / Sectores' : 'Moto Corta / Urbana');
+  } else {
+    if (btnCarro) btnCarro.className = clsCardAct;
+    if (btnMoto) btnMoto.className = clsCardInact;
+    if (radioCarro) { radioCarro.innerText = "check_circle"; radioCarro.className = "material-symbols-outlined text-[20px] text-primary"; }
+    if (radioMoto) { radioMoto.innerText = "radio_button_unchecked"; radioMoto.className = "material-symbols-outlined text-[20px] text-slate-300"; }
+    if (boxCarro) boxCarro.classList.remove('hidden');
+    if (boxMoto) boxMoto.classList.add('hidden');
+    seleccionarTarifaEspecifica('carro', transporteModoZona === 'interurbano' ? 'carro_salon' : 'carro_corto', transporteModoZona === 'interurbano' ? 'Carro Salón / Extensa' : 'Carro Corto / Estándar');
+  }
+}
+
+function seleccionarTarifaEspecifica(vehiculo, clave, etiquetaClase) {
+  tipoTransporteSeleccionado = vehiculo;
+  claveTarifaSeleccionada = clave;
+  claseCarreraSeleccionada = etiquetaClase;
+  precioTransporte = parseFloat(tarifasTransporte[clave]) || 1.00;
+
+  document.querySelectorAll('.btn-tarifa-unidad').forEach(btn => {
+    btn.className = "btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5";
+  });
+
+  const btnSel = document.getElementById(`btn-tarifa-${clave}`);
+  if (btnSel) {
+    btnSel.className = "btn-tarifa-unidad btn-tactil p-2 rounded-xl border-2 border-primary bg-primary/10 text-on-surface text-center flex flex-col items-center justify-center gap-0.5 shadow-sm";
+  }
+
+  actualizarUIPreciosTransporte();
+}
+
+function seleccionarTransporte(tipo, costo) {
+  if (tipo === 'carro') {
+    seleccionarCategoriaVehiculo('carro');
+  } else {
+    seleccionarCategoriaVehiculo('moto');
+  }
+  if (typeof costo === 'number' && !isNaN(costo)) {
+    precioTransporte = costo;
+  }
+}
+
+function aplicarObjetoTarifasPB(t) {
+  if (!t) return;
+  if (t.moto_corta !== undefined) tarifasTransporte.moto_corta = parseFloat(t.moto_corta);
+  if (t.moto_media !== undefined) tarifasTransporte.moto_media = parseFloat(t.moto_media);
+  if (t.moto_salon !== undefined) tarifasTransporte.moto_salon = parseFloat(t.moto_salon);
+  if (t.carro_corto !== undefined) tarifasTransporte.carro_corto = parseFloat(t.carro_corto);
+  if (t.carro_salon !== undefined) tarifasTransporte.carro_salon = parseFloat(t.carro_salon);
+  actualizarUIPreciosTransporte();
+}
+
+async function sincronizarTarifasTransporteDesdePB() {
+  if (!pbActivo || !pb) return;
+  try {
+    const lista = await pb.collection('configuracion_tarifas_transporte').getList(1, 1, { sort: '-updated' });
+    if (lista.items && lista.items[0]) {
+      aplicarObjetoTarifasPB(lista.items[0]);
+    }
+    pb.collection('configuracion_tarifas_transporte').subscribe('*', (e) => {
+      if (e.record) aplicarObjetoTarifasPB(e.record);
+    }).catch(() => {});
+  } catch (err) {
+    console.warn("Tarifas transporte PB:", err?.message || err);
+  }
+}
+
+function reiniciarPuntosRuta() {
+  puntoDestino = null;
+  textoDestinoStr = "No seleccionado";
+  const inpOrig = document.getElementById('inputBuscadorOrigen');
+  const inpDest = document.getElementById('inputBuscadorDestino');
+  const instr = document.getElementById('instruccion-mapa');
+  if (inpOrig) inpOrig.value = "";
+  if (inpDest) inpDest.value = "";
+  if (instr) instr.innerText = "Toca mapa o escribe";
+  const distEl = document.getElementById('lbl-hud-distancia');
+  const durEl = document.getElementById('lbl-hud-tiempo');
+  if (distEl) distEl.innerText = "Toca el mapa o elige destino";
+  if (durEl) durEl.innerText = "~3 min";
+  if (window.marcadorDestRef && mapaRuta) mapaRuta.removeLayer(window.marcadorDestRef);
+  if (lineaTrayecto && mapaRuta) mapaRuta.removeLayer(lineaTrayecto);
+  actualizarRecapTransporte();
+  mostrarToast("Puntos de ruta reiniciados", "Mapa", "info");
+}
+
+function filtrarProductos() {
+  const q = normalizarTexto(document.getElementById('inputBusqueda').value);
+  if (q === "") {
+    volverAlMenuPrincipal();
+    return;
+  }
+
+  CATEGORIAS_CATALOGO.forEach(cat => {
+    if (!categoriasRenderizadas[cat]) renderizarCategoriaIndividual(cat);
+  });
+
+  document.getElementById('menu-principal-servicios').classList.add('hidden');
+  document.getElementById('contenedor-seccion-activa').classList.remove('hidden');
+
+  document.querySelectorAll('.seccion-target').forEach(el => {
+    if (el.id === 'sec-transporte' || el.id === 'sec-comida' || el.id === 'vista-local-comida') {
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+      return;
+    }
+    let tieneCoincidencia = false;
+    el.querySelectorAll('.item-producto').forEach(card => {
+      const nombreCard = card.getAttribute('data-nombre') || '';
+      const coincide = nombreCard.includes(q);
+      card.style.display = coincide ? "flex" : "none";
+      if (coincide) tieneCoincidencia = true;
+    });
+    if (tieneCoincidencia) {
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
+}
+
+// ================= OBTENER UBICACIÓN GPS LIMPIA =================
+function obtenerUbicacionGPS(silencioso = false) {
+  const btnGps = document.getElementById('btn-gps');
+  const lblGps = document.getElementById('lbl-gps');
+  if (!navigator.geolocation) {
+    if (!silencioso) mostrarToast("Navegador sin geolocalización", "Error", "error");
+    return;
+  }
+  if (lblGps) lblGps.innerText = "Conectando al satélite GPS...";
+  if (btnGps) btnGps.disabled = true;
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      clienteLatActual = pos.coords.latitude;
+      clienteLngActual = pos.coords.longitude;
+      const urlMaps = `https://maps.google.com/?q=${clienteLatActual},${clienteLngActual}`;
+
+      const inputGps = document.getElementById('ubicacionGPS');
+      if (inputGps) inputGps.value = urlMaps;
+      const latInput = document.getElementById('latGPS');
+      if (latInput) latInput.value = clienteLatActual;
+      const lngInput = document.getElementById('lngGPS');
+      if (lngInput) lngInput.value = clienteLngActual;
+
+      if (lblGps) lblGps.innerHTML = `📍 Ubicación GPS detectada con éxito`;
+      const gpsPill = document.getElementById('checkout-gps-estado-pill');
+      if (gpsPill) {
+        gpsPill.innerText = '✓ GPS listo';
+        gpsPill.className = 'text-[10px] font-bold text-emerald-600';
+      }
+      if (btnGps) {
+        btnGps.disabled = false;
+        btnGps.className = "btn-tactil w-full bg-emerald-50 text-emerald-700 border-2 border-emerald-400 font-extrabold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2";
+      }
+      if (!silencioso) mostrarToast("📍 Ubicación GPS detectada con éxito", "GPS Listo", "success");
+    },
+    () => {
+      if (lblGps) lblGps.innerText = "Tocar para adjuntar GPS en vivo";
+      if (btnGps) btnGps.disabled = false;
+      if (!silencioso) mostrarToast("Activa los permisos GPS de tu teléfono", "Aviso GPS", "info");
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+}
+
+// ================= ENVIAR PEDIDO CON DISPARO DUAL =================
+function enviarPedidoAConductor() {
+  const nombre = document.getElementById('nombreCliente').value.trim();
+  const telefono = document.getElementById('telefonoCliente').value.trim();
+  const direccion = document.getElementById('direccion').value.trim();
+  const tipoBeneficiario = document.getElementById('tipoBeneficiario').value;
+  const nombreTercero = document.getElementById('nombreTercero').value.trim();
+  const ubicacionGPS = document.getElementById('ubicacionGPS').value;
+  const montoPaga = document.getElementById('montoPagaCliente').value.trim();
+
+  if (!nombre || !telefono) {
+    toggleEditorEntrega(true);
+    mostrarToast("Por favor completa tu Nombre y Teléfono.", "Campos Requeridos", "error");
+    return;
+  }
+  if (!esPagoTransporteDirecto && !direccion) {
+    toggleEditorEntrega(true);
+    mostrarToast("Por favor ingresa la dirección de entrega.", "Dirección Requerida", "error");
+    return;
+  }
+
+  const numOrden = `FLASH-${Math.floor(1000 + Math.random() * 9000)}`;
+  const { total: totalProductos, cant: cantProductos } = calcularTotal();
+  const esDeliveryGratis = !esPagoTransporteDirecto && (cantProductos > 20);
+  const costoDelivery = esPagoTransporteDirecto ? 0.00 : (esDeliveryGratis ? 0.00 : 1.00);
+  const montoTotalCalculado = esPagoTransporteDirecto ? precioTransporte : (totalProductos + costoDelivery);
+
+  const listaItemsArray = [];
+  let tiendaDetectadaId = null;
+  let tiendaDetectadaNombre = null;
+  let tiendaPctComision = 8;
+  let totalVentaTienda = 0;
+
+  if (!esPagoTransporteDirecto) {
+    Object.keys(carrito).forEach(id => {
+      const it = carrito[id];
+      listaItemsArray.push({
+        id: id,
+        nombre: it.nombre,
+        precio: it.precio || 0,
+        cantidad: it.cantidad,
+        esPersonalizado: it.esPersonalizado || false,
+        fotoReferencia: it.fotoReferencia || null,
+        tiendaId: it.tiendaId || null,
+        tiendaNombre: it.tiendaNombre || null
+      });
+
+      if (it.tiendaId) {
+        tiendaDetectadaId = it.tiendaId;
+        tiendaDetectadaNombre = it.tiendaNombre || (infoLocales[it.tiendaId] ? infoLocales[it.tiendaId].nombre : 'Comercio');
+        if (infoLocales[it.tiendaId] && infoLocales[it.tiendaId].porcentajeComision) {
+          tiendaPctComision = parseFloat(infoLocales[it.tiendaId].porcentajeComision);
+        }
+        totalVentaTienda += (it.precio || 0) * it.cantidad;
+      }
+    });
+  } else {
+    listaItemsArray.push({
+      nombre: `Servicio de Transporte: ${claseCarreraSeleccionada}`,
+      precio: precioTransporte,
+      cantidad: 1
+    });
+  }
+
+  if (!tiendaDetectadaId) {
+    const itemMoravos = listaItemsArray.find(i => i.nombre.toLowerCase().includes('moravo') || i.nombre.toLowerCase().includes('morau'));
+    if (itemMoravos) {
+      tiendaDetectadaId = 'moravos';
+      tiendaDetectadaNombre = 'Moravos Café';
+      tiendaPctComision = (infoLocales.moravos && infoLocales.moravos.porcentajeComision) ? parseFloat(infoLocales.moravos.porcentajeComision) : 8;
+      totalVentaTienda = montoTotalCalculado;
+    }
+  }
+
+  const comisionFlash = (totalVentaTienda * tiendaPctComision) / 100;
+  const netoTienda = totalVentaTienda - comisionFlash;
+
+  let latDestinoFinal = null;
+  let lngDestinoFinal = null;
+  let latOrigenFinal = 10.1506;
+  let lngOrigenFinal = -68.5668;
+
+  if (esPagoTransporteDirecto) {
+    latOrigenFinal = puntoOrigen ? puntoOrigen[0] : 10.1506;
+    lngOrigenFinal = puntoOrigen ? puntoOrigen[1] : -68.5668;
+    latDestinoFinal = puntoDestino ? puntoDestino[0] : 10.1506;
+    lngDestinoFinal = puntoDestino ? puntoDestino[1] : -68.5668;
+  } else {
+    if (clienteLatActual !== null && clienteLngActual !== null) {
+      latDestinoFinal = clienteLatActual;
+      lngDestinoFinal = clienteLngActual;
+    } else if (ubicacionGPS) {
+      const m = ubicacionGPS.match(/q=(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/) || ubicacionGPS.match(/@(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/);
+      if (m) {
+        latDestinoFinal = parseFloat(m[1]);
+        lngDestinoFinal = parseFloat(m[2]);
+      }
+    }
+    if (latDestinoFinal === null || isNaN(latDestinoFinal)) {
+      latDestinoFinal = 10.1506;
+      lngDestinoFinal = -68.5668;
+    }
+  }
+
+  const ubicacionGPSFinal = ubicacionGPS || `https://maps.google.com/?q=${latDestinoFinal},${lngDestinoFinal}`;
+
+  let esRestauranteComida = false;
+  if (tiendaDetectadaId && (infoLocales[tiendaDetectadaId] || tiendaDetectadaId === 'moravos' || tiendaDetectadaId === 'fran_chero' || tiendaDetectadaId === 'antons' || tiendaDetectadaId === 'zirus')) {
+    esRestauranteComida = true;
+  }
+  const nombreTiendaCliente = esRestauranteComida ? (tiendaDetectadaNombre || (infoLocales[tiendaDetectadaId] ? infoLocales[tiendaDetectadaId].nombre : 'Comercio Aliado')) : (esPagoTransporteDirecto ? 'Transporte Flash' : 'Supermercado Flash');
+
+  const inpNotaTrans = document.getElementById('input-nota-transporte');
+  notaChoferTransporte = inpNotaTrans ? inpNotaTrans.value.trim() : '';
+
   if (firebaseActivo && db) {
     try {
       const nuevoPedidoRef = db.ref('pedidos').push({
@@ -1934,6 +5686,8 @@ function enviarPedidoAConductor() {
         tipoServicio: esPagoTransporteDirecto ? 'transporte' : 'delivery',
         vehiculoRequerido: esPagoTransporteDirecto ? (tipoTransporteSeleccionado === 'carro' ? 'Carro' : 'Moto') : 'Cualquiera',
         claseCarrera: esPagoTransporteDirecto ? claseCarreraSeleccionada : null,
+        notaChofer: esPagoTransporteDirecto ? notaChoferTransporte : '',
+        cupon: esPagoTransporteDirecto ? cuponTransporteAplicado : '',
         cliente: nombre,
         telefono: telefono,
         direccion: direccion || textoDestinoStr || 'Ubicación especificada',
@@ -1970,18 +5724,24 @@ function enviarPedidoAConductor() {
       if (telefono) {
         const telLimpio = limpiarTelefonoId(telefono);
         if (telLimpio) {
-          db.ref(`usuarios_clientes/${telLimpio}`).once('value').then(snap => {
-            if (!snap.exists()) {
-              db.ref(`usuarios_clientes/${telLimpio}`).set({
-                nombre: nombre,
-                telefono: telLimpio,
-                telefonoOriginal: telefono,
-                direccion: direccion || '',
-                fechaRegistro: new Date().toISOString(),
-                origen: 'pedido_flash'
-              });
-            }
-          }).catch(() => {});
+          fetch(`${PB_URL}/api/collections/usuarios_clientes/records?filter=(telefono='${encodeURIComponent(telLimpio)}')`)
+            .then(r => r.json())
+            .then(data => {
+              if (!data.items || data.items.length === 0) {
+                return fetch(`${PB_URL}/api/collections/usuarios_clientes/records`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    nombre: nombre,
+                    telefono: telLimpio,
+                    telefonoOriginal: telefono,
+                    direccion: direccion || '',
+                    pin: usuarioActivo && usuarioActivo.pin ? usuarioActivo.pin : '0000'
+                  })
+                });
+              }
+            })
+            .catch(() => {});
         }
       }
 
@@ -2058,9 +5818,11 @@ function enviarPedidoAConductor() {
       msj += `🏁 *Destino:* ${textoDestinoStr}\n`;
       msj += `🗺️ Link Destino: https://maps.google.com/?q=${latDestinoFinal},${lngDestinoFinal}\n\n`;
     }
-    msj += `🚘 *Unidad Solicitada:* ${tipoTransporteSeleccionado.toUpperCase()}\n`;
+    msj += `🚘 *Unidad Solicitada:* ${tipoTransporteSeleccionado.toUpperCase()} (${claseCarreraSeleccionada})\n`;
     msj += `💵 *Tarifa de Viaje:* $${precioTransporte.toFixed(2)}\n`;
     msj += `💳 *Método de Pago:* ${metodoPagoActual} (Al Recibir)\n`;
+    if (notaChoferTransporte) msj += `📝 *Nota:* ${notaChoferTransporte}\n`;
+    if (cuponTransporteAplicado) msj += `🎟️ *Cupón:* ${cuponTransporteAplicado}\n`;
   } else {
     msj += `🛍️ *ORDEN DE COMPRA: #${numOrden}* 🛍️\n`;
     msj += `_Pedidos Flash Nirgua_\n\n`;
@@ -2091,161 +5853,206 @@ function enviarPedidoAConductor() {
   }
 
   const urlWA = `https://wa.me/${NUMERO_WHATSAPP}?text=${encodeURIComponent(msj)}`;
-  const modal = document.getElementById('modal-exito');
-  const barra = document.getElementById('barra-progreso-relleno');
-  const cohete = document.getElementById('cohete-desplazable');
-  const enlaceDirecto = document.getElementById('enlace-directo-wa');
-  const txtNumOrd = document.getElementById('txt-num-orden-exito');
-  const txtEstadoCarga = document.getElementById('txt-estado-carga');
-
-  if (txtNumOrd) txtNumOrd.innerText = numOrden;
-  if (txtEstadoCarga) txtEstadoCarga.innerText = "Registrando tu orden con los choferes...";
-  if (enlaceDirecto) enlaceDirecto.href = urlWA;
-  modal.classList.remove('hidden');
-
-  let progreso = 0;
-  const intervalo = setInterval(() => {
-    progreso += 5;
-    if (progreso > 100) progreso = 100;
-    if (barra) barra.style.width = `${progreso}%`;
-    if (cohete) cohete.style.left = `calc(${Math.min(progreso, 88)}% - 5px)`;
-    if (progreso === 100) {
-      clearInterval(intervalo);
-      if (txtEstadoCarga) txtEstadoCarga.innerText = "✓ ¡Orden registrada! Choferes de Nirgua alertados.";
-      if (enlaceDirecto) enlaceDirecto.classList.remove('hidden');
-      reproducirSonidoAlerta('exito');
-
-      setTimeout(() => {
-        const modExito = document.getElementById('modal-exito');
-        if (modExito && !modExito.classList.contains('hidden')) {
-          cerrarModalExitoYAbrirRastreo();
-        }
-      }, 2200);
-    }
-  }, 35);
+  mostrarModalExitoDinamico({
+    numOrden,
+    direccion: direccion || textoDestinoStr || 'Centro, Nirgua',
+    items: listaItemsArray,
+    costoDelivery,
+    esDeliveryGratis,
+    esTransporte: esPagoTransporteDirecto,
+    total: montoTotalCalculado,
+    metodoPago: metodoPagoActual,
+    urlWA
+  });
 }
 
-// ================= SINCRONIZACIÓN FIREBASE =================
-function sincronizarTiendasDesdeFirebase() {
-  if (!firebaseActivo || !db) return;
-  db.ref('tiendas').on('value', (snapshot) => {
-    const val = snapshot.val();
-    if (val) {
-      Object.keys(val).forEach(k => {
-        infoLocales[k] = { ...(infoLocales[k] || {}), ...val[k], id: k };
-      });
-      renderizarLocalesComerciales();
-      if (tiendaAbiertaActualId && infoLocales[tiendaAbiertaActualId]) {
-        abrirModalLocal(tiendaAbiertaActualId);
-      }
-    }
-  });
+// ================= SINCRONIZACIÓN POCKETBASE (TIEMPO REAL) =================
+function aplicarTiendaPB(t) {
+  if (!t) return;
+  const k = t.slug || t.clave || t.id;
+  if (!k) return;
+  infoLocales[k] = { ...(infoLocales[k] || {}), ...t, id: k, pbId: t.id };
+}
 
-  db.ref('productos_tiendas').on('value', (snapshot) => {
-    const val = snapshot.val();
-    if (val) {
-      productosDinamicosTiendas = val;
+function aplicarProductoTiendaPB(p) {
+  if (!p) return;
+  const tid = p.tiendaId || p.local;
+  const pid = p.codigo || p.slug || p.id;
+  if (!tid || !pid) return;
+  if (!productosDinamicosTiendas[tid]) productosDinamicosTiendas[tid] = {};
+  productosDinamicosTiendas[tid][pid] = { ...p, id: pid, pbId: p.id, tiendaId: tid };
+}
+
+async function sincronizarTiendasDesdePB() {
+  if (!pbActivo || !pb) return;
+  try {
+    const [listaTiendas, listaProdTiendas] = await Promise.all([
+      pb.collection('tiendas').getFullList().catch(() => []),
+      pb.collection('productos_tiendas').getFullList().catch(() => [])
+    ]);
+
+    if (listaTiendas.length > 0) {
+      listaTiendas.forEach(aplicarTiendaPB);
+      renderizarLocalesComerciales();
+    }
+
+    if (listaProdTiendas.length > 0) {
+      listaProdTiendas.forEach(aplicarProductoTiendaPB);
       reconstruirMapaProductos();
       if (tiendaAbiertaActualId) {
-        abrirModalLocal(tiendaAbiertaActualId);
+        renderizarCategoriasLocal(tiendaAbiertaActualId);
+        renderizarMenuLocalActual();
+      } else if (seccionActual === 'comida') {
+        renderizarLocalesComerciales();
       }
     }
-  });
+
+    pb.collection('tiendas').subscribe('*', (e) => {
+      if (e.action === 'delete' && e.record) {
+        const k = e.record.slug || e.record.clave || e.record.id;
+        if (infoLocales[k]) infoLocales[k].eliminado = true;
+      } else if (e.record) {
+        aplicarTiendaPB(e.record);
+      }
+      renderizarLocalesComerciales();
+      if (tiendaAbiertaActualId && infoLocales[tiendaAbiertaActualId]) {
+        renderizarCategoriasLocal(tiendaAbiertaActualId);
+        renderizarMenuLocalActual();
+      }
+    }).catch(() => {});
+
+    pb.collection('productos_tiendas').subscribe('*', (e) => {
+      if (e.record) {
+        if (e.action === 'delete') e.record.eliminado = true;
+        aplicarProductoTiendaPB(e.record);
+        reconstruirMapaProductos();
+        if (tiendaAbiertaActualId) {
+          renderizarCategoriasLocal(tiendaAbiertaActualId);
+          renderizarMenuLocalActual();
+        } else if (seccionActual === 'comida') {
+          renderizarLocalesComerciales();
+        }
+      }
+    }).catch(() => {});
+  } catch (err) {
+    console.warn("Error sincronizando tiendas PB:", err?.message || err);
+  }
 }
 
-function sincronizarCatalogoFlashDesdeFirebase() {
-  if (!firebaseActivo || !db) return;
-  db.ref('catalogo_flash').on('value', (snapshot) => {
-    const val = snapshot.val();
-    if (val) {
-      let cambio = false;
-      Object.keys(val).forEach(id => {
-        const itemFB = val[id];
-        const nuevoPrecio = parseFloat(itemFB.precioBase);
-        const esEliminado = itemFB.eliminado === true;
+function aplicarItemCatalogoPB(itemPB) {
+  if (!itemPB) return false;
+  const id = itemPB.codigo || itemPB.slug || itemPB.id;
+  if (!id) return false;
 
-        if (mapaProductos[id]) {
-          const itemExistente = mapaProductos[id];
-          if (esEliminado) {
-            delete mapaProductos[id];
-            const cat = itemExistente.categoria;
-            if (productos[cat]) {
-              productos[cat] = productos[cat].filter(p => p.id !== id);
-            }
-            cambio = true;
-            return;
-          }
+  const nuevoPrecio = parseFloat(itemPB.precioBase ?? itemPB.precio);
+  const esEliminado = itemPB.eliminado === true;
+  let cambio = false;
 
-          if (!isNaN(nuevoPrecio) && itemExistente.precioBase !== nuevoPrecio) {
-            itemExistente.precioBase = nuevoPrecio;
-            cambio = true;
-          }
-          if (itemFB.nombre && itemExistente.nombre !== itemFB.nombre) {
-            itemExistente.nombre = itemFB.nombre;
-            cambio = true;
-          }
-          if (itemFB.badge !== undefined && itemExistente.badge !== itemFB.badge) {
-            itemExistente.badge = itemFB.badge;
-            cambio = true;
-          }
-          if (itemFB.imagen && itemExistente.imagen !== itemFB.imagen) {
-            itemExistente.imagen = itemFB.imagen;
-            cambio = true;
-          }
-          if (itemFB.sub !== undefined && itemExistente.sub !== itemFB.sub) {
-            itemExistente.sub = itemFB.sub;
-            cambio = true;
-          }
-          if (itemFB.esGranel !== undefined && itemExistente.esGranel !== itemFB.esGranel) {
-            itemExistente.esGranel = itemFB.esGranel;
-            cambio = true;
-          }
-          if (itemFB.disponible !== undefined && itemExistente.disponible !== itemFB.disponible) {
-            itemExistente.disponible = itemFB.disponible;
-            cambio = true;
-          }
-          if (itemFB.categoria && itemExistente.categoria !== itemFB.categoria) {
-            const catVieja = itemExistente.categoria;
-            if (productos[catVieja]) {
-              productos[catVieja] = productos[catVieja].filter(p => p.id !== id);
-            }
-            const catNueva = itemFB.categoria;
-            if (!productos[catNueva]) productos[catNueva] = [];
-            itemExistente.categoria = catNueva;
-            productos[catNueva].push(itemExistente);
-            cambio = true;
-          }
-        } else {
-          if (!esEliminado) {
-            const cat = itemFB.categoria || 'viveres';
-            if (!productos[cat]) productos[cat] = [];
-            const nuevoItem = {
-              id: id,
-              nombre: itemFB.nombre || 'Nuevo Producto',
-              precioBase: !isNaN(nuevoPrecio) ? nuevoPrecio : 1.0,
-              categoria: cat,
-              sub: itemFB.sub || '',
-              badge: itemFB.badge || '',
-              imagen: itemFB.imagen || 'img/logo.jfif',
-              esGranel: !!itemFB.esGranel,
-              disponible: itemFB.disponible !== false
-            };
-            if (nuevoItem.esGranel) {
-              nuevoItem.unidadMedida = 'g';
-              nuevoItem.minGranel = itemFB.minGranel || 200;
-              nuevoItem.maxGranel = itemFB.maxGranel || 3000;
-              nuevoItem.pasoGranel = itemFB.pasoGranel || 100;
-              nuevoItem.defGranel = itemFB.defGranel || 500;
-            }
-            productos[cat].push(nuevoItem);
-            mapaProductos[id] = nuevoItem;
-            cambio = true;
-          }
-        }
-      });
-      if (cambio) renderizarCatalogo(false);
+  if (mapaProductos[id]) {
+    const itemExistente = mapaProductos[id];
+    if (esEliminado) {
+      delete mapaProductos[id];
+      const cat = itemExistente.categoria;
+      if (productos[cat]) {
+        productos[cat] = productos[cat].filter(p => p.id !== id);
+      }
+      return true;
     }
-  });
+
+    const catDestino = itemPB.categoria || itemExistente.categoria;
+    const precioEfectivo = (catDestino === 'farmacia' || catDestino === 'ferreteria') ? 0 : nuevoPrecio;
+    if (!isNaN(precioEfectivo) && itemExistente.precioBase !== precioEfectivo) {
+      itemExistente.precioBase = precioEfectivo;
+      cambio = true;
+    }
+    if (itemPB.nombre && itemExistente.nombre !== itemPB.nombre) {
+      itemExistente.nombre = itemPB.nombre;
+      cambio = true;
+    }
+    if (itemPB.badge !== undefined && itemExistente.badge !== itemPB.badge) {
+      itemExistente.badge = itemPB.badge;
+      cambio = true;
+    }
+    if (itemPB.imagen && itemExistente.imagen !== itemPB.imagen) {
+      itemExistente.imagen = itemPB.imagen;
+      cambio = true;
+    }
+    if (itemPB.sub !== undefined && itemExistente.sub !== itemPB.sub) {
+      itemExistente.sub = itemPB.sub;
+      cambio = true;
+    }
+    if (itemPB.esGranel !== undefined && itemExistente.esGranel !== itemPB.esGranel) {
+      itemExistente.esGranel = itemPB.esGranel;
+      cambio = true;
+    }
+    if (itemPB.disponible !== undefined && itemExistente.disponible !== itemPB.disponible) {
+      itemExistente.disponible = itemPB.disponible;
+      cambio = true;
+    }
+    if (itemPB.categoria && itemExistente.categoria !== itemPB.categoria) {
+      const catVieja = itemExistente.categoria;
+      if (productos[catVieja]) {
+        productos[catVieja] = productos[catVieja].filter(p => p.id !== id);
+      }
+      const catNueva = itemPB.categoria;
+      if (!productos[catNueva]) productos[catNueva] = [];
+      itemExistente.categoria = catNueva;
+      productos[catNueva].push(itemExistente);
+      cambio = true;
+    }
+  } else if (!esEliminado) {
+    const cat = itemPB.categoria || 'viveres';
+    if (!productos[cat]) productos[cat] = [];
+    const precioNuevoEfectivo = (cat === 'farmacia' || cat === 'ferreteria')
+      ? 0
+      : (!isNaN(nuevoPrecio) ? nuevoPrecio : 1.0);
+    const nuevoItem = {
+      id: id,
+      pbId: itemPB.id,
+      nombre: itemPB.nombre || 'Nuevo Producto',
+      precioBase: precioNuevoEfectivo,
+      categoria: cat,
+      sub: itemPB.sub || '',
+      badge: itemPB.badge || '',
+      imagen: itemPB.imagen || 'img/logo.jfif',
+      esGranel: !!itemPB.esGranel,
+      disponible: itemPB.disponible !== false
+    };
+    if (nuevoItem.esGranel) {
+      nuevoItem.unidadMedida = 'g';
+      nuevoItem.minGranel = itemPB.minGranel || 200;
+      nuevoItem.maxGranel = itemPB.maxGranel || 3000;
+      nuevoItem.pasoGranel = itemPB.pasoGranel || 100;
+      nuevoItem.defGranel = itemPB.defGranel || 500;
+    }
+    productos[cat].push(nuevoItem);
+    mapaProductos[id] = nuevoItem;
+    cambio = true;
+  }
+
+  return cambio;
+}
+
+async function sincronizarCatalogoFlashDesdePB() {
+  if (!pbActivo || !pb) return;
+  try {
+    const items = await pb.collection('catalogo_flash').getFullList();
+    let huboCambio = false;
+    items.forEach(it => {
+      if (aplicarItemCatalogoPB(it)) huboCambio = true;
+    });
+    if (huboCambio) renderizarCatalogo(false);
+
+    pb.collection('catalogo_flash').subscribe('*', (e) => {
+      if (!e.record) return;
+      if (e.action === 'delete') e.record.eliminado = true;
+      if (aplicarItemCatalogoPB(e.record)) {
+        renderizarCatalogo(false);
+      }
+    }).catch(() => {});
+  } catch (err) {
+    console.warn("Error sincronizando catalogo_flash PB:", err?.message || err);
+  }
 }
 
 // ================= RASTREO SATELITAL EN VIVO CLIENTE (CON OSRM Y HUD) =================
@@ -2256,12 +6063,14 @@ let marcadorClienteDestRef = null;
 let marcadorClienteChoferRef = null;
 let lineaRutaChoferOSRM = null;
 let listenerGpsChoferActivo = null;
-let listenerPedidoActivoRef = null;
+let unsubGpsChoferPB = null;
+let unsubPedidoActivoPB = null;
+let pedidoActivoPbRecordId = null;
 let datosUltimoPedido = null;
 let datosUltimoGpsChofer = null;
 
-function activarRastreoPedidoCliente(pedidoId) {
-  if (!pedidoId || !db) return;
+async function activarRastreoPedidoCliente(pedidoId) {
+  if (!pedidoId || !pbActivo || !pb) return;
   pedidoActivoClienteId = pedidoId;
   localStorage.setItem('pedidosflash_pedido_activo', pedidoId);
 
@@ -2273,18 +6082,32 @@ function activarRastreoPedidoCliente(pedidoId) {
   const btnR = document.getElementById('nav-btn-rastreo');
   if (dotP) dotP.classList.remove('hidden');
   if (dotS) dotS.classList.remove('hidden');
-  if (btnR) btnR.classList.add('text-accent-emerald');
+  if (btnR) btnR.classList.add('text-emerald-600');
 
-  if (listenerPedidoActivoRef) listenerPedidoActivoRef.off();
-  listenerPedidoActivoRef = db.ref(`pedidos/${pedidoId}`);
-  listenerPedidoActivoRef.on('value', (snap) => {
-    const p = snap.val();
-    if (!p) return;
-    actualizarVistaRastreoCliente(p);
-  });
+  if (typeof unsubPedidoActivoPB === 'function') {
+    try { unsubPedidoActivoPB(); } catch (e) {}
+    unsubPedidoActivoPB = null;
+  }
+
+  const reg = await resolverRegistroPB('pedidos', pedidoId, 'orden');
+  if (!reg) return;
+
+  pedidoActivoPbRecordId = reg.id;
+  pedidoActivoClienteId = reg.id;
+  localStorage.setItem('pedidosflash_pedido_activo', reg.id);
+  actualizarVistaRastreoCliente(reg);
+
+  try {
+    unsubPedidoActivoPB = await pb.collection('pedidos').subscribe(reg.id, (e) => {
+      if (e.record) actualizarVistaRastreoCliente(e.record);
+    });
+  } catch (err) {
+    console.warn("Suscripción pedido PB:", err?.message || err);
+  }
 }
 
 function cerrarModalExitoYAbrirRastreo() {
+  if (typeof intervaloPasosExito !== 'undefined') clearInterval(intervaloPasosExito);
   document.getElementById('modal-exito').classList.add('hidden');
   abrirModalRastreoCliente();
 }
@@ -2300,9 +6123,8 @@ function abrirModalRastreoCliente() {
         mapaRastreoClienteInstance.invalidateSize();
       }
     }
-    if (pedidoActivoClienteId && db) {
-      db.ref(`pedidos/${pedidoActivoClienteId}`).once('value').then(snap => {
-        const p = snap.val();
+    if (pedidoActivoClienteId && pbActivo && pb) {
+      resolverRegistroPB('pedidos', pedidoActivoClienteId, 'orden').then(p => {
         if (p) actualizarVistaRastreoCliente(p);
       });
     }
@@ -2316,6 +6138,126 @@ function cerrarModalRastreoCliente() {
 
 let ultimoEstadoConocidoPedido = null;
 let ultimoChoferNotificado = null;
+
+function actualizarStepperRastreoCliente(p) {
+  const stepProgress = document.getElementById('rastreo-stepper-progress');
+  const s2Dot = document.getElementById('rastreo-step-2-dot');
+  const s2Tit = document.getElementById('rastreo-step-2-title');
+  const s2Bdg = document.getElementById('rastreo-step-2-badge');
+  const s2Sub = document.getElementById('rastreo-step-2-sub');
+  const s3Dot = document.getElementById('rastreo-step-3-dot');
+  const s3Tit = document.getElementById('rastreo-step-3-title');
+  const s3Sub = document.getElementById('rastreo-step-3-sub');
+  const s4Dot = document.getElementById('rastreo-step-4-dot');
+  const s4Tit = document.getElementById('rastreo-step-4-title');
+  const s4Dir = document.getElementById('rastreo-step-4-dir');
+  const s4Pago = document.getElementById('rastreo-step-4-pago');
+
+  const clsDoneDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-sm";
+  const clsActDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center shadow-glow-coral animate-pulse";
+  const clsIdleDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center";
+
+  if (s4Dir) s4Dir.innerText = p.direccion || 'Tu dirección en Nirgua';
+  if (s4Pago) {
+    const tot = parseFloat(p.total || 0).toFixed(2);
+    s4Pago.innerText = `Pagas $${tot} al recibir (${p.metodoPago || 'Efectivo o Pago Móvil'})`;
+  }
+
+  const choferNom = (p.chofer && p.chofer !== 'Sin Asignar') ? p.chofer : 'Tu repartidor';
+  const tiendaNom = p.tiendaPublicaCliente || p.tiendaNombre || 'Comercio Flash';
+
+  if (p.estado === 'pendiente') {
+    if (stepProgress) stepProgress.style.height = '42px';
+    if (s2Dot) { s2Dot.className = clsActDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">inventory_2</span>'; }
+    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#FF4B3A]'; s2Tit.innerText = 'Asignando Repartidor'; }
+    if (s2Bdg) { s2Bdg.classList.remove('hidden'); s2Bdg.innerText = 'Ahora'; }
+    if (s2Sub) s2Sub.innerText = `${tiendaNom} preparando solicitud y alertando choferes.`;
+    if (s3Dot) s3Dot.className = clsIdleDot;
+    if (s3Tit) s3Tit.className = 'text-xs font-semibold text-slate-400';
+    if (s3Sub) s3Sub.innerText = 'El conductor se dirigirá hacia tu dirección.';
+    if (s4Dot) s4Dot.className = clsIdleDot;
+    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-400';
+  } else if (p.estado === 'aceptado' || p.estado === 'en_local') {
+    if (stepProgress) stepProgress.style.height = '82px';
+    if (s2Dot) { s2Dot.className = clsActDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">inventory_2</span>'; }
+    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#FF4B3A]'; s2Tit.innerText = p.estado === 'en_local' ? 'Chofer en el Comercio' : 'Preparando tu pedido'; }
+    if (s2Bdg) { s2Bdg.classList.remove('hidden'); s2Bdg.innerText = 'Ahora'; }
+    if (s2Sub) s2Sub.innerText = `${choferNom} verificando y retirando tus productos en ${tiendaNom}.`;
+    if (s3Dot) s3Dot.className = clsIdleDot;
+    if (s3Tit) s3Tit.className = 'text-xs font-semibold text-slate-400';
+    if (s3Sub) s3Sub.innerText = `${choferNom} se dirigirá hacia tu dirección.`;
+    if (s4Dot) s4Dot.className = clsIdleDot;
+    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-400';
+  } else if (p.estado === 'en_camino') {
+    if (stepProgress) stepProgress.style.height = '136px';
+    if (s2Dot) { s2Dot.className = clsDoneDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
+    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#111827]'; s2Tit.innerText = 'Retirado del Comercio'; }
+    if (s2Bdg) s2Bdg.classList.add('hidden');
+    if (s3Dot) s3Dot.className = clsActDot;
+    if (s3Tit) s3Tit.className = 'text-xs font-bold text-[#FF4B3A]';
+    if (s3Sub) s3Sub.innerText = `${choferNom} va en camino hacia tu ubicación.`;
+    if (s4Dot) s4Dot.className = clsIdleDot;
+    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-400';
+  } else if (p.estado === 'entregado') {
+    if (stepProgress) stepProgress.style.height = '185px';
+    if (s2Dot) { s2Dot.className = clsDoneDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
+    if (s2Tit) s2Tit.className = 'text-xs font-bold text-[#111827]';
+    if (s2Bdg) s2Bdg.classList.add('hidden');
+    if (s3Dot) { s3Dot.className = clsDoneDot; s3Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
+    if (s3Tit) s3Tit.className = 'text-xs font-bold text-[#111827]';
+    if (s4Dot) { s4Dot.className = clsDoneDot; s4Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
+    if (s4Tit) { s4Tit.className = 'text-xs font-bold text-emerald-700'; s4Tit.innerText = '¡Entregado con éxito!'; }
+  }
+
+  // Resumen expandible del pedido
+  const resTit = document.getElementById('rastreo-resumen-titulo');
+  const resTot = document.getElementById('rastreo-resumen-total');
+  const itemsListEl = document.getElementById('itemsList');
+  const itemsArr = Array.isArray(p.items) ? p.items : [];
+  const totalNum = parseFloat(p.total || 0);
+  if (resTit) resTit.innerText = `Resumen de la Compra (${itemsArr.length || 1} ${itemsArr.length === 1 ? 'artículo' : 'artículos'})`;
+  if (resTot) resTot.innerText = `Total a Pagar al Recibir: $${totalNum.toFixed(2)}`;
+
+  if (itemsListEl) {
+    let htmlItems = itemsArr.map(it => {
+      const subItem = (parseFloat(it.precio || 0) * (it.cantidad || 1)).toFixed(2);
+      return `
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0">${it.cantidad || 1}x</span>
+            <span class="truncate">${it.nombre}</span>
+          </div>
+          <span class="font-bold text-[#0B1E36] shrink-0">${it.esPersonalizado ? 'Variable' : `$${subItem}`}</span>
+        </div>`;
+    }).join('');
+
+    if (p.tipoServicio !== 'transporte') {
+      const delCost = p.deliveryGratis ? 'GRATIS ($0.00)' : `$${parseFloat(p.costoDelivery ?? 1).toFixed(2)}`;
+      htmlItems += `
+        <div class="flex items-center justify-between text-slate-500 pt-1">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm text-[#FF4B3A]">electric_moped</span>
+            <span>Envío Flash Nirgua</span>
+          </div>
+          <span class="font-bold text-[#0B1E36]">${delCost}</span>
+        </div>`;
+    }
+
+    htmlItems += `
+      <div class="mt-2 pt-2.5 bg-[#F8F9FD] rounded-2xl p-2.5 flex items-center justify-between text-[11px]">
+        <div>
+          <span class="text-slate-400 block">Método</span>
+          <span class="font-bold text-[#0B1E36]">${p.metodoPago || 'Pago al recibir'}</span>
+        </div>
+        <div class="text-right">
+          <span class="text-slate-400 block">Total</span>
+          <span class="font-extrabold text-emerald-600">$${totalNum.toFixed(2)}</span>
+        </div>
+      </div>`;
+
+    itemsListEl.innerHTML = htmlItems;
+  }
+}
 
 function actualizarVistaRastreoCliente(p) {
   datosUltimoPedido = p;
@@ -2338,14 +6280,14 @@ function actualizarVistaRastreoCliente(p) {
 
   if (p.estado === 'pendiente') {
     if (badgeEst) {
-      badgeEst.className = "inline-block px-3 py-1 rounded-full text-xs font-black bg-amber-500/20 text-amber-300 border border-amber-500/30";
+      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-full";
       badgeEst.innerText = "Buscando Chofer...";
     }
     if (txtEst) txtEst.innerText = "Tu orden fue enviada. En breve un chofer autorizado la tomará.";
     if (cajaChofer) cajaChofer.classList.add('hidden');
   } else if (p.estado === 'aceptado') {
     if (badgeEst) {
-      badgeEst.className = "inline-block px-3 py-1 rounded-full text-xs font-black bg-blue-500/20 text-blue-300 border border-blue-500/30";
+      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-blue-800 bg-blue-100/80 px-2.5 py-0.5 rounded-full";
       badgeEst.innerText = "Chofer Asignado (En Tienda)";
     }
     if (txtEst) txtEst.innerText = `${p.chofer || 'El chofer'} está en el comercio verificando los productos.`;
@@ -2357,7 +6299,7 @@ function actualizarVistaRastreoCliente(p) {
     }
   } else if (p.estado === 'en_local') {
     if (badgeEst) {
-      badgeEst.className = "inline-block px-3 py-1 rounded-full text-xs font-black bg-purple-500/20 text-purple-300 border border-purple-500/30";
+      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-purple-800 bg-purple-100/80 px-2.5 py-0.5 rounded-full";
       badgeEst.innerText = "Chofer en el Comercio";
     }
     if (txtEst) txtEst.innerText = `${p.chofer || 'El chofer'} ya llegó a ${p.tiendaNombre || 'la tienda'} y está retirando tus artículos.`;
@@ -2369,7 +6311,7 @@ function actualizarVistaRastreoCliente(p) {
     }
   } else if (p.estado === 'en_camino') {
     if (badgeEst) {
-      badgeEst.className = "inline-block px-3 py-1 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-pulse";
+      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100/80 px-2.5 py-0.5 rounded-full animate-pulse";
       badgeEst.innerText = "¡Tu pedido va en camino!";
     }
     if (txtEst) txtEst.innerText = `${p.chofer || 'El chofer'} ya salió hacia tu destino.`;
@@ -2382,7 +6324,7 @@ function actualizarVistaRastreoCliente(p) {
     }
   } else if (p.estado === 'entregado') {
     if (badgeEst) {
-      badgeEst.className = "inline-block px-3 py-1 rounded-full text-xs font-black bg-emerald-500 text-slate-950";
+      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-white bg-emerald-500 px-2.5 py-0.5 rounded-full";
       badgeEst.innerText = "¡Entregado con Éxito!";
     }
     if (txtEst) txtEst.innerText = `¡Gracias por tu compra en Pedidos Flash Nirgua! ⭐`;
@@ -2399,7 +6341,7 @@ function actualizarVistaRastreoCliente(p) {
     }
   } else if (p.estado === 'cancelado') {
     if (badgeEst) {
-      badgeEst.className = "inline-block px-3 py-1 rounded-full text-xs font-black bg-rose-500/20 text-rose-300 border border-rose-500/40";
+      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-rose-700 bg-rose-100/80 px-2.5 py-0.5 rounded-full";
       badgeEst.innerText = "Pedido Cancelado ✖";
     }
     if (txtEst) txtEst.innerText = p.motivoCancelacion ? `Motivo: ${p.motivoCancelacion}` : "Este pedido fue cancelado.";
@@ -2416,6 +6358,8 @@ function actualizarVistaRastreoCliente(p) {
       localStorage.removeItem('pedidosflash_pedido_activo');
     }
   }
+
+  actualizarStepperRastreoCliente(p);
 
   if (p.chofer && p.chofer !== 'Sin Asignar') {
     const nomCh = document.getElementById('rastreo-nombre-chofer');
@@ -2435,38 +6379,61 @@ function actualizarVistaRastreoCliente(p) {
   if (window.lucide) lucide.createIcons();
 }
 
-function escucharGpsChoferEnVivo(telefonoChofer) {
-  if (!telefonoChofer || !db) return;
-  const tel = normalizarTelefono(telefonoChofer);
-  if (listenerGpsChoferActivo === tel) return;
-  listenerGpsChoferActivo = tel;
-
-  db.ref(`choferes/${tel}/gps`).on('value', (snap) => {
-    const gps = snap.val();
-    if (gps && gps.lat && gps.lng) {
-      datosUltimoGpsChofer = { lat: parseFloat(gps.lat), lng: parseFloat(gps.lng) };
-      if (mapaRastreoClienteInstance && typeof L !== 'undefined') {
-        const pos = [datosUltimoGpsChofer.lat, datosUltimoGpsChofer.lng];
-        if (marcadorClienteChoferRef) {
-          marcadorClienteChoferRef.setLatLng(pos);
-        } else {
-          marcadorClienteChoferRef = L.marker(pos, {
-            icon: L.divIcon({
-              className: 'custom-pin',
-              html: `<div class="pin-radar-chofer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></div>`,
-              iconSize: [28, 28]
-            })
-          }).addTo(mapaRastreoClienteInstance).bindPopup("Tu Chofer (GPS en Vivo)").openPopup();
-        }
-
-        if (datosUltimoPedido) {
-          const destLat = datosUltimoPedido.lat || datosUltimoPedido.destinoLat || 10.1506;
-          const destLng = datosUltimoPedido.lng || datosUltimoPedido.destinoLng || -68.5668;
-          calcularYRutaChoferOSRM(datosUltimoGpsChofer.lat, datosUltimoGpsChofer.lng, destLat, destLng);
-        }
-      }
+function procesarCoordenadaChoferMapa(gps) {
+  if (!gps || !gps.lat || !gps.lng) return;
+  datosUltimoGpsChofer = { lat: parseFloat(gps.lat), lng: parseFloat(gps.lng) };
+  if (mapaRastreoClienteInstance && typeof L !== 'undefined') {
+    const pos = [datosUltimoGpsChofer.lat, datosUltimoGpsChofer.lng];
+    if (marcadorClienteChoferRef) {
+      marcadorClienteChoferRef.setLatLng(pos);
+    } else {
+      marcadorClienteChoferRef = L.marker(pos, {
+        icon: L.divIcon({
+          className: 'custom-pin',
+          html: `<div class="pin-radar-chofer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></div>`,
+          iconSize: [28, 28]
+        })
+      }).addTo(mapaRastreoClienteInstance).bindPopup("Tu Chofer (GPS en Vivo)").openPopup();
     }
-  });
+
+    if (datosUltimoPedido) {
+      const destLat = datosUltimoPedido.lat || datosUltimoPedido.destinoLat || 10.1506;
+      const destLng = datosUltimoPedido.lng || datosUltimoPedido.destinoLng || -68.5668;
+      calcularYRutaChoferOSRM(datosUltimoGpsChofer.lat, datosUltimoGpsChofer.lng, destLat, destLng);
+    }
+  }
+}
+
+async function escucharGpsChoferEnVivo(telefonoChofer) {
+  if (!telefonoChofer || !pbActivo || !pb) return;
+  const telNorm = normalizarTelefono(telefonoChofer);
+  const telLocal = limpiarTelefonoId(telefonoChofer);
+  if (listenerGpsChoferActivo === telNorm) return;
+  listenerGpsChoferActivo = telNorm;
+
+  if (typeof unsubGpsChoferPB === 'function') {
+    try { unsubGpsChoferPB(); } catch (e) {}
+    unsubGpsChoferPB = null;
+  }
+
+  try {
+    const choferReg = await pb.collection('choferes')
+      .getFirstListItem(`telefono="${telLocal}" || telefono="${telNorm}"`)
+      .catch(() => null);
+
+    if (choferReg) {
+      const gpsInicial = choferReg.gps || (choferReg.lat && choferReg.lng ? { lat: choferReg.lat, lng: choferReg.lng } : null);
+      if (gpsInicial) procesarCoordenadaChoferMapa(gpsInicial);
+
+      unsubGpsChoferPB = await pb.collection('choferes').subscribe(choferReg.id, (e) => {
+        if (!e.record) return;
+        const gpsVivo = e.record.gps || (e.record.lat && e.record.lng ? { lat: e.record.lat, lng: e.record.lng } : null);
+        if (gpsVivo) procesarCoordenadaChoferMapa(gpsVivo);
+      });
+    }
+  } catch (err) {
+    console.warn("GPS chofer PB:", err?.message || err);
+  }
 }
 
 function calcularYRutaChoferOSRM(cLat, cLng, dLat, dLng) {
@@ -2589,14 +6556,18 @@ function fijarEstrellasCalificacion(n) {
   document.getElementById('calificar-lbl-texto').innerText = desc[n] || `${n}/5`;
 }
 
-function guardarCalificacionServicio() {
+async function guardarCalificacionServicio() {
   const comentario = document.getElementById('input-comentario-calificacion').value.trim();
-  if (pedidoActivoClienteId && db) {
-    db.ref(`pedidos/${pedidoActivoClienteId}`).update({
-      calificacion: estrellasCalificacionActual,
-      comentarioCalificacion: comentario,
-      calificacionRegistrada: true
-    });
+  const idObj = pedidoActivoPbRecordId || pedidoActivoClienteId;
+  if (idObj && pbActivo && pb) {
+    const reg = await resolverRegistroPB('pedidos', idObj, 'orden');
+    if (reg) {
+      pb.collection('pedidos').update(reg.id, {
+        calificacion: estrellasCalificacionActual,
+        comentarioCalificacion: comentario,
+        calificacionRegistrada: true
+      }).catch(() => {});
+    }
   }
   mostrarToast("¡Muchas gracias por calificar a nuestro chofer!", "Gracias", "success");
   cerrarModalCalificacion();
@@ -2682,14 +6653,15 @@ function cerrarModalChoferAcepto() {
 }
 
 // ================= GESTIÓN DEL HISTORIAL DE PEDIDOS CLIENTE =================
-let tabHistorialActiva = 'activos';
+let tabHistorialActiva = 'todos';
+let unsubHistorialPB = null;
 
 function guardarEnHistorialCliente(pedido) {
   try {
     let historial = JSON.parse(localStorage.getItem('pedidosflash_historial') || '[]');
     historial = historial.filter(h => h.id !== pedido.id && h.orden !== pedido.orden);
     historial.unshift(pedido);
-    if (historial.length > 40) historial = historial.slice(0, 40);
+    if (historial.length > 50) historial = historial.slice(0, 50);
     localStorage.setItem('pedidosflash_historial', JSON.stringify(historial));
   } catch (e) {
     console.error("Error al guardar historial local:", e);
@@ -2706,9 +6678,14 @@ function abrirModalHistorialPedidos() {
 function cerrarModalHistorialPedidos() {
   const modal = document.getElementById('modal-historial-pedidos');
   if (modal) modal.classList.add('hidden');
+  if (typeof unsubHistorialPB === 'function') {
+    try { unsubHistorialPB(); } catch (e) {}
+    unsubHistorialPB = null;
+  }
 }
 
 function cerrarModalExitoYAbrirHistorial() {
+  if (typeof intervaloPasosExito !== 'undefined') clearInterval(intervaloPasosExito);
   const modal = document.getElementById('modal-exito');
   if (modal) modal.classList.add('hidden');
   abrirModalHistorialPedidos();
@@ -2716,15 +6693,20 @@ function cerrarModalExitoYAbrirHistorial() {
 
 function filtrarTabHistorial(tab) {
   tabHistorialActiva = tab;
-  const btnActivos = document.getElementById('tab-historial-activos');
   const btnTodos = document.getElementById('tab-historial-todos');
+  const btnActivos = document.getElementById('tab-historial-activos');
+
+  const clsAct = "btn-tactil py-2 px-3 rounded-lg bg-white text-[#0F172A] shadow-sm text-[12px] font-bold transition-all";
+  const clsInact = "btn-tactil py-2 px-3 rounded-lg text-slate-500 hover:text-[#0F172A] text-[12px] font-semibold transition-all";
+
   if (tab === 'activos') {
-    if (btnActivos) btnActivos.className = "btn-tactil py-2 text-center rounded-xl text-xs font-black bg-gradient-to-r from-accent-cyan to-brand-600 text-slate-950 shadow-md";
-    if (btnTodos) btnTodos.className = "btn-tactil py-2 text-center rounded-xl text-xs font-bold text-slate-400 hover:text-white";
+    if (btnActivos) { btnActivos.className = clsAct; btnActivos.setAttribute('aria-selected', 'true'); }
+    if (btnTodos) { btnTodos.className = clsInact; btnTodos.setAttribute('aria-selected', 'false'); }
   } else {
-    if (btnTodos) btnTodos.className = "btn-tactil py-2 text-center rounded-xl text-xs font-black bg-gradient-to-r from-accent-cyan to-brand-600 text-slate-950 shadow-md";
-    if (btnActivos) btnActivos.className = "btn-tactil py-2 text-center rounded-xl text-xs font-bold text-slate-400 hover:text-white";
+    if (btnTodos) { btnTodos.className = clsAct; btnTodos.setAttribute('aria-selected', 'true'); }
+    if (btnActivos) { btnActivos.className = clsInact; btnActivos.setAttribute('aria-selected', 'false'); }
   }
+
   let historial = [];
   try {
     historial = JSON.parse(localStorage.getItem('pedidosflash_historial') || '[]');
@@ -2745,35 +6727,46 @@ function cargarYRenderizarHistorial() {
 
   renderizarTarjetasHistorial(historialLocal);
 
-  if (firebaseActivo && db) {
+  if (pbActivo && pb) {
     const telUsuario = usuarioActivo ? (usuarioActivo.telefonoOriginal || usuarioActivo.telefono) : null;
-    db.ref('pedidos').once('value').then(snap => {
-      const todos = snap.val() || {};
+    if (typeof unsubHistorialPB === 'function') {
+      try { unsubHistorialPB(); } catch (e) {}
+      unsubHistorialPB = null;
+    }
+
+    const procesarListaPedidosPB = (registros) => {
+      let localActual = [];
+      try {
+        localActual = JSON.parse(localStorage.getItem('pedidosflash_historial') || '[]');
+      } catch (e) {}
+
       const combinadosMap = {};
+      localActual.forEach(h => { if (h.id) combinadosMap[h.id] = h; });
 
-      historialLocal.forEach(h => { if (h.id) combinadosMap[h.id] = h; });
-
-      Object.keys(todos).forEach(k => {
-        const p = todos[k];
-        if (!p) return;
-        const coincideId = combinadosMap[k] !== undefined || historialLocal.some(h => h.id === k || h.orden === p.orden);
+      (registros || []).forEach(p => {
+        if (!p || !p.id) return;
+        const coincideId = combinadosMap[p.id] !== undefined || localActual.some(h => h.id === p.id || h.orden === p.orden);
         const coincideTel = telUsuario && p.telefono && (
           limpiarTelefonoId(p.telefono) === limpiarTelefonoId(telUsuario) ||
           normalizarTelefono(p.telefono) === normalizarTelefono(telUsuario)
         );
 
         if (coincideId || coincideTel) {
-          combinadosMap[k] = {
-            id: k,
-            orden: p.orden || `#FLASH-${k.substring(k.length - 4)}`,
+          if (p.orden && combinadosMap[p.orden] && p.orden !== p.id) {
+            delete combinadosMap[p.orden];
+          }
+          combinadosMap[p.id] = {
+            id: p.id,
+            orden: p.orden || `#FLASH-${p.id.substring(p.id.length - 4)}`,
             tipoServicio: p.tipoServicio || 'delivery',
-            fecha: p.fecha || (combinadosMap[k] ? combinadosMap[k].fecha : new Date().toISOString()),
+            fecha: p.fecha || p.created || (combinadosMap[p.id] ? combinadosMap[p.id].fecha : new Date().toISOString()),
             total: p.total || p.totalFinalCliente || 0,
             direccion: p.direccion || '',
             estado: p.estado || 'pendiente',
-            tiendaNombre: p.tiendaNombre || (p.tipoServicio === 'transporte' ? 'Transporte Flash' : 'Supermercado Flash'),
+            tiendaNombre: p.tiendaPublicaCliente || p.tiendaNombre || (p.tipoServicio === 'transporte' ? 'Transporte Flash' : 'Supermercado Flash'),
             chofer: p.chofer || '',
             choferTelefono: p.choferTelefono || '',
+            metodoPago: p.metodoPago || 'Pago al recibir',
             items: p.items || []
           };
         }
@@ -2783,98 +6776,311 @@ function cargarYRenderizarHistorial() {
       listaFinal.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
       localStorage.setItem('pedidosflash_historial', JSON.stringify(listaFinal));
       renderizarTarjetasHistorial(listaFinal);
-    }).catch(() => {
-      renderizarTarjetasHistorial(historialLocal);
-    });
+    };
+
+    const telLimpioFiltro = telUsuario ? limpiarTelefonoId(telUsuario) : '';
+    const opcionesLista = { sort: '-created' };
+    if (telLimpioFiltro) {
+      opcionesLista.filter = `telefono = "${telLimpioFiltro}" || telefono ~ "${telLimpioFiltro.slice(-7)}"`;
+    }
+
+    pb.collection('pedidos').getList(1, 50, opcionesLista)
+      .then(res => procesarListaPedidosPB(res.items || []))
+      .catch(() => renderizarTarjetasHistorial(historialLocal));
+
+    pb.collection('pedidos').subscribe('*', (e) => {
+      if (e.record) procesarListaPedidosPB([e.record]);
+    }).then(unsub => {
+      unsubHistorialPB = unsub;
+    }).catch(() => {});
   }
 }
+
+function esEstadoPedidoActivo(estado) {
+  return estado === 'pendiente' || estado === 'aceptado' || estado === 'en_local' || estado === 'en_camino';
+}
+
+function obtenerIconoCategoriaHistorial(p) {
+  if (p.tipoServicio === 'transporte') return 'two_wheeler';
+  const tienda = (p.tiendaNombre || '').toLowerCase();
+  if (tienda.includes('farmacia')) return 'local_pharmacy';
+  if (tienda.includes('panader')) return 'bakery_dining';
+  if (tienda.includes('ferreter')) return 'construction';
+  if (tienda.includes('carnic')) return 'set_meal';
+  if (tienda.includes('café') || tienda.includes('cafe') || tienda.includes('moravo') || tienda.includes('burger') || tienda.includes('pizza') || tienda.includes('fran')) return 'restaurant';
+  return 'shopping_basket';
+}
+
+function toggleDetalleHistorialCard(id) {
+  const el = document.getElementById(`detalle-hist-${id}`);
+  if (el) el.classList.toggle('hidden');
+}
+window.toggleDetalleHistorialCard = toggleDetalleHistorialCard;
 
 function renderizarTarjetasHistorial(pedidos) {
   const contenedor = document.getElementById('lista-pedidos-historial-contenedor');
   if (!contenedor) return;
-  contenedor.innerHTML = "";
 
-  const pedidosFiltrados = (pedidos || []).filter(p => {
-    if (!p) return false;
-    const esActivo = p.estado === 'pendiente' || p.estado === 'aceptado' || p.estado === 'en_local' || p.estado === 'en_camino';
-    if (tabHistorialActiva === 'activos') return esActivo;
-    return true;
+  const lista = Array.isArray(pedidos) ? pedidos.filter(Boolean) : [];
+  const activos = lista.filter(p => esEstadoPedidoActivo(p.estado));
+  const pasados = lista.filter(p => !esEstadoPedidoActivo(p.estado));
+
+  // Actualizar contadores en cabecera y tabs
+  const badgeTotal = document.getElementById('historial-badge-total-pedidos');
+  if (badgeTotal) badgeTotal.innerText = `${lista.length} ${lista.length === 1 ? 'pedido' : 'pedidos'}`;
+
+  const lblActivos = document.getElementById('tab-historial-activos-lbl');
+  if (lblActivos) lblActivos.innerText = `En Curso (${activos.length})`;
+
+  // Calcular métricas Bento Summary Strip (Mes actual)
+  const ahora = new Date();
+  const mesesNombres = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const mesesLargos = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const mesCorto = mesesNombres[ahora.getMonth()];
+  const mesLargoAnio = `${mesesLargos[ahora.getMonth()]} ${ahora.getFullYear()}`;
+
+  let totalMes = 0;
+  let pedidosHoy = 0;
+  lista.forEach(p => {
+    if (p.estado === 'cancelado') return;
+    const d = new Date(p.fecha);
+    if (!isNaN(d.getTime())) {
+      if (d.getMonth() === ahora.getMonth() && d.getFullYear() === ahora.getFullYear()) {
+        totalMes += parseFloat(p.total || 0);
+      }
+      if (d.getDate() === ahora.getDate() && d.getMonth() === ahora.getMonth() && d.getFullYear() === ahora.getFullYear()) {
+        pedidosHoy++;
+      }
+    }
   });
 
-  if (pedidosFiltrados.length === 0) {
-    contenedor.innerHTML = `
-      <div class="text-center py-8 bg-slate-950/80 rounded-2xl border border-slate-800 p-4 space-y-2">
-        <div class="w-10 h-10 rounded-2xl bg-indigo-500/10 text-accent-cyan flex items-center justify-center mx-auto border border-indigo-500/20">
-          <i data-lucide="${tabHistorialActiva === 'activos' ? 'radar' : 'package-search'}" class="w-5 h-5"></i>
+  const bentoHTML = `
+    <section aria-label="Resumen mensual" class="grid grid-cols-2 gap-3">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex flex-col gap-1">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[12px] font-medium text-slate-500">Total ${mesCorto}</span>
+          <span class="material-symbols-outlined text-[16px] text-[#047857]" aria-hidden="true">payments</span>
         </div>
-        <h4 class="text-xs font-bold text-white">${tabHistorialActiva === 'activos' ? 'No tienes pedidos activos' : 'Aún no tienes historial'}</h4>
-        <p class="text-[10px] text-slate-400">Tus pedidos aparecerán aquí para que puedas rastrearlos en tiempo real.</p>
+        <span class="text-[22px] font-extrabold text-[#0F172A] tabular-nums leading-tight">
+          $${totalMes.toFixed(2)}
+        </span>
+        <span class="text-[11px] font-semibold text-[#047857]">
+          ${pedidosHoy > 0 ? `+${pedidosHoy} ${pedidosHoy === 1 ? 'pedido' : 'pedidos'} hoy` : `${lista.length} en historial`}
+        </span>
       </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex flex-col gap-1">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[12px] font-medium text-slate-500">Entregas</span>
+          <span class="material-symbols-outlined text-[16px] text-[#FF4B3A]" aria-hidden="true">bolt</span>
+        </div>
+        <span class="text-[22px] font-extrabold text-[#0F172A] tabular-nums leading-tight">
+          14 min
+        </span>
+        <span class="text-[11px] font-medium text-slate-500">
+          Promedio Flash
+        </span>
+      </div>
+    </section>
+  `;
+
+  // Construir tarjetas de Pedidos Activos (Hero En Curso con Stepper Horizontal)
+  let activosHTML = '';
+  activos.forEach(p => {
+    const paso2Activo = (p.estado === 'aceptado' || p.estado === 'en_local' || p.estado === 'en_camino');
+    const paso3Activo = false;
+    const estadoTextoStepper = p.estado === 'pendiente'
+      ? 'Buscando chofer...'
+      : p.estado === 'aceptado'
+        ? 'Chofer asignado'
+        : p.estado === 'en_local'
+          ? 'En comercio'
+          : 'En camino';
+
+    const itemsArr = Array.isArray(p.items) ? p.items : [];
+    const totalArticulos = itemsArr.reduce((acc, it) => acc + (it.cantidad || 1), 0);
+    const resumenCant = p.tipoServicio === 'transporte'
+      ? 'Viaje Flash • Pago al recibir'
+      : `${totalArticulos || 1} ${totalArticulos === 1 ? 'artículo' : 'artículos'} • Pago al recibir`;
+
+    const detalleItemsHTML = itemsArr.length > 0
+      ? itemsArr.map(it => `<div class="flex justify-between text-[12px] text-slate-600"><span>${it.cantidad || 1}x ${it.nombre}</span><span class="font-mono font-semibold text-slate-800">${it.esPersonalizado ? 'Variable' : '$' + ((it.precio || 0) * (it.cantidad || 1)).toFixed(2)}</span></div>`).join('')
+      : `<p class="text-[12px] text-slate-500">${p.direccion || 'Entrega en Nirgua'}</p>`;
+
+    activosHTML += `
+      <article data-order-status="active" class="w-full bg-white rounded-2xl border border-[#10B981]/60 shadow-sm p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#10B981] animate-ping shrink-0"></span>
+            <div class="min-w-0">
+              <span class="text-[14px] font-bold text-[#0F172A] block truncate">${p.tiendaNombre || 'Pedido Flash'}</span>
+              <span class="text-[11px] font-mono font-semibold text-slate-500">${p.orden || '#FLASH'} • ${formatearFechaHistorial(p.fecha)}</span>
+            </div>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#047857] text-[11px] font-bold border border-[#10B981]/30 shrink-0">
+            ${estadoTextoStepper}
+          </span>
+        </div>
+
+        <!-- Stepper Horizontal de Ruta en Vivo -->
+        <div class="bg-[#F8FAFC] rounded-xl border border-slate-200 p-3 flex flex-col gap-2">
+          <div class="grid grid-cols-3 gap-1 items-center">
+            <div class="flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-[#047857] shrink-0"></span>
+              <span class="text-[11px] font-semibold text-[#0F172A]">Recibido</span>
+            </div>
+            <div class="flex items-center justify-center gap-1">
+              <span class="w-2 h-2 rounded-full ${paso2Activo ? 'bg-[#10B981]' : 'bg-slate-300'} shrink-0"></span>
+              <span class="text-[11px] font-semibold ${paso2Activo ? 'text-[#047857]' : 'text-slate-400'}">${p.estado === 'en_camino' ? 'En camino' : 'En proceso'}</span>
+            </div>
+            <div class="flex items-center justify-end gap-1">
+              <span class="w-2 h-2 rounded-full ${paso3Activo ? 'bg-[#047857]' : 'bg-slate-300'} shrink-0"></span>
+              <span class="text-[11px] font-medium text-slate-400">Entrega</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <div class="h-1.5 rounded-full bg-[#047857]"></div>
+            <div class="h-1.5 rounded-full ${paso2Activo ? 'bg-[#10B981]' : 'bg-slate-200'}"></div>
+            <div class="h-1.5 rounded-full ${paso3Activo ? 'bg-[#047857]' : 'bg-slate-200'}"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-[13px] text-slate-500">
+            ${resumenCant}
+          </p>
+          <span class="text-[15px] font-extrabold text-[#0F172A] tabular-nums">
+            $${parseFloat(p.total || 0).toFixed(2)}
+          </span>
+        </div>
+
+        <div id="detalle-hist-${p.id}" class="hidden bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 space-y-1.5">
+          ${detalleItemsHTML}
+          ${p.direccion ? `<p class="text-[11px] text-slate-500 pt-1 border-t border-slate-200/70">📍 ${p.direccion}</p>` : ''}
+          ${p.chofer && p.chofer !== 'Sin Asignar' ? `<p class="text-[11px] font-semibold text-[#047857]">🛵 Chofer: ${p.chofer}</p>` : ''}
+          <div class="pt-1">
+            <button type="button" onclick="abrirModalCancelarPedido('${p.id}')" class="w-full py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold">
+              Cancelar este pedido
+            </button>
+          </div>
+        </div>
+
+        <footer class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="toggleDetalleHistorialCard('${p.id}')" class="btn-tactil inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-slate-100 text-[#0F172A] text-[12px] font-bold hover:bg-slate-200 transition-colors">
+            <span>Ver Detalle</span>
+          </button>
+          <button type="button" onclick="cerrarModalHistorialPedidos(); activarRastreoPedidoCliente('${p.id}'); abrirModalRastreoCliente();" class="btn-tactil inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-[#047857] text-white text-[12px] font-bold shadow-sm hover:opacity-95 transition-opacity">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">near_me</span>
+            <span>Seguir GPS</span>
+          </button>
+        </footer>
+      </article>
     `;
-    if (window.lucide) lucide.createIcons();
-    return;
+  });
+
+  // Construir Timeline de Actividad Reciente (Pedidos Pasados / Entregados / Cancelados)
+  let pasadosHTML = '';
+  if (tabHistorialActiva === 'todos') {
+    let tarjetasPasadas = '';
+    pasados.forEach((p, idx) => {
+      const iconoMat = obtenerIconoCategoriaHistorial(p);
+      const fechaTxt = formatearFechaHistorial(p.fecha);
+      const itemsArr = Array.isArray(p.items) ? p.items : [];
+      const resumenItems = itemsArr.length > 0
+        ? itemsArr.map(i => `${i.cantidad || 1}x ${i.nombre}`).join(', ')
+        : (p.tipoServicio === 'transporte' ? 'Servicio de Transporte Flash' : 'Pedido de Artículos en Nirgua');
+
+      const esCancelado = p.estado === 'cancelado';
+      const estadoFooterHTML = esCancelado
+        ? `<span class="inline-flex items-center gap-1 text-[12px] font-semibold text-rose-600">
+             <span class="material-symbols-outlined text-[14px]" aria-hidden="true">cancel</span>
+             Cancelado
+           </span>`
+        : `<span class="inline-flex items-center gap-1 text-[12px] font-semibold text-[#047857]">
+             <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+             Entregado
+           </span>`;
+
+      const dotBorderClass = idx === 0 ? 'border-[#0F172A]' : 'border-slate-400';
+
+      tarjetasPasadas += `
+        <article data-order-status="${esCancelado ? 'cancelled' : 'completed'}" class="relative w-full bg-white rounded-2xl border border-slate-200 shadow-sm p-3 flex flex-col gap-2">
+          <span aria-hidden="true" class="absolute -left-[21px] top-5 w-2.5 h-2.5 rounded-full bg-white border-2 ${dotBorderClass}"></span>
+
+          <header class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-slate-100 text-[#0F172A] flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">${iconoMat}</span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span class="text-[15px] font-bold text-[#0F172A] truncate">
+                  ${p.tiendaNombre || 'Comercio Flash'}
+                </span>
+                <span class="text-[12px] font-medium text-slate-500 truncate">
+                  ${fechaTxt} • ${p.orden || '#FLASH'}
+                </span>
+              </div>
+            </div>
+
+            <span class="text-[15px] font-extrabold text-[#0F172A] tabular-nums shrink-0">
+              $${parseFloat(p.total || 0).toFixed(2)}
+            </span>
+          </header>
+
+          <p class="text-[13px] text-slate-500 line-clamp-2">
+            ${resumenItems}
+          </p>
+
+          <footer class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
+            ${estadoFooterHTML}
+            <button type="button" onclick="repetirPedidoDesdeHistorial('${p.id}', this)" class="btn-tactil inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-[#0F172A] text-[12px] font-bold hover:border-slate-400 active:scale-[0.98] transition-all">
+              <span class="material-symbols-outlined text-[16px] text-[#047857]" aria-hidden="true">refresh</span>
+              <span>Volver a Pedir</span>
+            </button>
+          </footer>
+        </article>
+      `;
+    });
+
+    if (pasados.length > 0) {
+      pasadosHTML = `
+        <section id="past-orders-section" aria-labelledby="past-orders-heading" class="flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="past-orders-heading" class="text-[15px] font-bold text-[#0F172A]">
+              Actividad reciente
+            </h2>
+            <span class="text-[12px] font-medium text-slate-500">
+              ${mesLargoAnio}
+            </span>
+          </div>
+
+          <div class="relative pl-4 border-l border-slate-200 flex flex-col gap-3">
+            ${tarjetasPasadas}
+          </div>
+        </section>
+      `;
+    }
   }
 
-  pedidosFiltrados.forEach(p => {
-    const esActivo = p.estado === 'pendiente' || p.estado === 'aceptado' || p.estado === 'en_local' || p.estado === 'en_camino';
-    const badge = obtenerBadgeEstadoPedido(p.estado);
-    const fechaTxt = formatearFechaHistorial(p.fecha);
-    let resumenItems = "";
-    if (p.items && Array.isArray(p.items) && p.items.length > 0) {
-      resumenItems = p.items.map(i => `${i.cantidad || 1}x ${i.nombre}`).join(', ');
-    } else {
-      resumenItems = p.tipoServicio === 'transporte' ? 'Servicio de Transporte Flash' : 'Pedido de Artículos';
-    }
+  // Estado vacío si no hay pedidos en la pestaña seleccionada
+  let vacioHTML = '';
+  const hayContenido = (tabHistorialActiva === 'activos' && activos.length > 0) ||
+                       (tabHistorialActiva === 'todos' && (activos.length > 0 || pasados.length > 0));
 
-    contenedor.innerHTML += `
-      <div class="bg-slate-950/90 border ${esActivo ? 'border-accent-cyan/50 shadow-[0_0_15px_rgba(0,242,254,0.15)]' : 'border-slate-800'} rounded-2xl p-3 space-y-2">
-        <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
-          <div>
-            <span class="text-[10px] font-mono font-bold text-accent-cyan block">${p.orden || '#FLASH'}</span>
-            <span class="text-[9px] text-slate-400">${fechaTxt}</span>
-          </div>
-          <span class="text-[10px] font-black px-2.5 py-0.5 rounded-full border ${badge.clase}">${badge.texto}</span>
+  if (!hayContenido) {
+    vacioHTML = `
+      <div class="text-center py-10 bg-white rounded-2xl border border-slate-200 p-5 space-y-2 shadow-sm">
+        <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+          <span class="material-symbols-outlined text-[24px]">${tabHistorialActiva === 'activos' ? 'near_me' : 'receipt_long'}</span>
         </div>
-
-        <div class="space-y-1">
-          <div class="flex items-center justify-between text-xs">
-            <span class="font-bold text-white truncate">${p.tiendaNombre || 'Comercio Flash'}</span>
-            <span class="font-black text-accent-yellow font-mono">$${parseFloat(p.total || 0).toFixed(2)}</span>
-          </div>
-          <p class="text-[10px] text-slate-300 truncate">${resumenItems}</p>
-          ${p.direccion ? `<p class="text-[9px] text-slate-400 truncate">📍 ${p.direccion}</p>` : ''}
-          ${p.chofer && p.chofer !== 'Sin Asignar' ? `
-            <div class="flex items-center gap-1.5 text-[10px] text-accent-cyan font-semibold pt-0.5">
-              <i data-lucide="user" class="w-3.5 h-3.5"></i> <span>Chofer: ${p.chofer}</span>
-            </div>
-          ` : ''}
-        </div>
-
-        <div class="pt-1 flex gap-2">
-          ${esActivo ? `
-            <button onclick="cerrarModalHistorialPedidos(); activarRastreoPedidoCliente('${p.id}'); abrirModalRastreoCliente();" class="btn-tactil flex-1 bg-gradient-to-r from-accent-emerald to-accent-cyan text-slate-950 font-black py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-glow-emerald">
-              <i data-lucide="navigation-2" class="w-3.5 h-3.5 fill-slate-950"></i>
-              <span>SEGUIR EN VIVO (GPS)</span>
-            </button>
-            <button onclick="abrirModalCancelarPedido('${p.id}')" class="btn-tactil bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/40 font-black py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1">
-              <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
-              <span>Cancelar</span>
-            </button>
-          ` : `
-            <button onclick="cerrarModalHistorialPedidos(); activarRastreoPedidoCliente('${p.id}'); abrirModalRastreoCliente();" class="btn-tactil flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-1.5 rounded-xl text-xs flex items-center justify-center gap-1">
-              <i data-lucide="eye" class="w-3.5 h-3.5 text-accent-cyan"></i>
-              <span>Ver Hoja</span>
-            </button>
-            <button onclick="repetirPedidoDesdeHistorial('${p.id}')" class="btn-tactil bg-accent-magenta/20 hover:bg-accent-magenta/30 text-accent-magenta border border-accent-magenta/40 font-bold py-1.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1">
-              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-              <span>Repetir</span>
-            </button>
-          `}
-        </div>
+        <h4 class="text-sm font-bold text-[#0F172A]">${tabHistorialActiva === 'activos' ? 'No tienes pedidos en curso' : 'Aún no tienes compras registradas'}</h4>
+        <p class="text-xs text-slate-500">Tus compras y traslados en Nirgua aparecerán aquí con seguimiento en vivo.</p>
       </div>
     `;
-  });
+  }
 
+  contenedor.innerHTML = bentoHTML + activosHTML + pasadosHTML + vacioHTML;
   if (window.lucide) lucide.createIcons();
 }
 
@@ -2888,8 +7094,8 @@ function formatearFechaHistorial(fechaIso) {
     const opcionesHora = { hour: '2-digit', minute: '2-digit', hour12: true };
     const horaStr = d.toLocaleTimeString('es-VE', opcionesHora);
     if (esHoy) return `Hoy, ${horaStr}`;
-    const opcionesFecha = { day: 'numeric', month: 'short' };
-    return `${d.toLocaleDateString('es-VE', opcionesFecha)}, ${horaStr}`;
+    const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    return `${d.getDate()} ${meses[d.getMonth()]}`;
   } catch (e) {
     return '';
   }
@@ -2898,23 +7104,23 @@ function formatearFechaHistorial(fechaIso) {
 function obtenerBadgeEstadoPedido(estado) {
   switch (estado) {
     case 'pendiente':
-      return { texto: 'Buscando Chofer ⏳', clase: 'bg-amber-500/20 text-amber-300 border-amber-500/30' };
+      return { texto: 'Buscando Chofer ⏳', clase: 'bg-amber-50 text-amber-700 border-amber-200' };
     case 'aceptado':
-      return { texto: 'Chofer Asignado 🛵', clase: 'bg-blue-500/20 text-blue-300 border-blue-500/30' };
+      return { texto: 'Chofer Asignado 🛵', clase: 'bg-blue-50 text-blue-700 border-blue-200' };
     case 'en_local':
-      return { texto: 'Chofer en Comercio 🏪', clase: 'bg-purple-500/20 text-purple-300 border-purple-500/30' };
+      return { texto: 'Chofer en Comercio 🏪', clase: 'bg-purple-50 text-purple-700 border-purple-200' };
     case 'en_camino':
-      return { texto: 'En Camino a Casa 🚀', clase: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30 animate-pulse' };
+      return { texto: 'En Camino a Casa 🚀', clase: 'bg-emerald-50 text-emerald-700 border-emerald-200 animate-pulse' };
     case 'entregado':
-      return { texto: 'Entregado ✓', clase: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20' };
+      return { texto: 'Entregado ✓', clase: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
     case 'cancelado':
-      return { texto: 'Cancelado ✖', clase: 'bg-rose-500/20 text-rose-300 border-rose-500/30' };
+      return { texto: 'Cancelado ✖', clase: 'bg-rose-50 text-rose-700 border-rose-200' };
     default:
-      return { texto: estado || 'Procesando', clase: 'bg-slate-800 text-slate-300 border-slate-700' };
+      return { texto: estado || 'Procesando', clase: 'bg-slate-100 text-slate-700 border-slate-200' };
   }
 }
 
-function repetirPedidoDesdeHistorial(id) {
+function repetirPedidoDesdeHistorial(id, btnEl = null) {
   let historial = [];
   try {
     historial = JSON.parse(localStorage.getItem('pedidosflash_historial') || '[]');
@@ -2942,10 +7148,17 @@ function repetirPedidoDesdeHistorial(id) {
     }
   });
 
+  if (btnEl) {
+    const spanTxt = btnEl.querySelector('span:last-child');
+    if (spanTxt) spanTxt.innerText = 'Agregado al carrito';
+  }
+
   actualizarTotales();
-  cerrarModalHistorialPedidos();
-  abrirModalCarrito();
-  mostrarToast("¡Artículos agregados a tu canasta!", "Pedido Repetido", "success");
+  setTimeout(() => {
+    cerrarModalHistorialPedidos();
+    abrirModalCarrito();
+    mostrarToast("¡Artículos agregados a tu canasta!", "Pedido Repetido", "success");
+  }, 450);
 }
 
 // ================= CANCELACIÓN DE PEDIDO POR EL CLIENTE =================
@@ -3010,13 +7223,16 @@ async function confirmarCancelacionPedido() {
   }
 
   try {
-    if (firebaseActivo && db) {
-      await db.ref(`pedidos/${idCancelar}`).update({
-        estado: 'cancelado',
-        motivoCancelacion: motivo,
-        canceladoPor: 'cliente',
-        fechaCancelacion: new Date().toISOString()
-      });
+    if (pbActivo && pb) {
+      const reg = await resolverRegistroPB('pedidos', idCancelar, 'orden');
+      if (reg) {
+        await pb.collection('pedidos').update(reg.id, {
+          estado: 'cancelado',
+          motivoCancelacion: motivo,
+          canceladoPor: 'cliente',
+          fechaCancelacion: new Date().toISOString()
+        });
+      }
     }
 
     try {
@@ -3031,11 +7247,12 @@ async function confirmarCancelacionPedido() {
       renderizarTarjetasHistorial(historial);
     } catch (e) {}
 
-    if (pedidoActivoClienteId === idCancelar || localStorage.getItem('pedidosflash_pedido_activo') === idCancelar) {
-      if (listenerPedidoActivoRef) {
-        listenerPedidoActivoRef.off();
-        listenerPedidoActivoRef = null;
+    if (pedidoActivoClienteId === idCancelar || pedidoActivoPbRecordId === idCancelar || localStorage.getItem('pedidosflash_pedido_activo') === idCancelar) {
+      if (typeof unsubPedidoActivoPB === 'function') {
+        try { unsubPedidoActivoPB(); } catch (e) {}
+        unsubPedidoActivoPB = null;
       }
+      pedidoActivoPbRecordId = null;
       localStorage.removeItem('pedidosflash_pedido_activo');
       pedidoActivoClienteId = null;
 
@@ -3044,7 +7261,7 @@ async function confirmarCancelacionPedido() {
       const btnR = document.getElementById('nav-btn-rastreo');
       if (dotP) dotP.classList.add('hidden');
       if (dotS) dotS.classList.add('hidden');
-      if (btnR) btnR.classList.remove('text-accent-emerald');
+      if (btnR) btnR.classList.remove('text-emerald-600');
 
       const banner = document.getElementById('banner-flotante-rastreo');
       if (banner) banner.classList.add('hidden');
@@ -3069,7 +7286,6 @@ window.confirmarCancelacionPedido = confirmarCancelacionPedido;
 
 // ================= INICIALIZACIÓN GLOBAL RÁPIDA =================
 function inicializarAppPedidosFlash() {
-  // 1. Comprobar sesión de usuario guardada de inmediato (prioridad máxima)
   const usuarioGuardado = localStorage.getItem('pedidosflash_usuario');
   if (usuarioGuardado) {
     try {
@@ -3081,27 +7297,39 @@ function inicializarAppPedidosFlash() {
     iniciarFlujoAuth();
   }
 
-  // 2. Renderizar locales, iconos y restaurar carrito sin bloquear la vista inicial
   renderizarCatalogo(false);
   restaurarRespaldoCarrito();
   actualizarUIPreciosTransporte();
   if (window.lucide) lucide.createIcons();
 
-  // 3. Sincronizaciones en segundo plano
   setTimeout(() => {
-    sincronizarTiendasDesdeFirebase();
-    sincronizarCatalogoFlashDesdeFirebase();
-    sincronizarTarifasTransporteDesdeFirebase();
-    if (firebaseActivo && db) {
-      db.ref('configuracion/tasaBCV').on('value', (snap) => {
-        const val = parseFloat(snap.val());
+    sincronizarTiendasDesdePB();
+    sincronizarCatalogoFlashDesdePB();
+    sincronizarTarifasTransporteDesdePB();
+    if (pbActivo && pb) {
+      pb.collection('configuracion')
+        .getFirstListItem('key="general"', { sort: '-created' })
+        .catch(() => pb.collection('configuracion').getList(1, 1, { sort: '-created' }).then(r => r.items[0]))
+        .then((cfg) => {
+          const val = cfg ? parseFloat(cfg.tasaBCV) : 0;
+          if (!isNaN(val) && val > 0) {
+            tasaBCVActual = val;
+            localStorage.setItem('pedidosflash_tasa_bcv', val.toString());
+            actualizarUIPreciosTransporte();
+            actualizarTotales();
+          }
+        })
+        .catch(() => {});
+
+      pb.collection('configuracion').subscribe('*', (e) => {
+        const val = e.record ? parseFloat(e.record.tasaBCV) : 0;
         if (!isNaN(val) && val > 0) {
           tasaBCVActual = val;
           localStorage.setItem('pedidosflash_tasa_bcv', val.toString());
           actualizarUIPreciosTransporte();
           actualizarTotales();
         }
-      });
+      }).catch(() => {});
     }
   }, 150);
 
@@ -3110,7 +7338,6 @@ function inicializarAppPedidosFlash() {
   });
   window.addEventListener('pagehide', guardarRespaldoCarrito);
 
-  // Comprobar si hay pedido activo
   if (pedidoActivoClienteId) {
     activarRastreoPedidoCliente(pedidoActivoClienteId);
   } else {
@@ -3121,15 +7348,6 @@ function inicializarAppPedidosFlash() {
         activarRastreoPedidoCliente(enCurso.id);
       }
     } catch (e) {}
-  }
-
-  const vid = document.getElementById('video-logo');
-  if (vid) {
-    vid.muted = true;
-    vid.play().catch(() => {
-      document.addEventListener('touchstart', () => vid.play(), { once: true });
-      document.addEventListener('click', () => vid.play(), { once: true });
-    });
   }
 
   const vidAuth = document.getElementById('video-bg-auth');
@@ -3147,3 +7365,159 @@ if (document.readyState === 'loading') {
 } else {
   inicializarAppPedidosFlash();
 }
+
+
+let intervaloPasosExito = null;
+let pasoExitoActual = 1;
+let interaccionManualExito = false;
+
+function mostrarModalExitoDinamico(datos) {
+  const modal = document.getElementById('modal-exito');
+  const txtNumOrd = document.getElementById('txt-num-orden-exito');
+  const txtZona = document.getElementById('txt-zona-destino-exito');
+  const txtCant = document.getElementById('txt-cant-articulos-exito');
+  const txtTotal = document.getElementById('txt-total-pago-exito');
+  const listaDetalle = document.getElementById('detalle-articulos-orden');
+  const enlaceDirecto = document.getElementById('enlace-directo-wa');
+
+  if (txtNumOrd) txtNumOrd.innerText = `#${datos.numOrden}`;
+  if (txtZona) txtZona.innerText = datos.direccion;
+
+  const totalUnidades = (datos.items || []).reduce((acc, it) => acc + (it.cantidad || 1), 0);
+  if (txtCant) {
+    txtCant.innerText = datos.esTransporte
+      ? 'Servicio de Transporte'
+      : `Total (${totalUnidades} ${totalUnidades === 1 ? 'artículo' : 'artículos'})`;
+  }
+  if (txtTotal) {
+    txtTotal.innerText = `$${Number(datos.total || 0).toFixed(2)} • ${datos.metodoPago || 'Al recibir'}`;
+  }
+
+  if (listaDetalle) {
+    let htmlItems = (datos.items || []).map(it => {
+      const sub = (it.precio || 0) * (it.cantidad || 1);
+      const precioTxt = it.esPersonalizado ? 'Variable' : `$${sub.toFixed(2)}`;
+      return `
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-xs text-slate-500 truncate">${it.cantidad || 1}x ${it.nombre}</span>
+          <span class="font-mono text-xs font-semibold text-slate-900 tabular-nums shrink-0">${precioTxt}</span>
+        </div>`;
+    }).join('');
+
+    if (!datos.esTransporte) {
+      const delTxt = datos.esDeliveryGratis ? 'GRATIS ($0.00)' : `$${Number(datos.costoDelivery || 0).toFixed(2)}`;
+      htmlItems += `
+        <div class="flex items-center justify-between gap-3 pt-1">
+          <span class="text-xs text-slate-500">Delivery Flash Nirgua</span>
+          <span class="font-mono text-xs font-semibold text-emerald-700 tabular-nums">${delTxt}</span>
+        </div>`;
+    }
+    listaDetalle.innerHTML = htmlItems;
+    listaDetalle.classList.add('hidden');
+  }
+
+  const chevron = document.getElementById('icon-chevron-detalle');
+  const btnToggle = document.getElementById('btn-toggle-detalle');
+  if (chevron) chevron.style.transform = 'rotate(0deg)';
+  if (btnToggle) btnToggle.setAttribute('aria-expanded', 'false');
+
+  if (enlaceDirecto) enlaceDirecto.href = datos.urlWA;
+
+  interaccionManualExito = false;
+  seleccionarPasoExito(1, false, `#${datos.numOrden}`);
+  if (modal) modal.classList.remove('hidden');
+  if (typeof reproducirSonidoAlerta === 'function') reproducirSonidoAlerta('exito');
+
+  clearInterval(intervaloPasosExito);
+  intervaloPasosExito = setInterval(() => {
+    if (interaccionManualExito || !modal || modal.classList.contains('hidden')) return;
+    if (pasoExitoActual < 3) {
+      seleccionarPasoExito(pasoExitoActual + 1, false, `#${datos.numOrden}`);
+    }
+  }, 1600);
+}
+
+function seleccionarPasoExito(paso, manual = false, ordenOverride = null) {
+  if (manual) interaccionManualExito = true;
+  pasoExitoActual = paso;
+
+  const ord = ordenOverride || (document.getElementById('txt-num-orden-exito')?.innerText || '#FLASH');
+  const estados = {
+    1: {
+      titulo: 'Orden confirmada',
+      subtitulo: `Tu pedido ${ord} fue recibido y registrado en Nirgua.`,
+      eta: '20–25 min',
+      badge: 'Confirmado'
+    },
+    2: {
+      titulo: 'Buscando repartidor',
+      subtitulo: 'Conectando tu orden con los choferes disponibles en Nirgua...',
+      eta: '18–25 min',
+      badge: 'Buscando'
+    },
+    3: {
+      titulo: 'Choferes alertados',
+      subtitulo: '✓ ¡Orden en radar GPS! Puedes seguir el estado en vivo.',
+      eta: '15–22 min',
+      badge: 'En radar'
+    }
+  };
+
+  const info = estados[paso];
+  if (!info) return;
+
+  for (let i = 1; i <= 3; i++) {
+    const bar = document.getElementById(`bar-step-${i}`);
+    const sweep = document.getElementById(`sweep-step-${i}`);
+    if (!bar) continue;
+    bar.classList.toggle('bg-emerald-500', i <= paso);
+    bar.classList.toggle('bg-slate-200', i > paso);
+    if (sweep) sweep.classList.toggle('hidden', i !== paso);
+  }
+
+  const lblPaso = document.getElementById('label-paso-actual');
+  const sub = document.getElementById('txt-estado-carga');
+  const eta = document.getElementById('txt-eta-vivo');
+  const badgeTxt = document.getElementById('txt-badge-estado');
+
+  if (lblPaso) lblPaso.innerText = info.titulo;
+  if (sub) sub.innerText = info.subtitulo;
+  if (eta) eta.innerText = info.eta;
+  if (badgeTxt) badgeTxt.innerText = info.badge;
+}
+window.seleccionarPasoExito = seleccionarPasoExito;
+
+function copiarCodigoOrdenExito() {
+  const codigo = document.getElementById('txt-num-orden-exito')?.innerText || '';
+  if (!codigo) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(codigo).catch(() => {});
+  }
+  const icon = document.getElementById('icon-copiar-orden');
+  if (icon) {
+    icon.textContent = 'check';
+    icon.classList.remove('text-slate-500');
+    icon.classList.add('text-emerald-600');
+    setTimeout(() => {
+      icon.textContent = 'content_copy';
+      icon.classList.remove('text-emerald-600');
+      icon.classList.add('text-slate-500');
+    }, 1800);
+  }
+  if (typeof mostrarToast === 'function') mostrarToast(`Orden ${codigo} copiada`, 'Copiado', 'success');
+}
+window.copiarCodigoOrdenExito = copiarCodigoOrdenExito;
+
+function toggleDetalleOrdenExito() {
+  const panel = document.getElementById('detalle-articulos-orden');
+  const btn = document.getElementById('btn-toggle-detalle');
+  const chevron = document.getElementById('icon-chevron-detalle');
+  if (!panel || !btn) return;
+  const estaAbierto = !panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', estaAbierto);
+  btn.setAttribute('aria-expanded', estaAbierto ? 'false' : 'true');
+  if (chevron) {
+    chevron.style.transform = estaAbierto ? 'rotate(0deg)' : 'rotate(180deg)';
+  }
+}
+window.toggleDetalleOrdenExito = toggleDetalleOrdenExito;
