@@ -94,7 +94,7 @@ const productos = {
     { id: 'v_harina_pampa_leu_500g', nombre: 'Harina Pampa Leudante 500g', precioBase: 0.84, imagen: 'img/v_harina_pampa_leu_500g.png', sub: 'harinas' },
 
     // --- PASTAS ---
-    { id: 'v_pasta_primavera', nombre: 'Pasata Primavera Larga 1kg', precioBase: 0.78, imagen: 'img/v_pasta_primavera.png', sub: 'pastas' },
+    { id: 'v_pasta_primavera', nombre: 'Pasta Primavera Larga 1kg', precioBase: 0.78, imagen: 'img/v_pasta_primavera.png', sub: 'pastas' },
     { id: 'v_pasta_veneciana', nombre: 'Pasta Veneciana Corta 1kg', precioBase: 1.32, imagen: 'img/v_pasta_veneciana.png', sub: 'pastas' },
     { id: 'v_pasta_mary_larga', nombre: 'Pasta Mary Larga 1kg', precioBase: 1.40, imagen: 'img/v_pasta_mary_larga.png', sub: 'pastas' },
     { id: 'v_pasta_esp_500g', nombre: 'Pasta Especial Larga 500g', precioBase: 0.77, imagen: 'img/v_pasta_esp_500g.png', sub: 'pastas' },
@@ -1117,6 +1117,9 @@ function reconstruirMapaProductos() {
     productos[cat].forEach(item => {
       if (!item.eliminado) {
         item.categoria = cat;
+        if ((Number(item.precioBase) || 0) <= 0 && item.disponible === undefined) {
+          item.disponible = false;
+        }
         mapaProductos[item.id] = item;
       }
     });
