@@ -1331,8 +1331,8 @@ function actualizarBarraCarritoFerreteria() {
 // ================= SECCIÓN: PANADERÍA & PASTELERÍA =================
 function crearTarjetaPanaderiaHTML(item) {
   const estaAgotado = item.disponible === false;
-  const precioNum = 0;
-  const esConsultar = true;
+  const precioNum = parseFloat(item.precioBase) || 0;
+  const esConsultar = precioNum <= 0;
   const meta = typeof obtenerMetadataPanaderia === 'function'
     ? obtenerMetadataPanaderia(item)
     : { sub: 'panes', marca: 'La Panamericana', desc: 'Recién horneado en Nirgua', badgeCfg: null };
@@ -1460,8 +1460,8 @@ function actualizarBarraCarritoPanaderia() {
 
 function crearTarjetaBebidaHTML(item) {
   const estaAgotado = item.disponible === false;
-  const precioNum = 0;
-  const esConsultar = true;
+  const precioNum = parseFloat(item.precioBase) || 0;
+  const esConsultar = precioNum <= 0;
   const meta = typeof obtenerMetadataBebida === 'function'
     ? obtenerMetadataBebida(item)
     : { sub: 'refrescos', marca: 'Bebidas Flash', colorMarca: 'text-[#0B1E36]', desc: 'Entrega fría en Nirgua', badgeCfg: null };
@@ -1614,8 +1614,8 @@ function actualizarBarraCarritoBebidas() {
 
 function crearTarjetaViveresHTML(item) {
   const estaAgotado = item.disponible === false;
-  const precioNum = 0;
-  const esConsultar = true;
+  const precioNum = parseFloat(item.precioBase) || 0;
+  const esConsultar = precioNum <= 0;
   const meta = typeof obtenerMetadataViveres === 'function'
     ? obtenerMetadataViveres(item)
     : { grupo: 'harinas_granos', etiqueta: 'VÍVERES', presentacion: 'Unidad', badgeCfg: null };
@@ -1747,8 +1747,8 @@ function actualizarBarraCarritoViveres() {
 
 function crearTarjetaCarnesHTML(item) {
   const estaAgotado = item.disponible === false;
-  const precioNum = 0;
-  const esConsultar = true;
+  const precioNum = parseFloat(item.precioBase) || 0;
+  const esConsultar = precioNum <= 0;
   const meta = typeof obtenerMetadataCarnes === 'function'
     ? obtenerMetadataCarnes(item)
     : { sub: 'res', tagTexto: 'RES', tagClase: 'bg-red-600/90 text-white', desc: 'Corte fresco', pesoBadge: '1 kg' };
@@ -1975,8 +1975,8 @@ function obtenerPlatosDeLocal(localId) {
 
 function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
   const estaAgotado = item.disponible === false;
-  const precioNum = 0;
-  const esConsultar = true;
+  const precioNum = parseFloat(item.precioBase) || 0;
+  const esConsultar = precioNum <= 0;
   const meta = typeof obtenerMetadataPlatoComida === 'function'
     ? obtenerMetadataPlatoComida(item)
     : { sub: 'especial', desc: 'Preparado al momento con ingredientes frescos.', notaPie: 'Entrega térmica asegurada' };
@@ -3760,7 +3760,14 @@ function agregarGranelAlCarrito(id) {
   const idUnico = `${id}_${gramos}`;
 
   if (!carrito[idUnico]) {
-    carrito[idUnico] = { nombre: `${item.nombre} (${etiqueta})`, precio: sub, cantidad: 1, tiendaId: item.tiendaId || item.local };
+    carrito[idUnico] = {
+      productoId: item.id,
+      nombre: `${item.nombre} (${etiqueta})`,
+      precio: sub,
+      cantidad: 1,
+      imagen: item.imagen || 'img/logo.jfif',
+      tiendaId: item.tiendaId || item.local
+    };
   } else {
     carrito[idUnico].cantidad += 1;
   }
@@ -3792,9 +3799,11 @@ function agregarAlCarritoDirecto(id, nombre, precio, cantidad = 1, tiendaId = nu
 
   if (!carrito[id]) {
     carrito[id] = {
+      productoId: prodCatalogo ? prodCatalogo.id : baseProdId,
       nombre: esConsultar ? `${nombre} (Precio en tienda)` : nombre,
       precio: precioNum,
       cantidad,
+      imagen: (prodCatalogo && prodCatalogo.imagen) ? prodCatalogo.imagen : 'img/logo.jfif',
       esPersonalizado: esConsultar,
       tiendaId: tiendaId || null,
       tiendaNombre: tNom
@@ -4262,9 +4271,13 @@ function prepararPaso2Datos() {
 
     Object.keys(carrito).forEach(id => {
       const item = carrito[id];
-      const baseId = id.includes('_') && !mapaProductos[id] ? id.split('_')[0] : id;
-      const prodRef = mapaProductos[id] || mapaProductos[baseId] || null;
-      const imgSrc = (prodRef && prodRef.imagen) ? prodRef.imagen : 'img/logo.jfif';
+      const baseIdSinGramos = id.replace(/_\d+$/, '').split('__nota_')[0];
+      const prodRef =
+        mapaProductos[id] ||
+        (item.productoId && mapaProductos[item.productoId]) ||
+        mapaProductos[baseIdSinGramos] ||
+        null;
+      const imgSrc = item.imagen || (prodRef && prodRef.imagen) || 'img/logo.jfif';
       const subTxt = item.tiendaNombre ? item.tiendaNombre : (item.esPersonalizado ? 'Bajo pedido' : 'Supermercado Flash');
       const unitTxt = item.esPersonalizado
         ? `<span class="text-xs font-bold text-[#0B1E36]">Variable</span>`
