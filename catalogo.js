@@ -2,10 +2,66 @@
 
 // COMERCIOS BASE
 let infoLocales = {
-  moravos: { id: 'moravos', nombre: 'Moravos Café', sub: 'Café, Postres & Especialidades', logo: 'img/moravos.jpg', porcentajeComision: 8 },
-  fran_chero: { id: 'fran_chero', nombre: 'El Sabor de Fran & Chero', sub: 'Hamburguesas, Pepitos y Perros', logo: 'img/fran y chero.jpg', porcentajeComision: 10 },
-  antons: { id: 'antons', nombre: "Anton's Burgers", sub: 'Burgers Gourmet y Empanadas', logo: 'img/anto bruger nirgua.jpg', porcentajeComision: 10 },
-  zirus: { id: 'zirus', nombre: 'Zirus Pizza', sub: 'Pizzas Artesanales', logo: 'img/ziruspizza.webp', porcentajeComision: 10 }
+  moravos: {
+    id: 'moravos',
+    nombre: 'Moravos Café',
+    sub: 'Café, Postres & Especialidades',
+    logo: 'img/moravos.jpg',
+    portada: 'img/moravos.jpg',
+    direccion: 'Nirgua Centro • Calle Bolívar',
+    rating: '4.9',
+    tiempo: '15-20 min',
+    tarifa: '$1.00',
+    horario: 'Hasta 10:00 PM',
+    tag: '☕ Cafetería & Postres',
+    categoriaComida: 'cafe',
+    porcentajeComision: 8
+  },
+  fran_chero: {
+    id: 'fran_chero',
+    nombre: 'El Sabor de Fran & Chero',
+    sub: 'Hamburguesas, Pepitos y Perros',
+    logo: 'img/fran y chero.jpg',
+    portada: 'img/c1.png',
+    direccion: 'Av. Bolívar c/ Calle 4 • Nirgua',
+    rating: '4.9',
+    tiempo: '15-25 min',
+    tarifa: '$1.00',
+    horario: 'Hasta 11:30 PM',
+    tag: '🍔 Hamburguesería & Grill',
+    categoriaComida: 'hamburguesas',
+    porcentajeComision: 10
+  },
+  antons: {
+    id: 'antons',
+    nombre: "Anton's Burgers",
+    sub: 'Burgers Gourmet y Empanadas',
+    logo: 'img/anto bruger nirgua.jpg',
+    portada: 'img/c1.png',
+    direccion: 'Nirgua Centro • Sector Comercio',
+    rating: '4.8',
+    tiempo: '15-25 min',
+    tarifa: '$1.00',
+    horario: 'Hasta 11:00 PM',
+    tag: '🍔 Burgers & Empanadas',
+    categoriaComida: 'hamburguesas',
+    porcentajeComision: 10
+  },
+  zirus: {
+    id: 'zirus',
+    nombre: 'Zirus Pizza',
+    sub: 'Pizzas Artesanales',
+    logo: 'img/ziruspizza.webp',
+    portada: 'img/c3.png',
+    direccion: 'Plaza Sucre • Nirgua Centro',
+    rating: '4.9',
+    tiempo: '20-30 min',
+    tarifa: '$1.00',
+    horario: 'Hasta 11:00 PM',
+    tag: '🍕 Pizzería Tradicional',
+    categoriaComida: 'pizzas',
+    porcentajeComision: 10
+  }
 };
 
 let productosDinamicosTiendas = {};
@@ -195,9 +251,9 @@ const productos = {
     { id: 'v_ex_arroz_yamari', nombre: 'Arroz Yamari', precioBase: 0.97, imagen: 'img/v_ex_arroz_yamari.png', sub: 'granos' },
     { id: 'v_ex_arroz_yara', nombre: 'Arroz Yara', precioBase: 0.32, imagen: 'img/v_ex_arroz_yara.png', sub: 'granos' },
     { id: 'v_ex_azucar_san_carlos', nombre: 'Azúcar San Carlos', precioBase: 1.54, imagen: 'img/v_ex_azucar_san_carlos.png', sub: 'granos' },
-    { id: 'v_ex_capri_conchitas', nombre: 'Capri Conchitas', precioBase: 1.73, imagen: 'img/v_ex_capri_conchitas.png', sub: 'granos' },
-    { id: 'v_ex_capri_especialidad', nombre: 'Capri Especialidad', precioBase: 1.75, imagen: 'img/v_ex_capri_especialidad.png', sub: 'granos' },
-    { id: 'v_ex_capri_especialidad_bebes_arrocitos', nombre: 'Capri Especialidad / Bebés Arrocitos', precioBase: 1.75, imagen: 'img/v_ex_capri_especialidad_bebes_arrocitos.png', sub: 'granos' },
+    { id: 'v_ex_capri_conchitas', nombre: 'Capri Conchitas', precioBase: 1.73, imagen: 'img/v_ex_capri_conchitas.png', sub: 'pastas' },
+    { id: 'v_ex_capri_especialidad', nombre: 'Capri Especialidad', precioBase: 1.75, imagen: 'img/v_ex_capri_especialidad.png', sub: 'pastas' },
+    { id: 'v_ex_capri_especialidad_bebes_arrocitos', nombre: 'Capri Especialidad / Bebés Arrocitos', precioBase: 1.75, imagen: 'img/v_ex_capri_especialidad_bebes_arrocitos.png', sub: 'pastas' },
     { id: 'v_ex_compotas_heinz_sabores_varios_frasco_d', nombre: 'Compotas Heinz (Sabores varios) (Frasco de vidrio)', precioBase: 1.06, imagen: 'img/v_ex_compotas_heinz_sabores_varios_frasco_d.png', sub: 'granos' },
     { id: 'v_ex_harina_dona_emilia', nombre: 'Harina Doña Emilia', precioBase: 1.40, imagen: 'img/v_ex_harina_dona_emilia.png', sub: 'harinas' },
     { id: 'v_ex_harina_juana_roja', nombre: 'Harina Juana (roja)', precioBase: 1.12, imagen: 'img/v_ex_harina_juana_roja.png', sub: 'harinas' },
@@ -470,8 +526,8 @@ const productos = {
     { id: 'ch_ex_alimex_salchicha_viena_225g', nombre: 'Alimex Salchicha Viena 225g', precioBase: 3.45, imagen: 'img/ch_ex_alimex_salchicha_viena_225g.png' },
     { id: 'ch_ex_campestre_mantequilla_500g', nombre: 'Campestre Mantequilla 500g', precioBase: 8.77, imagen: 'img/ch_ex_campestre_mantequilla_500g.png' },
     { id: 'ch_ex_caracas_mortadela_500g', nombre: 'Caracas Mortadela 500g', precioBase: 1.87, imagen: 'img/ch_ex_caracas_mortadela_500g.png' },
-    { id: 'ch_ex_chorizo', nombre: 'Chorizo', precioBase: 8.25, imagen: 'img/ch_ex_chorizo.png' },
-    { id: 'ch_ex_chuleta_ahumada_x_kg', nombre: 'Chuleta Ahumada x kg', precioBase: 10.13, imagen: 'img/ch_ex_chuleta_ahumada_x_kg.png' },
+    { id: 'ch_ex_chorizo', nombre: 'Chorizo', precioBase: 10.10, imagen: 'img/ch_ex_chorizo.png' },
+    { id: 'ch_ex_chuleta_ahumada_x_kg', nombre: 'Chuleta Ahumada x kg', precioBase: 10.10, imagen: 'img/ch_ex_chuleta_ahumada_x_kg.png' },
     { id: 'ch_ex_con_todo_mortadela_900g', nombre: 'Con Todo Mortadela 900g', precioBase: 2.28, imagen: 'img/ch_ex_con_todo_mortadela_900g.png' },
     { id: 'ch_ex_daza_huesito_ahumado', nombre: 'Daza Huesito Ahumado', precioBase: 1.31, imagen: 'img/ch_ex_daza_huesito_ahumado.png' },
     { id: 'ch_ex_emanuel_tequenos_10_un', nombre: 'Emanuel Tequeños 10 un.', precioBase: 3.59, imagen: 'img/ch_ex_emanuel_tequenos_10_un.png' },
@@ -527,32 +583,39 @@ const productos = {
     { id: 'ch_ex_queso_amarillo_blanco_en_barra_congela', nombre: 'Queso Amarillo / Blanco en barra (Congelador inferior)', precioBase: 0, imagen: 'img/ch_ex_queso_amarillo_blanco_en_barra_congela.png' }
   ],
   carnes: [
-    { id: 'cn_costilla_res_kg', nombre: 'Costilla de Res (kg)', precioBase: 2.50, imagen: 'img/cn_costilla_res_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_carne_molida_kg', nombre: 'Carne Molida (kg)', precioBase: 4.20, imagen: 'img/cn_carne_molida_kg.png', badge: 'TOP', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_carne_guisar_kg', nombre: 'Carne para Guisar (kg)', precioBase: 4.20, imagen: 'img/cn_carne_guisar_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_carne_mechar_kg', nombre: 'Carne para Mechar (kg)', precioBase: 4.20, imagen: 'img/cn_carne_mechar_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_lagarto_reina_kg', nombre: 'Carne Lagarto La Reina (kg)', precioBase: 4.20, imagen: 'img/cn_lagarto_reina_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_higado_res_kg', nombre: 'Hígado de Res (kg)', precioBase: 4.20, imagen: 'img/cn_higado_res_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_bisteck_kg', nombre: 'Carne de Bisteck (kg)', precioBase: 5.50, imagen: 'img/cn_bisteck_kg.png', badge: 'POPULAR', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_strogonoff_kg', nombre: 'Carne Strogonoff (kg)', precioBase: 5.50, imagen: 'img/cn_strogonoff_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_muchacho_red_kg', nombre: 'Muchacho Redondo (kg)', precioBase: 5.50, imagen: 'img/cn_muchacho_red_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_muchacho_cuad_kg', nombre: 'Muchacho Cuadrado (kg)', precioBase: 5.50, imagen: 'img/cn_muchacho_cuad_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_punta_trasera_kg', nombre: 'Punta Trasera (kg)', precioBase: 6.30, imagen: 'img/cn_punta_trasera_kg.png', badge: 'PREMIUM', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_solomo_cuerito_kg', nombre: 'Solomo de Cuerito (kg)', precioBase: 6.00, imagen: 'img/cn_solomo_cuerito_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_lomito_res_kg', nombre: 'Lomito de Res (kg)', precioBase: 7.10, imagen: 'img/cn_lomito_res_kg.png', badge: 'PREMIUM', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_pata_pollo_kg', nombre: 'Pata de Pollo (kg)', precioBase: 2.04, imagen: 'img/cn_pata_pollo_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_molleja_pollo_kg', nombre: 'Molleja de Pollo (kg)', precioBase: 3.36, imagen: 'img/cn_molleja_pollo_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_muslo_pollo_kg', nombre: 'Muslo de Pollo (kg)', precioBase: 2.50, imagen: 'img/cn_muslo_pollo_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_pollo_milpollos_kg', nombre: 'Pollo Entero Mil Pollos (kg)', precioBase: 2.19, imagen: 'img/cn_pollo_milpollos_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 250, minGranel: 1000, maxGranel: 6000, defGranel: 2000 },
-    { id: 'cn_pollo_qpollos_kg', nombre: 'Pollo Entero Q Pollos (kg)', precioBase: 2.39, imagen: 'img/cn_pollo_qpollos_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 250, minGranel: 1000, maxGranel: 6000, defGranel: 2000 },
-    { id: 'cn_pechuga_pollo_kg', nombre: 'Pechuga de Pollo (kg)', precioBase: 3.80, imagen: 'img/cn_pechuga_pollo_kg.png', badge: 'FRESCO', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
-    { id: 'cn_milanesa_pollo_kg', nombre: 'Milanesa de Pollo (kg)', precioBase: 6.00, imagen: 'img/cn_milanesa_pollo_kg.png', badge: 'TOP', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 }
+    { id: 'cn_carne_molida_kg', nombre: 'Carne Molida (kg)', precioBase: 9.56, imagen: 'img/cn_carne_molida_kg.png', badge: 'TOP', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_bisteck_kg', nombre: 'Carne de Bisteck (kg)', precioBase: 10.10, imagen: 'img/cn_bisteck_kg.png', badge: 'POPULAR', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_chuleta_cochino_kg', nombre: 'Chuleta de Cochino (kg)', precioBase: 9.03, imagen: 'img/cn_chuleta_cochino_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_costilla_res_kg', nombre: 'Costilla de Res (kg)', precioBase: 6.57, imagen: 'img/cn_costilla_res_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_lagarto_kg', nombre: 'Carne Lagarto (kg)', precioBase: 6.57, imagen: 'img/cn_lagarto_reina_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_hueso_kg', nombre: 'Hueso (kg)', precioBase: 0, imagen: 'img/cn_costilla_res_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_pechuga_pollo_kg', nombre: 'Pechuga de Pollo (kg)', precioBase: 6.35, imagen: 'img/cn_pechuga_pollo_kg.png', badge: 'FRESCO', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_muslo_pollo_kg', nombre: 'Muslo de Pollo (kg)', precioBase: 5.82, imagen: 'img/cn_muslo_pollo_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_pollo_entero_kg', nombre: 'Pollo Entero (kg)', precioBase: 5.28, imagen: 'img/cn_pollo_milpollos_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 250, minGranel: 1000, maxGranel: 6000, defGranel: 2000 },
+    { id: 'cn_adobo_kg', nombre: 'Adobo (kg)', precioBase: 10.10, imagen: 'img/cn_carne_guisar_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_chuleta_ahumada_kg', nombre: 'Chuleta Ahumada (kg)', precioBase: 10.10, imagen: 'img/ch_ex_chuleta_ahumada_x_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_solomo_cuerito_kg', nombre: 'Solomo (kg)', precioBase: 12.77, imagen: 'img/cn_solomo_cuerito_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_punta_trasera_kg', nombre: 'Punta Trasera (kg)', precioBase: 10.10, imagen: 'img/cn_punta_trasera_kg.png', badge: 'PREMIUM', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_chinchurria_kg', nombre: 'Chinchurria (kg)', precioBase: 3.68, imagen: 'img/cn_higado_res_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_mondongo_kg', nombre: 'Mondongo (kg)', precioBase: 3.68, imagen: 'img/cn_higado_res_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_chorizo_kg', nombre: 'Chorizo (kg)', precioBase: 10.10, imagen: 'img/ch_ex_chorizo.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_panza_kg', nombre: 'Panza (kg)', precioBase: 5.28, imagen: 'img/cn_higado_res_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_pata_kg', nombre: 'Pata (kg)', precioBase: 5.28, imagen: 'img/cn_pata_pollo_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 },
+    { id: 'cn_higado_res_kg', nombre: 'Hígado de Res (kg)', precioBase: 9.03, imagen: 'img/cn_higado_res_kg.png', esGranel: true, unidadMedida: 'g', pasoGranel: 100, minGranel: 250, maxGranel: 4000, defGranel: 1000 }
   ],
   panaderia: [
-    { id: 'pa_pan_sobado', nombre: 'Pan Sobado / Piñita Artesanal', precioBase: 1.50, imagen: 'img/p_pan_sobado.png', badge: 'FRESCO', local: 'panamericana', tiendaId: 'panamericana' },
-    { id: 'pa_pan_baguette', nombre: 'Pan Baguette Francés', precioBase: 1.20, imagen: 'img/p_pan_baguette.png', local: 'panamericana', tiendaId: 'panamericana' },
-    { id: 'pa_quesillo', nombre: 'Quesillo Casero (Porción)', precioBase: 2.50, imagen: 'img/p_quesillo.png', badge: 'DULCE', local: 'panamericana', tiendaId: 'panamericana' },
-    { id: 'pa_ponque', nombre: 'Ponqué con Pasas', precioBase: 2.00, imagen: 'img/p_ponque.png', badge: 'DULCE', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_pan_sobado', nombre: 'Pan Sobado / Piñita Artesanal', precioBase: 1.50, imagen: 'img/p_pan_sobado.png', badge: 'FRESCO', sub: 'panes', marca: 'La Panamericana', desc: 'Pan artesanal suave del día', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_pan_baguette', nombre: 'Pan Baguette Francés', precioBase: 1.20, imagen: 'img/p_pan_baguette.png', sub: 'panes', marca: 'La Panamericana', desc: 'Corteza crujiente recién horneado', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_pan_canilla', nombre: 'Pan Canilla Tradicional', precioBase: 0.60, imagen: 'img/p_pan_baguette.png', badge: 'Recién Horneado', sub: 'panes', marca: 'Panadería El Centro', desc: 'Barra crujiente 250g', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_pan_campesino', nombre: 'Pan Campesino Grande', precioBase: 1.80, imagen: 'img/p_pan_sobado.png', sub: 'panes', marca: 'Panadería El Centro', desc: 'Corteza dorada • 500g', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_croissant', nombre: 'Croissant de Mantequilla', precioBase: 1.40, imagen: 'img/p_pan_sobado.png', sub: 'panes', marca: 'Boulangerie Local', desc: 'Hojaldre francés crujiente', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_cachito_jamon', nombre: 'Cachitos de Jamón', precioBase: 1.50, imagen: 'img/p_pan_sobado.png', badge: 'Favorito Nirgua', sub: 'salados', marca: 'Panadería La Especial', desc: 'Relleno de jamón ahumado', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_pan_bono', nombre: 'Pan de Bono / Queso', precioBase: 2.00, imagen: 'img/p_pan_sobado.png', sub: 'salados', marca: 'Horneado Artesanal', desc: 'Suave y tibio • 4 uds', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_golfeado', nombre: 'Golfeados con Queso', precioBase: 2.50, imagen: 'img/p_ponque.png', badge: 'Top Ventas', sub: 'dulces', marca: 'Dulcería Criolla', desc: 'Papelón, anís y queso', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_torta_tres_leches', nombre: 'Torta Tres Leches (Porción)', precioBase: 3.00, imagen: 'img/p_quesillo.png', sub: 'dulces', marca: 'Repostería Nirgua', desc: 'Bizcocho húmedo • Porción', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_palmeritas', nombre: 'Palmeritas / Galletas', precioBase: 1.60, imagen: 'img/v34.png', sub: 'dulces', marca: 'Repostería Nirgua', desc: 'Paquete 6 unidades', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_quesillo', nombre: 'Quesillo Casero (Porción)', precioBase: 2.50, imagen: 'img/p_quesillo.png', badge: 'DULCE', sub: 'dulces', marca: 'La Panamericana', desc: 'Caramelo artesanal de la casa', local: 'panamericana', tiendaId: 'panamericana' },
+    { id: 'pa_ponque', nombre: 'Ponqué con Pasas', precioBase: 2.00, imagen: 'img/p_ponque.png', badge: 'DULCE', sub: 'dulces', marca: 'La Panamericana', desc: 'Esponjoso tradicional', local: 'panamericana', tiendaId: 'panamericana' },
     { id: 'pa_galletas_charmy', nombre: 'Galletas Charmy Brownie', precioBase: 1.64, imagen: 'img/v34.png', local: 'panamericana', tiendaId: 'panamericana' },
     // --- NUEVOS PANADERÍA Y GALLETAS DEL INVENTARIO ---
     { id: 'pa_ponque_paneton_caja', nombre: 'Ponqué / Panetón Frutas y Choc. Caja', precioBase: 2.82, imagen: 'img/pa_ponque_paneton_caja.png', local: 'panamericana', tiendaId: 'panamericana' },
@@ -1019,24 +1082,28 @@ const productos = {
     { id: 'l_ex_toallas_sanitarias_wanito_securezza_al', nombre: 'Toallas Sanitarias Wanito / Securezza / Always (Paquete plástico)', precioBase: 0, imagen: 'img/l_ex_toallas_sanitarias_wanito_securezza_al.png', badge: 'HIGIENE' }
   ],
   farmacia: [
-    { id: 'far_acetaminofen', nombre: 'Acetaminofén 500mg (Blíster 10 tabletas)', precioBase: 1.00, imagen: 'img/farmacia.webp', badge: 'ESENCIAL' },
-    { id: 'far_ibuprofeno', nombre: 'Ibuprofeno 400mg (Blíster 10 tabletas)', precioBase: 1.20, imagen: 'img/farmacia.webp', badge: 'ANALGÉSICO' },
-    { id: 'far_loratadina', nombre: 'Loratadina 10mg (Blíster 10 tabletas)', precioBase: 1.00, imagen: 'img/farmacia.webp', badge: 'ANTIALÉRGICO' },
-    { id: 'far_omeprazol', nombre: 'Omeprazol 20mg (Blíster 10 cápsulas)', precioBase: 1.50, imagen: 'img/farmacia.webp' },
-    { id: 'far_alcohol', nombre: 'Alcohol Antiséptico 70% (250ml)', precioBase: 1.20, imagen: 'img/farmacia.webp', badge: 'BOTIQUÍN' },
-    { id: 'far_curitas', nombre: 'Curitas Adhesivas (Caja)', precioBase: 0.80, imagen: 'img/farmacia.webp' },
-    { id: 'far_gasa', nombre: 'Gasa Estéril y Adhesivo', precioBase: 1.00, imagen: 'img/farmacia.webp' },
-    { id: 'far_suero_oral', nombre: 'Suero Oral Rehidratante', precioBase: 1.50, imagen: 'img/farmacia.webp', badge: 'SALUD' }
+    { id: 'far_acetaminofen', nombre: 'Acetaminofén 500mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/farmacia.webp', badge: 'Sin Récipe', sub: 'dolor', marca: 'Laboratorios Calox', desc: 'Caja / Blíster 10 tabletas' },
+    { id: 'far_ibuprofeno', nombre: 'Ibuprofeno 400mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/farmacia.webp', badge: '🔥 Más Vendido', sub: 'dolor', marca: 'Bayer / Alivio Rápido', desc: '10 cápsulas blandas' },
+    { id: 'far_loratadina', nombre: 'Loratadina 10mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/farmacia.webp', badge: 'Antialérgico', sub: 'antialergicos', marca: 'Genérico Seguro', desc: '10 tabletas antialérgico' },
+    { id: 'far_omeprazol', nombre: 'Omeprazol 20mg (Blíster 10 cápsulas)', precioBase: 0, imagen: 'img/farmacia.webp', sub: 'dolor', marca: 'Calox / Genven', desc: 'Protector gástrico • 10 cápsulas' },
+    { id: 'far_alcohol', nombre: 'Alcohol Antiséptico 70% (250ml)', precioBase: 0, imagen: 'img/farmacia.webp', badge: 'Esencial', sub: 'auxilios', marca: 'Primeros Auxilios', desc: 'Antiséptico uso externo' },
+    { id: 'far_curitas', nombre: 'Curitas Adhesivas (Caja)', precioBase: 0, imagen: 'img/farmacia.webp', sub: 'auxilios', marca: 'Curación Rápida', desc: 'Protección flexible de heridas' },
+    { id: 'far_gasa', nombre: 'Gasa Estéril y Adhesivo (Microporo)', precioBase: 0, imagen: 'img/farmacia.webp', sub: 'auxilios', marca: 'Curación Rápida', desc: '5 gasas + 1 adhesivo' },
+    { id: 'far_suero_oral', nombre: 'Suero Oral Rehidratante 500ml', precioBase: 0, imagen: 'img/farmacia.webp', badge: 'Salud', sub: 'vitaminas', marca: 'Electrolitos', desc: 'Hidratación inmediata • 500ml' },
+    { id: 'far_vitamina_c', nombre: 'Vitamina C 500mg (20 tab efervescentes)', precioBase: 0, imagen: 'img/farmacia.webp', badge: 'Inmunidad', sub: 'vitaminas', marca: 'Inmunidad Flash', desc: 'Tubo 20 tab efervescentes' },
+    { id: 'far_panales_etapa3', nombre: 'Pañales Etapa 3 (Pack 16 uds)', precioBase: 0, imagen: 'img/farmacia.webp', sub: 'bebe', marca: 'Huggies / Pampers', desc: 'Pack 16 unidades' }
   ],
   ferreteria: [
-    { id: 'fer_bombillo_led', nombre: 'Bombillo LED 12W Luz Blanca', precioBase: 1.20, imagen: 'img/ferreteria.webp', badge: 'HOGAR' },
-    { id: 'fer_teflon', nombre: 'Cinta Teflón para Tuberías', precioBase: 0.50, imagen: 'img/ferreteria.webp' },
-    { id: 'fer_tirro_negro', nombre: 'Tirro Aislante Eléctrico Negro', precioBase: 0.80, imagen: 'img/ferreteria.webp' },
-    { id: 'fer_pegaloca', nombre: 'Pega Loca / Cianoacrilato', precioBase: 0.60, imagen: 'img/ferreteria.webp', badge: 'TOP' },
-    { id: 'fer_silicon', nombre: 'Tubo de Silicón Transparente', precioBase: 2.50, imagen: 'img/ferreteria.webp' },
-    { id: 'fer_pilas_aa', nombre: 'Pilas AA / AAA (Par)', precioBase: 1.00, imagen: 'img/ferreteria.webp' },
-    { id: 'fer_candado', nombre: 'Candado Mediano de Seguridad', precioBase: 3.50, imagen: 'img/ferreteria.webp' },
-    { id: 'fer_destornillador', nombre: 'Destornillador Doble Punta (Pala y Cruz)', precioBase: 2.00, imagen: 'img/ferreteria.webp' }
+    { id: 'fer_bombillo_led', nombre: 'Bombillo LED 12W Luz Blanca E27', precioBase: 0, imagen: 'img/ferreteria.webp', badge: 'MÁS VENDIDO', sub: 'iluminacion', marca: 'SYLVANIA', desc: 'Ahorrador 1000lm • 10.000h vida' },
+    { id: 'fer_destornillador', nombre: 'Destornillador 6 en 1 Pala y Cruz', precioBase: 0, imagen: 'img/ferreteria.webp', badge: 'FERRETERO TOP', sub: 'herramientas', marca: 'STANLEY', desc: 'Mango bimaterial ergonómico' },
+    { id: 'fer_tirro_negro', nombre: 'Cinta Aislante Eléctrica Negra 20m', precioBase: 0, imagen: 'img/ferreteria.webp', badge: 'ESENCIAL', sub: 'iluminacion', marca: '3M TEMFLEX', desc: 'Grado eléctrico ignífugo 600V' },
+    { id: 'fer_cinta_metrica', nombre: 'Cinta Métrica 5m Reforzada', precioBase: 0, imagen: 'img/ferreteria.webp', sub: 'herramientas', marca: 'STANLEY', desc: 'Freno seguro y clip para cinturón' },
+    { id: 'fer_alicate', nombre: 'Alicate Universal 8" Forjado', precioBase: 0, imagen: 'img/ferreteria.webp', badge: 'CALIDAD PRO', sub: 'herramientas', marca: 'BELLOTA', desc: 'Corte de cable de alta tenacidad' },
+    { id: 'fer_candado', nombre: 'Candado Seguridad 50mm + 3 Llaves', precioBase: 0, imagen: 'img/ferreteria.webp', sub: 'tornilleria', marca: 'YALE / CISA', desc: 'Arco endurecido anti-cizalla' },
+    { id: 'fer_teflon', nombre: 'Teflón para Plomería 3/4"', precioBase: 0, imagen: 'img/ferreteria.webp', sub: 'plomeria', marca: 'TUBRICA', desc: 'Alta densidad para agua y gas' },
+    { id: 'fer_pegaloca', nombre: 'Pega Loca / Cianoacrilato', precioBase: 0, imagen: 'img/ferreteria.webp', badge: 'TOP', sub: 'pinturas', marca: 'SUPER PEGA', desc: 'Adhesivo instantáneo multiuso' },
+    { id: 'fer_silicon', nombre: 'Tubo de Silicón Transparente', precioBase: 0, imagen: 'img/ferreteria.webp', sub: 'pinturas', marca: 'HÉRCULES', desc: 'Sellado profesional vidrio y metal' },
+    { id: 'fer_pilas_aa', nombre: 'Pilas AA / AAA (Par)', precioBase: 0, imagen: 'img/ferreteria.webp', sub: 'iluminacion', marca: 'ENERGIZER', desc: 'Larga duración alcalina' }
   ]
 };
 
@@ -1073,6 +1140,403 @@ function reconstruirMapaProductos() {
 
 function normalizarTexto(txt) {
   return (txt || '').normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+function obtenerMetadataBebida(item) {
+  const n = normalizarTexto(item.nombre);
+
+  let sub = item.sub || '';
+  if (!sub) {
+    if (n.includes('hielo') || n.includes('empaque multiple') || n.includes('bulto')) {
+      sub = 'hielo';
+    } else if (
+      (n.includes('polar') && !n.includes('malta') && !n.includes('maltin')) ||
+      n.includes('solera') || n.includes('carorena') || n.includes('cerveza') ||
+      n.includes('anis') || n.includes('ron') || n.includes('whisky') ||
+      n.includes('vodka') || n.includes('ginebra') || n.includes('espumante') ||
+      n.includes('sidra') || n.includes('vino') || n.includes('coctel') ||
+      n.includes('licor') || n.includes('ponche')
+    ) {
+      sub = 'cervezas';
+    } else if (
+      n.includes('agua') || n.includes('minalba') || n.includes('glacier') ||
+      n.includes('nevada') || n.includes('bonaci') || n.includes('crystal') ||
+      n.includes('gatorade') || n.includes('powerade') || n.includes('monster') ||
+      n.includes('red bull')
+    ) {
+      sub = 'agua';
+    } else if (
+      n.includes('jugo') || n.includes('yukery') || n.includes('santal') ||
+      n.includes('natufrut') || n.includes('valle') || n.includes('lipton') ||
+      n.includes('the sun') || n.includes('te frio') || n.includes('cafe') ||
+      n.includes('cacao')
+    ) {
+      sub = 'jugos';
+    } else {
+      sub = 'refrescos';
+    }
+  }
+
+  let marca = 'Bebidas Flash';
+  let colorMarca = 'text-[#0B1E36]';
+  if (n.includes('solera') || n.includes('polar') || n.includes('maltin')) {
+    marca = n.includes('malt') ? 'Maltín Polar' : 'Empresas Polar';
+    colorMarca = n.includes('malt') ? 'text-blue-700' : 'text-amber-600';
+  } else if (n.includes('coca-cola') || n.includes('coca cola') || n.includes('hit') || n.includes('chinotto') || n.includes('fanta') || n.includes('schweppes')) {
+    marca = 'Coca-Cola FEMSA';
+    colorMarca = 'text-red-600';
+  } else if (n.includes('pepsi') || n.includes('golden') || n.includes('7up')) {
+    marca = 'PepsiCo';
+    colorMarca = 'text-blue-600';
+  } else if (n.includes('santa teresa') || n.includes('cacique') || n.includes('ron')) {
+    marca = 'Destilería Nacional';
+    colorMarca = 'text-amber-800';
+  } else if (n.includes('minalba')) {
+    marca = 'Minalba';
+    colorMarca = 'text-teal-700';
+  } else if (n.includes('gatorade') || n.includes('powerade')) {
+    marca = n.includes('gatorade') ? 'Gatorade' : 'Powerade';
+    colorMarca = 'text-orange-600';
+  } else if (n.includes('yukery') || n.includes('santal')) {
+    marca = n.includes('yukery') ? 'Yukery' : 'Santal';
+    colorMarca = 'text-amber-600';
+  } else if (n.includes('hielo')) {
+    marca = 'Hielo Nirgua Purificado';
+    colorMarca = 'text-cyan-700';
+  } else if (n.includes('carorena')) {
+    marca = 'Caroreña';
+    colorMarca = 'text-rose-600';
+  }
+
+  let desc = 'Entrega fría en Nirgua';
+  if (sub === 'cervezas') desc = 'Bien fría • Venta autorizada';
+  else if (sub === 'refrescos') desc = 'Sabor original • Listo para servir';
+  else if (sub === 'agua') desc = 'Hidratación pura y fresca';
+  else if (sub === 'jugos') desc = 'Refrescante • Con fruta o té';
+  else if (sub === 'hielo') desc = 'Conservado en cava térmica';
+
+  let badgeCfg = null;
+  if (item.disponible === false) {
+    badgeCfg = { texto: 'Agotado', icon: 'block', clase: 'bg-rose-600 text-white' };
+  } else if (item.badge === 'FRÍA' || n.includes('light') || n.includes('hielo')) {
+    badgeCfg = { texto: item.badge === 'FRÍA' ? 'Bien Fría' : 'En Cava Térmica', icon: 'ac_unit', clase: 'bg-cyan-500 text-white' };
+  } else if (item.badge === 'TOP' || item.badge === 'PREMIUM') {
+    badgeCfg = { texto: 'Top Ventas', icon: 'star', clase: 'bg-[#0B1E36] text-amber-400' };
+  } else if (item.badge === 'POPULAR' || n.includes('maltin')) {
+    badgeCfg = { texto: 'Favorito Nirgua', icon: 'local_fire_department', clase: 'bg-blue-600 text-white' };
+  } else if (n.includes('coca-cola') || n.includes('pepsi')) {
+    badgeCfg = { texto: 'Express', icon: 'bolt', clase: 'bg-red-600 text-white' };
+  } else if (n.includes('minalba') || n.includes('agua')) {
+    badgeCfg = { texto: 'Natural', icon: 'verified', clase: 'bg-emerald-600 text-white' };
+  } else if (item.badge) {
+    badgeCfg = { texto: item.badge, icon: 'local_bar', clase: 'bg-[#0B1E36] text-white' };
+  }
+
+  return { sub, marca, colorMarca, desc, badgeCfg };
+}
+
+function obtenerMetadataViveres(item) {
+  const n = normalizarTexto(item.nombre);
+  const catOrig = item.categoria || '';
+
+  // Grupo para los chips de Víveres & Despensa
+  let grupo = 'harinas_granos';
+  let etiqueta = 'VÍVERES';
+
+  if (catOrig === 'limpieza' || item.badge === 'ASEO' || item.badge === 'HIGIENE') {
+    grupo = 'limpieza';
+    etiqueta = item.badge === 'HIGIENE' ? 'HIGIENE' : 'LIMPIEZA';
+  } else if (
+    n.includes('aceite') || n.includes('margarina') || n.includes('ketchup') ||
+    n.includes('mayonesa') || n.includes('mostaza') || n.includes('salsa') ||
+    n.includes('vinagre') || n.includes('pasta de tomate') || n.includes('pasata') ||
+    n.includes('aderezo')
+  ) {
+    grupo = 'aceites_salsas';
+    etiqueta = n.includes('aceite') ? 'ACEITES' : (n.includes('margarina') ? 'MARGARINAS' : 'SALSAS');
+  } else if (
+    n.includes('pasta') || n.includes('capri') || n.includes('ronco') ||
+    n.includes('dudomi') || n.includes('sopas') || n.includes('fideos') ||
+    n.includes('atun') || n.includes('sardina') || n.includes('diablito') ||
+    n.includes('jamon endiablado') || n.includes('ensalada') || n.includes('twisty') ||
+    n.includes('dalvito')
+  ) {
+    grupo = 'pastas_enlatados';
+    etiqueta = (n.includes('pasta') || n.includes('capri') || n.includes('ronco') || n.includes('dudomi') || n.includes('fideos')) ? 'PASTAS' : 'ENLATADOS';
+  } else if (
+    n.includes('leche') || n.includes('lacteo') || n.includes('lactovisoy') ||
+    n.includes('cerelac') || n.includes('nestum') || n.includes('toddy') ||
+    n.includes('yogurt') || n.includes('yolo') || n.includes('suero') ||
+    n.includes('natilla') || n.includes('crema') || n.includes('huevos') ||
+    n.includes('cafe') || n.includes('maizoritos') || n.includes('flips') ||
+    n.includes('flakes') || n.includes('krispis') || n.includes('avena') ||
+    n.includes('maizina') || n.includes('compota') || n.includes('cereal') ||
+    n.includes('vacamu') || n.includes('parmalat') || n.includes('campina')
+  ) {
+    grupo = 'lacteos_huevos';
+    if (n.includes('cafe')) etiqueta = 'CAFETERÍA';
+    else if (n.includes('huevo')) etiqueta = 'HUEVOS';
+    else if (n.includes('maizoritos') || n.includes('flips') || n.includes('flakes') || n.includes('krispis') || n.includes('cereal') || n.includes('avena')) etiqueta = 'CEREALES';
+    else etiqueta = 'LÁCTEOS';
+  } else {
+    grupo = 'harinas_granos';
+    if (n.includes('harina') || n.includes('trigo') || n.includes('levadura')) etiqueta = 'HARINAS';
+    else if (n.includes('azucar') || n.includes('papelon')) etiqueta = 'ENDULZANTES';
+    else if (n.includes('sal ')) etiqueta = 'CONDIMENTOS';
+    else etiqueta = 'GRANOS';
+  }
+
+  // Extraer presentación legible (ej. 1kg, 500g, 1L, 15 Und)
+  const matchPres = item.nombre.match(/\b(\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cc|l|lt|litros?|litro|und|lb))\b/i);
+  let presentacion = matchPres ? matchPres[1].replace(/\s+/g, ' ').trim() : 'Unidad';
+  if (/^\d+(?:[.,]\d+)?kg$/i.test(presentacion)) {
+    presentacion = presentacion.replace(/kg/i, ' kg');
+  } else if (/^1\s*l$/i.test(presentacion)) {
+    presentacion = '1 Litro';
+  }
+
+  let badgeCfg = null;
+  if (item.disponible === false) {
+    badgeCfg = { texto: 'Agotado', clase: 'text-rose-700 bg-rose-50 border-rose-200/70' };
+  } else if (item.badge === 'MÁS VENDIDA' || item.badge === 'TOP') {
+    badgeCfg = { texto: 'Más vendido', clase: 'text-amber-700 bg-amber-50 border-amber-200/50' };
+  } else if (n.includes('cafe')) {
+    badgeCfg = { texto: 'Aroma Criollo', clase: 'text-rose-700 bg-rose-50 border-rose-200/50' };
+  } else if (item.badge === 'PROMO') {
+    badgeCfg = { texto: 'Promo Flash', clase: 'text-emerald-700 bg-emerald-50 border-emerald-200/60' };
+  } else if (item.badge) {
+    badgeCfg = { texto: item.badge, clase: 'text-slate-700 bg-slate-100 border-slate-200/60' };
+  }
+
+  return { grupo, etiqueta, presentacion, badgeCfg };
+}
+
+function obtenerMetadataCarnes(item) {
+  const n = normalizarTexto(item.nombre);
+  const catOrig = item.categoria || '';
+
+  let sub = 'res';
+  let tagTexto = 'RES';
+  let tagClase = 'bg-red-600/90 text-white';
+  let desc = 'Corte fresco seleccionado';
+
+  if (
+    n.includes('pollo') || n.includes('pechuga') || n.includes('muslo') ||
+    n.includes('molleja') || n.includes('pata') || n.includes('milanesa') ||
+    n.includes('nuggets')
+  ) {
+    if (catOrig === 'charcuteria' && (n.includes('salchicha') || n.includes('mortadela') || n.includes('jamon') || n.includes('pechuga cocida'))) {
+      sub = 'charcuteria';
+      tagTexto = 'CHARCUTERÍA';
+      tagClase = 'bg-amber-700/90 text-white';
+      desc = 'Fresco y listo para servir';
+    } else {
+      sub = 'pollo';
+      tagTexto = 'POLLO';
+      tagClase = 'bg-amber-500/90 text-white';
+      desc = n.includes('milanesa') ? 'Fileteada fina y limpia' : 'Pollo fresco beneficiado';
+    }
+  } else if (
+    n.includes('chuleta') || n.includes('cerdo') || n.includes('cochino') ||
+    n.includes('tocineta') || n.includes('chorizo')
+  ) {
+    sub = 'cerdo';
+    tagTexto = 'CERDO';
+    tagClase = 'bg-rose-600/90 text-white';
+    desc = n.includes('ahumad') ? 'Ahumado tradicional tierno' : 'Ideal para parrilla o sartén';
+  } else if (catOrig === 'charcuteria') {
+    sub = 'charcuteria';
+    tagTexto = 'CHARCUTERÍA';
+    tagClase = 'bg-amber-700/90 text-white';
+    desc = n.includes('queso') ? 'Punto exacto de sal' : 'Empacado y fresco del día';
+  } else {
+    sub = 'res';
+    tagTexto = 'RES';
+    tagClase = 'bg-red-600/90 text-white';
+    desc = n.includes('molida') ? 'Magro seleccionado' : 'Corte suave fresco del día';
+  }
+
+  const esCombo =
+    n.includes('parrill') || n.includes('combo') || n.includes('chorizo') ||
+    n.includes('chuleta') || n.includes('punta trasera') || n.includes('solomo') ||
+    n.includes('tequeno') || n.includes('nuggets');
+
+  let pesoBadge = 'Unidad';
+  if (item.esGranel) {
+    const defG = item.defGranel || 500;
+    pesoBadge = defG >= 1000 ? `${(defG / 1000).toFixed(1)} kg` : `${defG} gr`;
+  } else {
+    const m = item.nombre.match(/\b(\d+(?:[.,]\d+)?\s*(?:kg|gr|g|un\.?))\b/i);
+    if (m) pesoBadge = m[1];
+  }
+
+  if (item.disponible === false) {
+    tagTexto = 'AGOTADO';
+    tagClase = 'bg-rose-700 text-white';
+  }
+
+  return { sub, tagTexto, tagClase, desc, pesoBadge, esCombo, catOrig };
+}
+
+function obtenerMetadataLocalComida(loc) {
+  const n = normalizarTexto((loc.nombre || '') + ' ' + (loc.sub || ''));
+  let cat = loc.categoriaComida || '';
+  let tag = loc.tag || '';
+
+  if (!cat) {
+    if (n.includes('pizza')) cat = 'pizzas';
+    else if (n.includes('cafe') || n.includes('moravo') || n.includes('postre') || n.includes('torta') || n.includes('helad')) cat = 'cafe';
+    else if (n.includes('pollo') || n.includes('alita') || n.includes('broaster')) cat = 'pollo';
+    else if (n.includes('sushi') || n.includes('roll')) cat = 'sushi';
+    else if (n.includes('shawarma') || n.includes('arabe')) cat = 'shawarmas';
+    else if (n.includes('perro') || n.includes('pepito')) cat = 'perros';
+    else cat = 'hamburguesas';
+  }
+
+  if (!tag) {
+    if (cat === 'pizzas') tag = '🍕 Pizzería Tradicional';
+    else if (cat === 'cafe') tag = '☕ Cafetería & Postres';
+    else if (cat === 'pollo') tag = '🍗 Pollo & Alitas';
+    else if (cat === 'sushi') tag = '🍣 Sushi & Rolls';
+    else if (cat === 'shawarmas') tag = '🌯 Shawarmas';
+    else if (cat === 'perros') tag = '🌭 Perros & Pepitos';
+    else tag = '🍔 Hamburguesería & Grill';
+  }
+
+  return {
+    cat,
+    tag,
+    portada: loc.portada || loc.cover || loc.logo || 'img/logo.jfif',
+    logo: loc.logo || 'img/logo.jfif',
+    direccion: loc.direccion || loc.sub || 'Nirgua Centro • Despacho Flash',
+    rating: loc.rating || '4.9',
+    tiempo: loc.tiempo || '15-25 min',
+    tarifa: loc.tarifa || '$1.00',
+    horario: loc.horario || 'Abierto ahora',
+    disponible: loc.disponible !== false
+  };
+}
+
+function obtenerMetadataPlatoComida(item) {
+  const n = normalizarTexto(item.nombre || '');
+  let sub = item.sub || '';
+  if (!sub) {
+    if (n.includes('pizza')) sub = 'pizzas';
+    else if (n.includes('combo') || n.includes('familiar')) sub = 'combos';
+    else if (n.includes('perro') || n.includes('pepito')) sub = 'perros';
+    else if (n.includes('cafe') || n.includes('capuchino') || n.includes('torta') || n.includes('quesillo') || n.includes('postre') || n.includes('malteada') || n.includes('jugo')) sub = 'cafe';
+    else if (n.includes('empanada') || n.includes('papa') || n.includes('tequeno') || n.includes('pollo') || n.includes('alita')) sub = 'acompanantes';
+    else sub = 'hamburguesas';
+  }
+
+  let desc = item.descripcion || item.desc || '';
+  if (!desc) {
+    if (n.includes('capuchino') || n.includes('cafe')) desc = 'Café recién molido con espuma cremosa de leche y toque especial de la casa.';
+    else if (n.includes('torta') || n.includes('postre')) desc = 'Porción fresca y esponjosa preparada artesanalmente en el local.';
+    else if (n.includes('hamburguesa')) desc = 'Carne al grill, queso fundido, vegetales frescos y salsas especiales de la casa.';
+    else if (n.includes('pepito')) desc = 'Pan artesanal relleno con carne a la plancha, tocineta, queso y salsas.';
+    else if (n.includes('perro')) desc = 'Pan suave con salchicha especial, papitas, queso y salsa tártara.';
+    else if (n.includes('pizza')) desc = 'Masa artesanal horneada al punto con mozzarella fundido y salsa napolitana.';
+    else if (n.includes('empanada')) desc = 'Crujientes y doraditas al momento con salsa de ajo de la casa.';
+    else desc = 'Preparado al momento con ingredientes frescos en Nirgua.';
+  }
+
+  return {
+    sub,
+    desc,
+    notaPie: item.notaPie || (sub === 'combos' ? 'Ideal para compartir' : 'Entrega térmica asegurada')
+  };
+}
+
+function obtenerMetadataFarmacia(item) {
+  const n = normalizarTexto(item.nombre || '');
+  let sub = item.sub || '';
+  if (!sub) {
+    if (n.includes('acetaminofen') || n.includes('ibuprofeno') || n.includes('omeprazol') || n.includes('dolor') || n.includes('fiebre')) sub = 'dolor';
+    else if (n.includes('loratadina') || n.includes('antialerg') || n.includes('desloratadina') || n.includes('cetirizina')) sub = 'antialergicos';
+    else if (n.includes('alcohol') || n.includes('curita') || n.includes('gasa') || n.includes('venda') || n.includes('agua oxigenada')) sub = 'auxilios';
+    else if (n.includes('panal') || n.includes('bebe') || n.includes('formula') || n.includes('toallita')) sub = 'bebe';
+    else if (n.includes('vitamina') || n.includes('suero') || n.includes('complejo')) sub = 'vitaminas';
+    else sub = 'dolor';
+  }
+
+  let badgeCfg = null;
+  if (item.disponible === false) {
+    badgeCfg = { texto: 'Agotado', clase: 'bg-rose-50 text-rose-700 border-rose-200/70' };
+  } else if (item.badge) {
+    const b = normalizarTexto(item.badge);
+    let clase = 'bg-emerald-50 text-emerald-700 border-emerald-200/60';
+    if (b.includes('vendid') || b.includes('top')) clase = 'bg-orange-50 text-orange-700 border-orange-200/70';
+    else if (b.includes('antialerg') || b.includes('salud')) clase = 'bg-blue-50 text-blue-700 border-blue-200/60';
+    else if (b.includes('esencial') || b.includes('botiquin')) clase = 'bg-rose-50 text-rose-700 border-rose-200/60';
+    badgeCfg = { texto: item.badge, clase };
+  }
+
+  return {
+    sub,
+    marca: item.marca || 'Farmacia Aliada 24H',
+    desc: item.desc || 'Despacho seguro en Nirgua',
+    badgeCfg
+  };
+}
+
+function obtenerMetadataFerreteria(item) {
+  const n = normalizarTexto(item.nombre || '');
+  let sub = item.sub || '';
+  if (!sub) {
+    if (n.includes('bombillo') || n.includes('tirro') || n.includes('aislante') || n.includes('pila') || n.includes('cable') || n.includes('toma')) sub = 'iluminacion';
+    else if (n.includes('teflon') || n.includes('tubo') || n.includes('llave') || n.includes('pvc') || n.includes('grifo')) sub = 'plomeria';
+    else if (n.includes('pega') || n.includes('silicon') || n.includes('pintura') || n.includes('brocha')) sub = 'pinturas';
+    else if (n.includes('candado') || n.includes('tornillo') || n.includes('clavo') || n.includes('bisagra')) sub = 'tornilleria';
+    else sub = 'herramientas';
+  }
+
+  let badgeCfg = null;
+  if (item.disponible === false) {
+    badgeCfg = { texto: 'Agotado', clase: 'bg-rose-600 text-white' };
+  } else if (item.badge) {
+    const b = normalizarTexto(item.badge);
+    let clase = 'bg-[#0B1B3D] text-white';
+    if (b.includes('vendid') || b.includes('top')) clase = 'bg-amber-500 text-white';
+    else if (b.includes('ferretero') || b.includes('hogar')) clase = 'bg-[#FF4B3A] text-white';
+    badgeCfg = { texto: item.badge, clase };
+  }
+
+  return {
+    sub,
+    marca: item.marca || 'Ferretería Central',
+    desc: item.desc || 'Entrega inmediata en Nirgua',
+    badgeCfg
+  };
+}
+
+function obtenerMetadataPanaderia(item) {
+  const n = normalizarTexto(item.nombre || '');
+  let sub = item.sub || '';
+  if (!sub) {
+    if (n.includes('cachito') || n.includes('bono') || n.includes('salric') || n.includes('palito') || n.includes('pastelito') || n.includes('empanada')) sub = 'salados';
+    else if (n.includes('torta') || n.includes('quesillo') || n.includes('ponque') || n.includes('golfeado') || n.includes('galleta') || n.includes('brownie') || n.includes('oreo') || n.includes('wafer') || n.includes('palmerita') || n.includes('paneton')) sub = 'dulces';
+    else sub = 'panes';
+  }
+
+  let badgeCfg = null;
+  if (item.disponible === false) {
+    badgeCfg = { texto: 'Agotado', icon: 'block', clase: 'bg-rose-600 text-white' };
+  } else if (item.badge) {
+    const b = normalizarTexto(item.badge);
+    let clase = 'bg-[#FF4B3A] text-white';
+    let icon = 'local_fire_department';
+    if (b.includes('favorit') || b.includes('dulce')) { clase = 'bg-amber-500 text-white'; icon = 'star'; }
+    else if (b.includes('top')) { clase = 'bg-[#0B1E36] text-white'; icon = 'trending_up'; }
+    badgeCfg = { texto: item.badge, icon, clase };
+  }
+
+  return {
+    sub,
+    marca: item.marca || 'La Panamericana',
+    desc: item.desc || 'Recién horneado en Nirgua',
+    badgeCfg
+  };
 }
 
 reconstruirMapaProductos();
