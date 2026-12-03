@@ -83,7 +83,7 @@ async function resolverRegistroPB(coleccion, idOClave, campoAlterno = null) {
   } catch (e) {
     if (campoAlterno) {
       try {
-        return await pb.collection(coleccion).getFirstListItem(`${campoAlterno}="${String(idOClave).replace(/"/g, '\"')}"`);
+        return await pb.collection(coleccion).getFirstListItem(`${campoAlterno}="${String(idOClave).replace(/"/g, '\\"')}"`);
       } catch (e2) {}
     }
     return null;
@@ -5109,7 +5109,27 @@ function enviarPedidoAConductor() {
     fecha: new Date().toISOString()
   };
 
-  guardarPedidoEnPocketBase(datosPedidoUnificado);
+  guardarPedidoEnPocketBase(datosPedidoUnificado).then(recPB => {
+    if (recPB && recPB.id && (!firebaseActivo || !db)) {
+      activarRastreoPedidoCliente(recPB.id);
+    }
+  });
+
+  if (pbActivo && pb && tiendaDetectadaId && esRestauranteComida) {
+    const descItemsPB = listaItemsArray.map(i => `${i.cantidad}x ${i.nombre}`).join(', ');
+    pb.collection('cuentas_tiendas').create({
+      tiendaId: tiendaDetectadaId,
+      tiendaNombre: tiendaDetectadaNombre || '',
+      orden: numOrden,
+      concepto: descItemsPB,
+      montoVenta: totalVentaTienda,
+      porcentajeComision: tiendaPctComision,
+      comisionFlash: comisionFlash,
+      netoTienda: netoTienda,
+      cliente: nombre,
+      fecha: new Date().toISOString()
+    }).catch(() => {});
+  }
 
   if (firebaseActivo && db) {
     try {
@@ -5482,11 +5502,23 @@ function abrirModalRastreoCliente() {
         mapaRastreoClienteInstance.invalidateSize();
       }
     }
-    if (pedidoActivoClienteId && db) {
-      db.ref(`pedidos/${pedidoActivoClienteId}`).once('value').then(snap => {
-        const p = snap.val();
-        if (p) actualizarVistaRastreoCliente(p);
-      });
+    if (pedidoActivoClienteId) {
+      resolverRegistroPB('pedidos', pedidoActivoClienteId, 'orden').then(reg => {
+        if (reg) {
+          let itemsParsed = [];
+          try {
+            itemsParsed = typeof reg.items === 'string' ? JSON.parse(reg.items) : (reg.items || []);
+          } catch (e) {}
+          actualizarVistaRastreoCliente({ ...reg, items: itemsParsed });
+        }
+      }).catch(() => {});
+
+      if (db) {
+        db.ref(`pedidos/${pedidoActivoClienteId}`).once('value').then(snap => {
+          const p = snap.val();
+          if (p) actualizarVistaRastreoCliente(p);
+        });
+      }
     }
   }, 200);
   if (window.lucide) lucide.createIcons();
@@ -5736,37 +5768,63 @@ function actualizarVistaRastreoCliente(p) {
 }
 
 function escucharGpsChoferEnVivo(telefonoChofer) {
-  if (!telefonoChofer || !db) return;
+  if (!telefonoChofer) return;
   const tel = normalizarTelefono(telefonoChofer);
+  const tel04 = limpiarTelefonoId(telefonoChofer);
   if (listenerGpsChoferActivo === tel) return;
   listenerGpsChoferActivo = tel;
 
-  db.ref(`choferes/${tel}/gps`).on('value', (snap) => {
-    const gps = snap.val();
-    if (gps && gps.lat && gps.lng) {
-      datosUltimoGpsChofer = { lat: parseFloat(gps.lat), lng: parseFloat(gps.lng) };
-      if (mapaRastreoClienteInstance && typeof L !== 'undefined') {
-        const pos = [datosUltimoGpsChofer.lat, datosUltimoGpsChofer.lng];
-        if (marcadorClienteChoferRef) {
-          marcadorClienteChoferRef.setLatLng(pos);
-        } else {
-          marcadorClienteChoferRef = L.marker(pos, {
-            icon: L.divIcon({
-              className: 'custom-pin',
-              html: `<div class="pin-radar-chofer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></div>`,
-              iconSize: [28, 28]
-            })
-          }).addTo(mapaRastreoClienteInstance).bindPopup("Tu Chofer (GPS en Vivo)").openPopup();
-        }
+  const aplicarPosicionChofer = (latVal, lngVal) => {
+    const lat = parseFloat(latVal);
+    const lng = parseFloat(lngVal);
+    if (isNaN(lat) || isNaN(lng)) return;
+    datosUltimoGpsChofer = { lat, lng };
 
-        if (datosUltimoPedido) {
-          const destLat = datosUltimoPedido.lat || datosUltimoPedido.destinoLat || 10.1506;
-          const destLng = datosUltimoPedido.lng || datosUltimoPedido.destinoLng || -68.5668;
-          calcularYRutaChoferOSRM(datosUltimoGpsChofer.lat, datosUltimoGpsChofer.lng, destLat, destLng);
-        }
+    if (mapaRastreoClienteInstance && typeof L !== 'undefined') {
+      const pos = [lat, lng];
+      if (marcadorClienteChoferRef) {
+        marcadorClienteChoferRef.setLatLng(pos);
+      } else {
+        marcadorClienteChoferRef = L.marker(pos, {
+          icon: L.divIcon({
+            className: 'custom-pin',
+            html: `<div class="pin-radar-chofer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></div>`,
+            iconSize: [28, 28]
+          })
+        }).addTo(mapaRastreoClienteInstance).bindPopup("Tu Chofer (GPS en Vivo)").openPopup();
+      }
+
+      if (datosUltimoPedido) {
+        const destLat = datosUltimoPedido.lat || datosUltimoPedido.destinoLat || 10.1506;
+        const destLng = datosUltimoPedido.lng || datosUltimoPedido.destinoLng || -68.5668;
+        calcularYRutaChoferOSRM(lat, lng, destLat, destLng);
       }
     }
-  });
+  };
+
+  if (pbActivo && pb) {
+    pb.collection('choferes').getFirstListItem(
+      `telefono="${tel04}" || telefono="${tel}" || telefonoOriginal="${tel04}" || telefonoOriginal="${tel}"`
+    ).then(ch => {
+      if (!ch) return;
+      if (ch.lat && ch.lng) aplicarPosicionChofer(ch.lat, ch.lng);
+      else if (ch.gps && ch.gps.lat && ch.gps.lng) aplicarPosicionChofer(ch.gps.lat, ch.gps.lng);
+
+      pb.collection('choferes').subscribe(ch.id, (e) => {
+        const rec = e.record;
+        if (!rec) return;
+        if (rec.lat && rec.lng) aplicarPosicionChofer(rec.lat, rec.lng);
+        else if (rec.gps && rec.gps.lat && rec.gps.lng) aplicarPosicionChofer(rec.gps.lat, rec.gps.lng);
+      });
+    }).catch(() => {});
+  }
+
+  if (db) {
+    db.ref(`choferes/${tel}/gps`).on('value', (snap) => {
+      const gps = snap.val();
+      if (gps && gps.lat && gps.lng) aplicarPosicionChofer(gps.lat, gps.lng);
+    });
+  }
 }
 
 function calcularYRutaChoferOSRM(cLat, cLng, dLat, dLng) {
