@@ -15,9 +15,9 @@
   <!-- Phosphor Icons -->
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
-  <!-- Preconexión rápida a PocketBase VPS -->
-  <link rel="preconnect" href="http://5.83.145.241:20421" crossorigin>
-  <link rel="dns-prefetch" href="http://5.83.145.241:20421">
+  <!-- Preconexión rápida a Firebase -->
+  <link rel="preconnect" href="https://pedidosflash-c7bb7-default-rtdb.firebaseio.com" crossorigin>
+  <link rel="dns-prefetch" href="https://pedidosflash-c7bb7-default-rtdb.firebaseio.com">
 
   <!-- Leaflet CSS y JS (Diferido para no bloquear el Login) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'" />
@@ -29,8 +29,13 @@
   <!-- Tesseract.js (Diferido: solo se usa al escanear fotos) -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 
-  <!-- PocketBase SDK Oficial -->
+  <!-- Preconexión y SDK Oficial de PocketBase -->
+  <link rel="preconnect" href="http://5.83.145.241:20421" crossorigin>
   <script src="https://cdn.jsdelivr.net/npm/pocketbase@0.25.2/dist/pocketbase.umd.js"></script>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 
   <!-- Google Fonts: Plus Jakarta Sans & Material Symbols Outlined -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -756,10 +761,6 @@
             <span class="material-symbols-outlined text-[17px] leading-none">apps</span>
             <span>Todo</span>
           </button>
-          <button id="pill-home-viveres_jugos" onclick="seleccionarFiltroHome('viveres')" class="pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200/90 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
-            <span class="material-symbols-outlined text-[17px] text-amber-500 group-hover:scale-105 transition-transform leading-none">local_drink</span>
-            <span>Víveres &amp; Jugos</span>
-          </button>
           <button id="pill-home-comida" onclick="seleccionarFiltroHome('comida')" class="pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200/90 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
             <span class="material-symbols-outlined text-[17px] text-[#FF4B3A] group-hover:scale-105 transition-transform leading-none">restaurant</span>
             <span>Restaurantes</span>
@@ -774,7 +775,7 @@
           </button>
           <button id="pill-home-bebidas" onclick="seleccionarFiltroHome('bebidas')" class="pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200/90 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
             <span class="material-symbols-outlined text-[17px] text-blue-700 group-hover:scale-105 transition-transform leading-none">local_bar</span>
-            <span>Licores &amp; Bebidas</span>
+            <span>Licores, Jugos &amp; Bebidas</span>
           </button>
           <button id="pill-home-transporte" onclick="seleccionarFiltroHome('transporte')" class="pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200/90 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
             <span class="material-symbols-outlined text-[17px] text-amber-500 group-hover:scale-105 transition-transform leading-none">two_wheeler</span>
@@ -789,14 +790,14 @@
             <button onclick="cambiarSeccion('viveres')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
               <span class="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/95 text-slate-900 text-[9.5px] font-extrabold shadow-sm border border-slate-200/90">
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                <span>Jugos &amp; Envíos 15m</span>
+                <span>Envíos 15m</span>
               </span>
               <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
                 <img src="img/1728627033.webp" decoding="async" alt="Víveres" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
               </div>
               <div class="mt-1">
                 <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Víveres</h2>
-                <p class="text-[10.5px] font-medium text-slate-500 mt-0.5 leading-tight">Despensa, Jugos y más</p>
+                <p class="text-[10.5px] font-medium text-slate-500 mt-0.5 leading-tight">Despensa, Granos y más</p>
               </div>
             </button>
 
@@ -807,6 +808,7 @@
               </div>
               <div class="mt-1">
                 <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Bebidas</h2>
+                <p class="text-[10.5px] font-medium text-slate-500 mt-0.5 leading-tight">Refrescos, Jugos, Licores y más</p>
               </div>
             </button>
 
@@ -909,29 +911,29 @@
               </div>
             </button>
           </div>
+
+          <!-- BANNER DESTACADO DE ENCARGO ESPECIAL -->
+          <section aria-labelledby="custom-banner-title" class="w-full bg-[#ECFDF5] rounded-2xl border border-[#10B981]/40 p-4 flex flex-col gap-3 shadow-subtle-card">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-white text-[#047857] border border-[#10B981]/30 flex items-center justify-center shrink-0 shadow-xs">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">two_wheeler</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <h2 id="custom-banner-title" class="text-[15px] font-extrabold text-[#0F172A] leading-snug">
+                  ¿No ves lo que buscas? ¡Pídelo y nuestros choferes te lo buscan!
+                </h2>
+                <p class="text-[12.5px] text-[#64748B] leading-relaxed">
+                  Comida, farmacia, repuestos o cualquier mandado en Nirgua.
+                </p>
+              </div>
+            </div>
+
+            <button id="btn-open-custom" onclick="abrirModalPersonalizado()" type="button" class="btn-tactil w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#047857] hover:bg-[#065F46] text-white text-xs font-extrabold shadow-sm transition-all">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_task</span>
+              <span>Hacer Encargo Especial</span>
+            </button>
+          </section>
         </div>
-
-        <!-- BANNER DESTACADO DE ENCARGO ESPECIAL -->
-        <section aria-labelledby="custom-banner-title" class="w-full bg-[#ECFDF5] rounded-2xl border border-[#10B981]/40 p-4 flex flex-col gap-3 shadow-subtle-card">
-          <div class="flex items-start gap-3">
-            <div class="w-10 h-10 rounded-xl bg-white text-[#047857] border border-[#10B981]/30 flex items-center justify-center shrink-0 shadow-xs">
-              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">two_wheeler</span>
-            </div>
-            <div class="flex flex-col gap-1">
-              <h2 id="custom-banner-title" class="text-[15px] font-extrabold text-[#0F172A] leading-snug">
-                ¿No ves lo que buscas? ¡Pídelo y nuestros choferes te lo buscan!
-              </h2>
-              <p class="text-[12.5px] text-[#64748B] leading-relaxed">
-                Comida, farmacia, repuestos o cualquier mandado en Nirgua.
-              </p>
-            </div>
-          </div>
-
-          <button id="btn-open-custom" onclick="abrirModalPersonalizado()" type="button" class="btn-tactil w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#047857] hover:bg-[#065F46] text-white text-xs font-extrabold shadow-sm transition-all">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_task</span>
-            <span>Hacer Encargo Especial</span>
-          </button>
-        </section>
 
         <!-- CONTENEDOR SECCIÓN ACTIVA -->
         <div id="contenedor-seccion-activa" class="hidden space-y-3 pt-1">
@@ -1944,7 +1946,7 @@
 
       <!-- BOTÓN FLOTANTE "¿NO LO VES? PÍDELO" -->
       <button id="btn-no-lo-ves" onclick="abrirModalPersonalizado()" type="button" class="btn-tactil absolute z-30 bottom-[74px] left-3 bg-[#0B1E36] hover:bg-slate-900 text-white font-extrabold px-3.5 py-2.5 rounded-full flex items-center gap-1.5 text-xs shadow-lg border border-white/15">
-        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#FF4B3A]"></i>
+        <span class="text-sm leading-none" aria-hidden="true">🔍</span>
         <span>¿No lo ves? Pídelo</span>
       </button>
 
@@ -3055,56 +3057,133 @@
     </div>
 
     <!-- MODAL ALERTA EN VIVO: CHOFER ACEPTÓ EL PEDIDO -->
-    <div id="modal-chofer-acepto" class="absolute inset-0 bg-slate-950/90 backdrop-blur-xl z-[60] flex items-center justify-center p-4 overflow-y-auto hidden text-slate-100">
-      <div class="anim-modal bg-slate-900 border-2 border-accent-cyan/60 w-full max-w-sm rounded-[32px] p-5 space-y-4 shadow-[0_0_50px_rgba(0,242,254,0.35)] text-center relative overflow-hidden">
-        <div class="absolute -top-12 -right-12 w-28 h-28 bg-accent-cyan/20 rounded-full blur-2xl pointer-events-none"></div>
-        <div class="absolute -bottom-12 -left-12 w-28 h-28 bg-accent-magenta/20 rounded-full blur-2xl pointer-events-none"></div>
+    <div id="modal-chofer-acepto" class="absolute inset-0 bg-[#F8FAFC]/95 backdrop-blur-md z-[60] flex flex-col justify-center px-4 py-6 overflow-y-auto hidden text-[#0F172A]">
+      <div class="w-full max-w-md mx-auto flex flex-col gap-5">
 
-        <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-accent-cyan to-indigo-600 text-slate-950 flex items-center justify-center mx-auto text-3xl shadow-glow-cyan animate-bounce">
-          🛵
-        </div>
+        <!-- 1. Banner Push Flotante de Notificación en Vivo -->
+        <aside aria-label="Notificación en tiempo real" class="anim-toast-drop w-full bg-white rounded-2xl border border-[#10B981]/50 shadow-md p-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#047857] flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px] anim-moto-float" aria-hidden="true">notifications_active</span>
+            </div>
+            <div class="flex flex-col min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0"></span>
+                <span class="text-xs font-bold text-[#0F172A] truncate">
+                  ¡Tu chofer aceptó la orden!
+                </span>
+              </div>
+              <span id="chofer-acepto-banner-sub" class="text-xs font-medium text-[#64748B] truncate">
+                Chofer Flash va hacia el comercio
+              </span>
+            </div>
+          </div>
 
-        <div>
-          <span class="text-[10px] font-mono font-black text-accent-cyan bg-accent-cyan/15 border border-accent-cyan/40 px-3 py-0.5 rounded-full uppercase tracking-wider">
-            ¡Carrera Aceptada!
+          <span class="text-xs font-semibold text-[#047857] shrink-0">
+            Ahora
           </span>
-          <h3 class="text-base font-black text-white mt-1.5">¡Tu Chofer Va en Camino!</h3>
-          <p id="chofer-acepto-mensaje" class="text-xs text-slate-300 mt-1 leading-relaxed">
-            <b id="chofer-acepto-nombre" class="text-accent-cyan">Un chofer</b> ha aceptado tu pedido y se dirige al comercio a retirarlo.
-          </p>
-        </div>
+        </aside>
 
-        <div class="bg-slate-950/90 p-3 rounded-2xl border border-slate-800 space-y-2 text-left">
-          <div class="flex items-center justify-between">
-            <span class="text-[10px] text-slate-400 font-bold uppercase">Repartidor Asignado:</span>
-            <span id="chofer-acepto-vehiculo" class="text-[10px] font-black text-accent-emerald bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/30">🛵 Moto Flash</span>
-          </div>
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-indigo-600/20 text-accent-cyan flex items-center justify-center font-black text-sm border border-indigo-500/30">
-              <i data-lucide="user-check" class="w-5 h-5"></i>
-            </div>
-            <div class="min-w-0">
-              <h4 id="chofer-acepto-nombre-card" class="text-xs font-black text-white truncate">Chofer Flash</h4>
-              <p id="chofer-acepto-tel-card" class="text-[10px] text-slate-400 font-mono">0412-1234567</p>
-            </div>
-          </div>
-        </div>
+        <!-- 2. Tarjeta Principal de Confirmación de Chofer -->
+        <section aria-labelledby="driver-accepted-title" class="anim-card-enter w-full bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-6 flex flex-col gap-4">
+          <!-- Estado + Código de Orden -->
+          <header class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#047857] text-xs font-semibold">
+              <span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">check_circle</span>
+              Orden aceptada
+            </span>
 
-        <div class="space-y-2 pt-1">
-          <button onclick="verRastreoDesdeAlerta()" type="button" class="btn-tactil w-full bg-gradient-to-r from-accent-emerald via-teal-500 to-accent-cyan text-slate-950 font-black py-3 rounded-2xl text-xs shadow-glow-emerald flex items-center justify-center gap-2 border-t border-white/30">
-            <i data-lucide="navigation-2" class="w-4 h-4 fill-slate-950"></i>
-            <span>VER SEGUIMIENTO EN VIVO (GPS)</span>
-          </button>
-          <div class="grid grid-cols-2 gap-2">
-            <a id="chofer-acepto-btn-wa" href="#" target="_blank" class="btn-tactil bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm">
-              <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
-              <span>WhatsApp</span>
-            </a>
-            <button onclick="cerrarModalChoferAcepto()" type="button" class="btn-tactil bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2 rounded-xl text-xs">
-              Continuar
+            <span id="chofer-acepto-orden" class="px-2.5 py-1 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-xs font-semibold text-[#0F172A] tabular-nums">
+              #FLASH-0000
+            </span>
+          </header>
+
+          <!-- Título y Subtítulo -->
+          <div class="flex flex-col gap-1">
+            <h1 id="driver-accepted-title" class="text-[22px] leading-[28px] tracking-[-0.3px] font-extrabold text-[#0F172A] text-balance">
+              ¡<span id="chofer-acepto-nombre">Tu chofer</span> tomó tu pedido!
+            </h1>
+            <p id="chofer-acepto-mensaje" class="text-[13px] leading-[19px] text-[#64748B] text-pretty">
+              Tu repartidor ya aceptó la orden y se dirige al comercio para retirarla.
+            </p>
+          </div>
+
+          <!-- Barra de Progreso en Vivo -->
+          <div class="flex flex-col gap-2">
+            <div class="grid grid-cols-3 gap-1.5">
+              <div class="h-1.5 rounded-full bg-[#047857]"></div>
+              <div class="relative h-1.5 rounded-full bg-[#F1F5F9] overflow-hidden">
+                <div class="absolute inset-y-0 left-0 w-1/2 rounded-full bg-[#10B981] anim-progress-sweep"></div>
+              </div>
+              <div class="h-1.5 rounded-full bg-[#F1F5F9]"></div>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span id="chofer-acepto-fase" class="text-xs font-semibold text-[#047857]">
+                Rumbo al comercio
+              </span>
+              <span id="chofer-acepto-eta" class="font-mono text-xs font-semibold text-[#64748B] tabular-nums">
+                14–18 min
+              </span>
+            </div>
+          </div>
+
+          <!-- Tarjeta del Chofer Asignado -->
+          <div class="bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-[#ECFDF5] text-[#047857] flex items-center justify-center shrink-0">
+                <span id="chofer-acepto-icono-vehiculo" class="material-symbols-outlined text-[22px]" aria-hidden="true">two_wheeler</span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span id="chofer-acepto-nombre-card" class="text-[15px] font-bold text-[#0F172A] truncate">
+                    Chofer Flash
+                  </span>
+                  <span class="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0F172A] tabular-nums shrink-0">
+                    <span class="material-symbols-outlined text-[14px] text-[#D97706]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">star</span>
+                    <span id="chofer-acepto-rating">4.9</span>
+                  </span>
+                </div>
+                <span id="chofer-acepto-vehiculo" class="text-xs font-medium text-[#64748B] truncate">
+                  Moto • Flash Nirgua
+                </span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <a id="chofer-acepto-btn-call" href="#" aria-label="Llamar al chofer" class="btn-tactil w-9 h-9 rounded-xl bg-white border border-[#E2E8F0] text-[#0F172A] hover:border-[#94A3B8] flex items-center justify-center">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">call</span>
+              </a>
+              <a id="chofer-acepto-btn-wa" href="#" target="_blank" aria-label="Enviar mensaje al chofer" class="btn-tactil w-9 h-9 rounded-xl bg-white border border-[#E2E8F0] text-[#047857] hover:border-[#94A3B8] flex items-center justify-center">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chat</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Detalles de Entrega -->
+          <div class="flex flex-col gap-2 py-2.5 border-y border-[#E2E8F0]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-[#64748B]">Comercio</span>
+              <span id="chofer-acepto-tienda" class="text-xs font-bold text-[#0F172A] truncate max-w-[65%] text-right">Supermercado Flash</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-[#64748B]">Destino</span>
+              <span id="chofer-acepto-destino" class="text-xs font-bold text-[#0F172A] truncate max-w-[65%] text-right">Centro, Nirgua</span>
+            </div>
+          </div>
+
+          <!-- Acciones -->
+          <footer class="flex flex-col gap-2">
+            <button onclick="verRastreoDesdeAlerta()" type="button" class="btn-tactil w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#047857] text-white text-xs font-bold shadow-sm hover:opacity-95">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">near_me</span>
+              <span>Seguir en Vivo (GPS)</span>
             </button>
-          </div>
-        </div>
+
+            <button onclick="verResumenDesdeAlerta()" type="button" class="btn-tactil w-full inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#F1F5F9] text-[#0F172A] text-xs font-bold hover:bg-[#E2E8F0]">
+              <span>Ver Resumen del Pedido</span>
+            </button>
+          </footer>
+        </section>
+
       </div>
     </div>
 
@@ -3147,15 +3226,6 @@
       <div id="lista-pedidos-historial-contenedor" class="flex-1 overflow-y-auto no-scrollbar px-4 py-4 flex flex-col gap-5 pb-10">
         <!-- Renderizado dinámico por cargarYRenderizarHistorial() -->
       </div>
-    </div>
-
-    <!-- BOTÓN FLOTANTE RASTREO EN VIVO CLIENTE -->
-    <div id="banner-flotante-rastreo" class="absolute top-3 right-3 z-50 hidden">
-      <button onclick="abrirModalRastreoCliente()" class="btn-tactil bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black px-3.5 py-2 rounded-2xl text-xs flex items-center gap-2 shadow-glow-emerald border border-white/20 animate-pulse">
-        <span class="w-2.5 h-2.5 rounded-full bg-slate-950 animate-ping"></span>
-        <i data-lucide="navigation-2" class="w-4 h-4"></i>
-        <span>Chofer en Vivo</span>
-      </button>
     </div>
 
     <!-- MODAL RASTREO SATELITAL EN VIVO DEL CHOFER (VIBRANT SPEED) -->

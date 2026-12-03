@@ -35,7 +35,32 @@ function limpiarTelefonoId(tel) {
 }
 window.limpiarTelefonoId = limpiarTelefonoId;
 
-// ================= CONFIGURACIÓN DE POCKETBASE (VPS) =================
+// ================= CONFIGURACIÓN DE FIREBASE & POCKETBASE =================
+const firebaseConfig = {
+  apiKey: "AIzaSyB19B9jLHPpgKxVvMH97D5VafgTp0CfnOc",
+  authDomain: "pedidosflash-c7bb7.firebaseapp.com",
+  databaseURL: "https://pedidosflash-c7bb7-default-rtdb.firebaseio.com",
+  projectId: "pedidosflash-c7bb7",
+  storageBucket: "pedidosflash-c7bb7.firebasestorage.app",
+  messagingSenderId: "191012880689",
+  appId: "1:191012880689:web:a31697074c619b96a83010",
+  measurementId: "G-YHQCDZ6470"
+};
+
+let firebaseActivo = false;
+let db = null;
+try {
+  if (typeof firebase !== 'undefined') {
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+    db = firebase.database();
+    firebaseActivo = true;
+  }
+} catch (e) {
+  console.warn("Firebase no activo:", e);
+}
+
 const PB_URL = "http://5.83.145.241:20421";
 let pb = null;
 let pbActivo = false;
@@ -50,7 +75,7 @@ try {
   console.warn("PocketBase SDK no inicializado:", e);
 }
 
-// Helper universal para obtener el id real en PocketBase (ya sea por id de registro o por clave legacy/orden)
+// Helper universal para resolver registros en PocketBase por id o campo alterno
 async function resolverRegistroPB(coleccion, idOClave, campoAlterno = null) {
   if (!pbActivo || !pb || !idOClave) return null;
   try {
@@ -65,6 +90,316 @@ async function resolverRegistroPB(coleccion, idOClave, campoAlterno = null) {
   }
 }
 
+// Guardar pedido completo en PocketBase (colección: pedidos)
+async function guardarPedidoEnPocketBase(datosPedido) {
+  if (!pbActivo || !pb) return null;
+  try {
+    const payloadPB = {
+      orden: datosPedido.orden || '',
+      tipoServicio: datosPedido.tipoServicio || 'delivery',
+      vehiculoRequerido: datosPedido.vehiculoRequerido || 'Cualquiera',
+      claseCarrera: datosPedido.claseCarrera || '',
+      notaChofer: datosPedido.notaChofer || '',
+      cupon: datosPedido.cupon || '',
+      cliente: datosPedido.cliente || '',
+      telefono: limpiarTelefonoId(datosPedido.telefono || ''),
+      telefonoOriginal: datosPedido.telefono || '',
+      direccion: datosPedido.direccion || '',
+      ubicacionGPS: datosPedido.ubicacionGPS || '',
+      lat: Number(datosPedido.lat) || 10.1506,
+      lng: Number(datosPedido.lng) || -68.5668,
+      destinoLat: Number(datosPedido.destinoLat) || 10.1506,
+      destinoLng: Number(datosPedido.destinoLng) || -68.5668,
+      origenLat: Number(datosPedido.origenLat) || 10.1506,
+      origenLng: Number(datosPedido.origenLng) || -68.5668,
+      metodoPago: datosPedido.metodoPago || '',
+      pagoContraEntrega: true,
+      pagaCon: datosPedido.pagaCon || '',
+      subtotal: Number(datosPedido.subtotal) || 0,
+      costoDelivery: Number(datosPedido.costoDelivery) || 0,
+      deliveryGratis: !!datosPedido.deliveryGratis,
+      cantProductos: Number(datosPedido.cantProductos) || 0,
+      total: Number(datosPedido.total) || 0,
+      estado: datosPedido.estado || 'pendiente',
+      chofer: datosPedido.chofer || 'Sin Asignar',
+      choferTelefono: datosPedido.choferTelefono || '',
+      tiendaId: datosPedido.tiendaId || 'supermercado_flash',
+      tiendaNombre: datosPedido.tiendaNombre || 'Supermercado Flash',
+      tiendaPublicaCliente: datosPedido.tiendaPublicaCliente || 'Supermercado Flash',
+      esSupermercadoFlash: !!datosPedido.esSupermercadoFlash,
+      porcentajeComision: Number(datosPedido.porcentajeComision) || 0,
+      comisionFlash: Number(datosPedido.comisionFlash) || 0,
+      netoTienda: Number(datosPedido.netoTienda) || 0,
+      items: JSON.stringify(datosPedido.items || []),
+      fecha: datosPedido.fecha || new Date().toISOString()
+    };
+    const record = await pb.collection('pedidos').create(payloadPB);
+    if (record && record.id && datosPedido.orden) {
+      localStorage.setItem(`pb_id_orden_${datosPedido.orden}`, record.id);
+    }
+    return record;
+  } catch (err) {
+    console.warn("Error guardando pedido en PocketBase:", err);
+    return null;
+  }
+}
+
+// Actualizar estado/calificación/cancelación de pedido en PocketBase
+async function actualizarPedidoEnPocketBase(idOOrden, datosUpdate) {
+  if (!pbActivo || !pb || !idOOrden) return null;
+  try {
+    const idCache = localStorage.getItem(`pb_id_orden_${idOOrden}`) || idOOrden;
+    const reg = await resolverRegistroPB('pedidos', idCache, 'orden');
+    if (!reg) return null;
+    return await pb.collection('pedidos').update(reg.id, datosUpdate);
+  } catch (err) {
+    console.warn("Error actualizando pedido en PocketBase:", err);
+    return null;
+  }
+}
+
+// Sincronización en tiempo real de Tiendas y Productos de Tiendas desde PocketBase
+async function sincronizarTiendasDesdePocketBase() {
+  if (!pbActivo || !pb) return;
+  try {
+    const aplicarTiendaPB = (t) => {
+      if (!t) return;
+      const tid = t.slug || t.clave || t.id;
+      infoLocales[tid] = { ...(infoLocales[tid] || {}), ...t, id: tid };
+    };
+    const listaTiendas = await pb.collection('tiendas').getFullList({ sort: 'created' });
+    listaTiendas.forEach(aplicarTiendaPB);
+    renderizarLocalesComerciales();
+
+    pb.collection('tiendas').subscribe('*', (e) => {
+      if (e.action === 'delete') {
+        const tid = e.record.slug || e.record.clave || e.record.id;
+        delete infoLocales[tid];
+      } else {
+        aplicarTiendaPB(e.record);
+      }
+      renderizarLocalesComerciales();
+      if (tiendaAbiertaActualId && infoLocales[tiendaAbiertaActualId]) {
+        renderizarCategoriasLocal(tiendaAbiertaActualId);
+        renderizarMenuLocalActual();
+      }
+    });
+  } catch (err) {
+    console.warn("PocketBase tiendas sync:", err.message);
+  }
+
+  try {
+    const aplicarProdTiendaPB = (pt) => {
+      if (!pt || !pt.tiendaId) return;
+      const tid = pt.tiendaId;
+      const pid = pt.codigo_id || pt.id;
+      if (!productosDinamicosTiendas[tid]) productosDinamicosTiendas[tid] = {};
+      productosDinamicosTiendas[tid][pid] = { ...pt, id: pid, tiendaId: tid };
+    };
+    const listaPT = await pb.collection('productos_tiendas').getFullList();
+    listaPT.forEach(aplicarProdTiendaPB);
+    if (typeof reconstruirMapaProductos === 'function') reconstruirMapaProductos();
+
+    pb.collection('productos_tiendas').subscribe('*', (e) => {
+      if (e.action === 'delete' && e.record && e.record.tiendaId) {
+        const pid = e.record.codigo_id || e.record.id;
+        if (productosDinamicosTiendas[e.record.tiendaId]) {
+          delete productosDinamicosTiendas[e.record.tiendaId][pid];
+        }
+      } else {
+        aplicarProdTiendaPB(e.record);
+      }
+      if (typeof reconstruirMapaProductos === 'function') reconstruirMapaProductos();
+      if (tiendaAbiertaActualId) {
+        renderizarCategoriasLocal(tiendaAbiertaActualId);
+        renderizarMenuLocalActual();
+      } else if (seccionActual === 'comida') {
+        renderizarLocalesComerciales();
+      }
+    });
+  } catch (err) {
+    console.warn("PocketBase productos_tiendas sync:", err.message);
+  }
+}
+
+// Sincronización en tiempo real del Catálogo Flash desde PocketBase
+async function sincronizarCatalogoFlashDesdePocketBase() {
+  if (!pbActivo || !pb) return;
+  const aplicarItemCatalogoPB = (itemFB, esDelete = false) => {
+    if (!itemFB) return false;
+    const id = itemFB.codigo_id || itemFB.id;
+    const nuevoPrecio = parseFloat(itemFB.precioBase);
+    const esEliminado = esDelete || itemFB.eliminado === true;
+
+    if (mapaProductos[id]) {
+      const itemExistente = mapaProductos[id];
+      if (esEliminado) {
+        delete mapaProductos[id];
+        const cat = itemExistente.categoria;
+        if (productos[cat]) {
+          productos[cat] = productos[cat].filter(p => p.id !== id);
+        }
+        return true;
+      }
+      const catDestino = itemFB.categoria || itemExistente.categoria;
+      const precioEfectivo = (catDestino === 'farmacia' || catDestino === 'ferreteria') ? 0 : nuevoPrecio;
+      if (!isNaN(precioEfectivo)) itemExistente.precioBase = precioEfectivo;
+      if (itemFB.nombre) itemExistente.nombre = itemFB.nombre;
+      if (itemFB.badge !== undefined) itemExistente.badge = itemFB.badge;
+      if (itemFB.imagen) itemExistente.imagen = itemFB.imagen;
+      if (itemFB.sub !== undefined) itemExistente.sub = itemFB.sub;
+      if (itemFB.esGranel !== undefined) itemExistente.esGranel = !!itemFB.esGranel;
+      if (itemFB.disponible !== undefined) itemExistente.disponible = itemFB.disponible !== false;
+      if (itemFB.categoria && itemExistente.categoria !== itemFB.categoria) {
+        const catVieja = itemExistente.categoria;
+        if (productos[catVieja]) productos[catVieja] = productos[catVieja].filter(p => p.id !== id);
+        if (!productos[catDestino]) productos[catDestino] = [];
+        itemExistente.categoria = catDestino;
+        productos[catDestino].push(itemExistente);
+      }
+      return true;
+    } else if (!esEliminado) {
+      const cat = itemFB.categoria || 'viveres';
+      if (!productos[cat]) productos[cat] = [];
+      const precioNuevoEfectivo = (cat === 'farmacia' || cat === 'ferreteria') ? 0 : (!isNaN(nuevoPrecio) ? nuevoPrecio : 1.0);
+      const nuevoItem = {
+        id,
+        nombre: itemFB.nombre || 'Nuevo Producto',
+        precioBase: precioNuevoEfectivo,
+        categoria: cat,
+        sub: itemFB.sub || '',
+        badge: itemFB.badge || '',
+        imagen: itemFB.imagen || 'img/logo.jfif',
+        esGranel: !!itemFB.esGranel,
+        disponible: itemFB.disponible !== false
+      };
+      productos[cat].push(nuevoItem);
+      mapaProductos[id] = nuevoItem;
+      return true;
+    }
+    return false;
+  };
+
+  try {
+    const items = await pb.collection('catalogo_flash').getFullList();
+    let huboCambio = false;
+    items.forEach(it => { if (aplicarItemCatalogoPB(it)) huboCambio = true; });
+    if (huboCambio) renderizarCatalogo(false);
+
+    pb.collection('catalogo_flash').subscribe('*', (e) => {
+      if (aplicarItemCatalogoPB(e.record, e.action === 'delete')) {
+        renderizarCatalogo(false);
+      }
+    });
+  } catch (err) {
+    console.warn("PocketBase catalogo_flash sync:", err.message);
+  }
+}
+
+// Sincronización en tiempo real de Tarifas de Transporte y Tasa BCV desde PocketBase
+async function sincronizarConfigYTarifasDesdePocketBase() {
+  if (!pbActivo || !pb) return;
+  const aplicarConfigPB = (cfg) => {
+    if (!cfg) return;
+    if (cfg.moto_corta !== undefined) tarifasTransporte.moto_corta = parseFloat(cfg.moto_corta);
+    if (cfg.moto_media !== undefined) tarifasTransporte.moto_media = parseFloat(cfg.moto_media);
+    if (cfg.moto_salon !== undefined) tarifasTransporte.moto_salon = parseFloat(cfg.moto_salon);
+    if (cfg.carro_corto !== undefined) tarifasTransporte.carro_corto = parseFloat(cfg.carro_corto);
+    if (cfg.carro_salon !== undefined) tarifasTransporte.carro_salon = parseFloat(cfg.carro_salon);
+    if (cfg.tasaBCV !== undefined) {
+      const valBcv = parseFloat(cfg.tasaBCV);
+      if (!isNaN(valBcv) && valBcv > 0) {
+        tasaBCVActual = valBcv;
+        localStorage.setItem('pedidosflash_tasa_bcv', valBcv.toString());
+      }
+    }
+    actualizarUIPreciosTransporte();
+    actualizarTotales();
+  };
+
+  try {
+    const configs = await pb.collection('configuracion').getFullList();
+    if (configs && configs[0]) aplicarConfigPB(configs[0]);
+    pb.collection('configuracion').subscribe('*', (e) => {
+      if (e.action !== 'delete') aplicarConfigPB(e.record);
+    });
+  } catch (err) {
+    console.warn("PocketBase configuracion sync:", err.message);
+  }
+}
+
+// Rastreo en vivo del pedido desde PocketBase (suscripción SSE)
+function suscribirRastreoPedidoPocketBase(pedidoIdOOrden) {
+  if (!pbActivo || !pb || !pedidoIdOOrden) return;
+  resolverRegistroPB('pedidos', pedidoIdOOrden, 'orden').then(reg => {
+    if (!reg) return;
+    const normalizarRegistroPedido = (r) => {
+      let itemsParsed = [];
+      try {
+        itemsParsed = typeof r.items === 'string' ? JSON.parse(r.items) : (r.items || []);
+      } catch (e) {}
+      return { ...r, items: itemsParsed };
+    };
+    actualizarVistaRastreoCliente(normalizarRegistroPedido(reg));
+    pb.collection('pedidos').subscribe(reg.id, (e) => {
+      if (e.record) {
+        actualizarVistaRastreoCliente(normalizarRegistroPedido(e.record));
+      }
+    });
+  }).catch(() => {});
+}
+
+// Sincronizar historial del cliente con PocketBase
+async function sincronizarHistorialDesdePocketBase() {
+  if (!pbActivo || !pb) return;
+  const telUsuario = usuarioActivo ? (usuarioActivo.telefonoOriginal || usuarioActivo.telefono) : null;
+  if (!telUsuario) return;
+  try {
+    const telLimpio = limpiarTelefonoId(telUsuario);
+    const registros = await pb.collection('pedidos').getFullList({
+      filter: `telefono="${telLimpio}"`,
+      sort: '-created'
+    });
+    if (!registros || registros.length === 0) return;
+
+    let localActual = [];
+    try {
+      localActual = JSON.parse(localStorage.getItem('pedidosflash_historial') || '[]');
+    } catch (e) {}
+
+    const mapa = {};
+    localActual.forEach(h => { if (h.orden) mapa[h.orden] = h; });
+
+    registros.forEach(p => {
+      let itemsParsed = [];
+      try {
+        itemsParsed = typeof p.items === 'string' ? JSON.parse(p.items) : (p.items || []);
+      } catch (e) {}
+      mapa[p.orden] = {
+        ...(mapa[p.orden] || {}),
+        id: (mapa[p.orden] && mapa[p.orden].id) || p.id,
+        pbId: p.id,
+        orden: p.orden,
+        tipoServicio: p.tipoServicio || 'delivery',
+        fecha: p.fecha || p.created,
+        total: p.total || 0,
+        direccion: p.direccion || '',
+        estado: p.estado || 'pendiente',
+        tiendaNombre: p.tiendaPublicaCliente || p.tiendaNombre || 'Supermercado Flash',
+        chofer: p.chofer || '',
+        choferTelefono: p.choferTelefono || '',
+        metodoPago: p.metodoPago || 'Pago al recibir',
+        items: itemsParsed
+      };
+    });
+
+    const listaFinal = Object.values(mapa).sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    localStorage.setItem('pedidosflash_historial', JSON.stringify(listaFinal));
+    renderizarTarjetasHistorial(listaFinal);
+  } catch (err) {
+    console.warn("PocketBase historial sync:", err.message);
+  }
+}
 const NUMERO_WHATSAPP = "584262566854";
 let carrito = {};
 let esPagoTransporteDirecto = false;
@@ -215,6 +550,13 @@ function saltarAuthComoInvitado() {
     setTimeout(() => authScreen.classList.add('hidden'), 400);
   }
   mostrarToast("Navegando como Invitado", "Bienvenido", "info");
+}
+
+function consultarFirebaseConTimeout(refPath, ms = 4000) {
+  return Promise.race([
+    db.ref(refPath).once('value'),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_FIREBASE')), ms))
+  ]);
 }
 
 async function ejecutarLogin(e) {
@@ -418,6 +760,146 @@ let textoOrigenStr = "Mi Ubicación (GPS)";
 let puntoDestino = null;
 let textoDestinoStr = "No seleccionado";
 let lineaTrayecto = null;
+
+// ================= ZONA GEOJSON SALOM ($4.00) =================
+const datosSalom = {
+  "type": "Feature",
+  "properties": {
+    "zona": "salom",
+    "tarifa": 4
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [-68.4904228, 10.1797386],
+      [-68.4881947, 10.1837206],
+      [-68.4798677, 10.180099],
+      [-68.4885865, 10.1678513],
+      [-68.4960533, 10.1732523],
+      [-68.4905675, 10.1797797]
+    ]
+  }
+};
+
+let capaSalom = null;
+
+function estaEnZonaSalom(lat, lng) {
+  if (lat === null || lng === null || isNaN(lat) || isNaN(lng)) return false;
+  const coords = datosSalom.geometry.coordinates;
+  let dentro = false;
+  for (let i = 0, j = coords.length - 1; i < coords.length; j = i++) {
+    const xi = coords[i][0], yi = coords[i][1];
+    const xj = coords[j][0], yj = coords[j][1];
+    const intersecta = ((yi > lat) !== (yj > lat)) &&
+      (lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi);
+    if (intersecta) dentro = !dentro;
+  }
+  return dentro;
+}
+
+function dibujarZonaSalomEnMapa(mapInstance, centrar = false) {
+  if (!mapInstance || typeof L === 'undefined') return null;
+  if (capaSalom && mapInstance.hasLayer(capaSalom)) {
+    mapInstance.removeLayer(capaSalom);
+  }
+  capaSalom = L.geoJSON(datosSalom, {
+    style: {
+      color: 'transparent',
+      weight: 0,
+      opacity: 0,
+      fillOpacity: 0
+    },
+    interactive: false,
+    onEachFeature: function (feature, layer) {
+      if (feature.properties) {
+        const nombreZona = feature.properties.zona.toUpperCase();
+        const precioDelivery = feature.properties.tarifa;
+
+        layer.bindPopup(`
+          <div style="font-family: sans-serif; color: #111;">
+            <b>📍 Zona: ${nombreZona}</b><br>
+            💰 Tarifa de Delivery: <b>$${precioDelivery}.00</b>
+          </div>
+        `);
+      }
+    }
+  }).addTo(mapInstance);
+
+  if (centrar) {
+    mapInstance.fitBounds(capaSalom.getBounds());
+  }
+  return capaSalom;
+}
+
+// Detectar si un punto o texto pertenece a Salom (por coordenadas o nombre)
+function puntoEsSalom(coords, texto = '') {
+  const txtNorm = normalizarTexto(texto || '');
+  if (txtNorm.includes('salom')) return true;
+  if (Array.isArray(coords) && coords.length >= 2) {
+    return estaEnZonaSalom(coords[0], coords[1]);
+  }
+  return false;
+}
+
+// Evaluar automáticamente si el viaje es Nirgua <-> Salom (ida o vuelta)
+function evaluarRutaSalomNirgua(mostrarAviso = false) {
+  if (!puntoOrigen || !puntoDestino) return false;
+
+  const origEsSalom = puntoEsSalom(puntoOrigen, textoOrigenStr);
+  const destEsSalom = puntoEsSalom(puntoDestino, textoDestinoStr);
+
+  // Si sale de Nirgua a Salom (orig=false, dest=true) o de Salom a Nirgua (orig=true, dest=false)
+  if (origEsSalom !== destEsSalom) {
+    const isCarro = tipoTransporteSeleccionado === 'carro';
+    const claveSalom = isCarro ? 'carro_salon' : 'moto_salon';
+    const precioSalom = isCarro
+      ? (parseFloat(tarifasTransporte.carro_salon) || 7.50)
+      : (parseFloat(tarifasTransporte.moto_salon) || 4.00);
+
+    claveTarifaSeleccionada = claveSalom;
+    precioTransporte = precioSalom;
+    claseCarreraSeleccionada = origEsSalom
+      ? (isCarro ? 'Salom ➔ Nirgua (Carro)' : 'Salom ➔ Nirgua (Moto)')
+      : (isCarro ? 'Nirgua ➔ Salom (Carro)' : 'Nirgua ➔ Salom (Moto)');
+
+    // Sincronizar también rutaRuralActual por si el usuario pasa al panel rural
+    rutaRuralActual = {
+      id: 'salom',
+      name: origEsSalom ? 'Nirgua (desde Salom)' : 'Salom',
+      eta: '14 km • ~18 min',
+      motoUsd: parseFloat(tarifasTransporte.moto_salon) || 4.00,
+      carroUsd: parseFloat(tarifasTransporte.carro_salon) || 7.50,
+      lat: puntoDestino[0],
+      lng: puntoDestino[1]
+    };
+
+    // Resaltar visualmente la tarjeta de tarifa Salom/Extensa si está en el panel urbano/interurbano
+    document.querySelectorAll('.btn-tarifa-unidad').forEach(btn => {
+      btn.className = "btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5";
+    });
+    const btnSel = document.getElementById(`btn-tarifa-${claveSalom}`);
+    if (btnSel) {
+      btnSel.className = "btn-tarifa-unidad btn-tactil p-2 rounded-xl border-2 border-primary bg-primary/10 text-on-surface text-center flex flex-col items-center justify-center gap-0.5 shadow-sm";
+    }
+
+    actualizarUIPreciosTransporte();
+
+    const ctaTitle = document.getElementById('cta-button-text');
+    if (ctaTitle) {
+      ctaTitle.innerText = origEsSalom
+        ? `Solicitar ${isCarro ? 'Carro' : 'Moto'} Salom ➔ Nirgua`
+        : `Solicitar ${isCarro ? 'Carro' : 'Moto'} Nirgua ➔ Salom`;
+    }
+
+    if (mostrarAviso) {
+      mostrarToast(`Tarifa ${claseCarreraSeleccionada}: $${precioSalom.toFixed(2)}`, "Ruta Salom Detectada", "info");
+    }
+    return true;
+  }
+  return false;
+}
+
+
 let tipoTransporteSeleccionado = 'moto';
 let precioTransporte = 1.00;
 let metodoPagoActual = 'Pago Móvil';
@@ -2264,6 +2746,7 @@ function cambiarSeccion(seccion) {
       if (!mapaRuta) {
         mapaRuta = L.map('mapa-interactivo-ruta', { zoomControl: true, attributionControl: false }).setView(puntoOrigen, 15);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(mapaRuta);
+        dibujarZonaSalomEnMapa(mapaRuta, false);
 
         mapaRuta.on('click', (e) => {
           puntoDestino = [e.latlng.lat, e.latlng.lng];
@@ -2276,7 +2759,9 @@ function cambiarSeccion(seccion) {
           fijarMarcadorDestinoMapa(puntoDestino, textoDestinoStr);
           trazarLineaRuta();
           actualizarRecapTransporte();
-          mostrarToast("Destino fijado en el mapa", "Ruta Lista", "success");
+          if (!evaluarRutaSalomNirgua(true)) {
+            mostrarToast("Destino fijado en el mapa", "Ruta Lista", "success");
+          }
         });
 
         if (navigator.geolocation) {
@@ -2357,7 +2842,10 @@ function usarGpsActualComoOrigen() {
     actualizarMarcadorOrigen();
     actualizarRecapTransporte();
     if (mapaRuta) mapaRuta.setView(puntoOrigen, 16);
-    if (puntoDestino) trazarLineaRuta();
+    if (puntoDestino) {
+      trazarLineaRuta();
+      evaluarRutaSalomNirgua(true);
+    }
     const instr = document.getElementById('instruccion-mapa');
     if (instr) instr.innerText = "🏁 Destino o toca en el mapa";
     mostrarToast("📍 Origen fijado por GPS con éxito", "Ubicación Lista", "success");
@@ -2383,7 +2871,10 @@ function buscarPuntoOrigenPorTexto() {
     puntoOrigen = [lat, lon];
     actualizarMarcadorOrigen();
     if (mapaRuta) mapaRuta.setView(puntoOrigen, 16);
-    if (puntoDestino) trazarLineaRuta();
+    if (puntoDestino) {
+      trazarLineaRuta();
+      evaluarRutaSalomNirgua(true);
+    }
   });
 }
 
@@ -2401,11 +2892,16 @@ function buscarPuntoDestinoPorTexto() {
       fijarMarcadorDestinoMapa(puntoDestino, texto);
       mapaRuta.setView(puntoDestino, 16);
       trazarLineaRuta();
+      evaluarRutaSalomNirgua(true);
     }
   });
 }
 
 function buscarUbicacionNirguaPrecisa(textoBusqueda, callbackExito) {
+  if (normalizarTexto(textoBusqueda).includes('salom')) {
+    callbackExito(10.1765, -68.4882);
+    return;
+  }
   const query = `${textoBusqueda}, Nirgua, Yaracuy, Venezuela`;
   fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`)
     .then(res => res.json())
@@ -3596,7 +4092,8 @@ function renderizarModalCarrito() {
   const contenedor = document.getElementById('lista-modal-carrito');
   const { total, cant } = calcularTotal();
   const esDeliveryGratis = cant > 20;
-  const costoDelivery = esDeliveryGratis ? 0.00 : 1.00;
+  const tarifaBaseZona = estaEnZonaSalom(clienteLatActual, clienteLngActual) ? datosSalom.properties.tarifa : 1.00;
+  const costoDelivery = esDeliveryGratis ? 0.00 : tarifaBaseZona;
   const totalConDelivery = total + costoDelivery;
 
   document.getElementById('modal-carrito-monto-total').innerText = `$${totalConDelivery.toFixed(2)}`;
@@ -3675,6 +4172,7 @@ function irAPagarTransporteDirecto() {
     mostrarToast("Toca el mapa o escribe a dónde vas.", "Destino Requerido", "info");
     return;
   }
+  evaluarRutaSalomNirgua(false);
   esPagoTransporteDirecto = true;
   clienteLatActual = puntoDestino[0];
   clienteLngActual = puntoDestino[1];
@@ -3737,7 +4235,8 @@ function prepararPaso2Datos() {
 
     const { total, cant } = calcularTotal();
     const esDeliveryGratis = cant > 20;
-    const costoDelivery = esDeliveryGratis ? 0.00 : 1.00;
+    const tarifaBaseZona = estaEnZonaSalom(clienteLatActual, clienteLngActual) ? datosSalom.properties.tarifa : 1.00;
+  const costoDelivery = esDeliveryGratis ? 0.00 : tarifaBaseZona;
     const totalFinal = total + costoDelivery;
 
     if (cantUnidadesEl) cantUnidadesEl.innerText = `${cant} ${cant === 1 ? 'unidad' : 'unidades'}`;
@@ -4270,7 +4769,9 @@ function seleccionarCategoriaVehiculo(categoria) {
     if (radioCarro) { radioCarro.innerText = "radio_button_unchecked"; radioCarro.className = "material-symbols-outlined text-[20px] text-slate-300"; }
     if (boxMoto) boxMoto.classList.remove('hidden');
     if (boxCarro) boxCarro.classList.add('hidden');
-    seleccionarTarifaEspecifica('moto', transporteModoZona === 'interurbano' ? 'moto_media' : 'moto_corta', transporteModoZona === 'interurbano' ? 'Moto Media / Sectores' : 'Moto Corta / Urbana');
+    if (!evaluarRutaSalomNirgua(false)) {
+      seleccionarTarifaEspecifica('moto', transporteModoZona === 'interurbano' ? 'moto_media' : 'moto_corta', transporteModoZona === 'interurbano' ? 'Moto Media / Sectores' : 'Moto Corta / Urbana');
+    }
   } else {
     if (btnCarro) btnCarro.className = clsCardAct;
     if (btnMoto) btnMoto.className = clsCardInact;
@@ -4278,7 +4779,9 @@ function seleccionarCategoriaVehiculo(categoria) {
     if (radioMoto) { radioMoto.innerText = "radio_button_unchecked"; radioMoto.className = "material-symbols-outlined text-[20px] text-slate-300"; }
     if (boxCarro) boxCarro.classList.remove('hidden');
     if (boxMoto) boxMoto.classList.add('hidden');
-    seleccionarTarifaEspecifica('carro', transporteModoZona === 'interurbano' ? 'carro_salon' : 'carro_corto', transporteModoZona === 'interurbano' ? 'Carro Salón / Extensa' : 'Carro Corto / Estándar');
+    if (!evaluarRutaSalomNirgua(false)) {
+      seleccionarTarifaEspecifica('carro', transporteModoZona === 'interurbano' ? 'carro_salon' : 'carro_corto', transporteModoZona === 'interurbano' ? 'Carro Salón / Extensa' : 'Carro Corto / Estándar');
+    }
   }
 }
 
@@ -4311,29 +4814,19 @@ function seleccionarTransporte(tipo, costo) {
   }
 }
 
-function aplicarObjetoTarifasPB(t) {
-  if (!t) return;
-  if (t.moto_corta !== undefined) tarifasTransporte.moto_corta = parseFloat(t.moto_corta);
-  if (t.moto_media !== undefined) tarifasTransporte.moto_media = parseFloat(t.moto_media);
-  if (t.moto_salon !== undefined) tarifasTransporte.moto_salon = parseFloat(t.moto_salon);
-  if (t.carro_corto !== undefined) tarifasTransporte.carro_corto = parseFloat(t.carro_corto);
-  if (t.carro_salon !== undefined) tarifasTransporte.carro_salon = parseFloat(t.carro_salon);
-  actualizarUIPreciosTransporte();
-}
-
-async function sincronizarTarifasTransporteDesdePB() {
-  if (!pbActivo || !pb) return;
-  try {
-    const lista = await pb.collection('configuracion_tarifas_transporte').getList(1, 1, { sort: '-updated' });
-    if (lista.items && lista.items[0]) {
-      aplicarObjetoTarifasPB(lista.items[0]);
+function sincronizarTarifasTransporteDesdeFirebase() {
+  if (!firebaseActivo || !db) return;
+  db.ref('configuracion_tarifas_transporte').on('value', (snap) => {
+    const t = snap.val();
+    if (t) {
+      if (t.moto_corta !== undefined) tarifasTransporte.moto_corta = parseFloat(t.moto_corta);
+      if (t.moto_media !== undefined) tarifasTransporte.moto_media = parseFloat(t.moto_media);
+      if (t.moto_salon !== undefined) tarifasTransporte.moto_salon = parseFloat(t.moto_salon);
+      if (t.carro_corto !== undefined) tarifasTransporte.carro_corto = parseFloat(t.carro_corto);
+      if (t.carro_salon !== undefined) tarifasTransporte.carro_salon = parseFloat(t.carro_salon);
+      actualizarUIPreciosTransporte();
     }
-    pb.collection('configuracion_tarifas_transporte').subscribe('*', (e) => {
-      if (e.record) aplicarObjetoTarifasPB(e.record);
-    }).catch(() => {});
-  } catch (err) {
-    console.warn("Tarifas transporte PB:", err?.message || err);
-  }
+  });
 }
 
 function reiniciarPuntosRuta() {
@@ -4413,6 +4906,9 @@ function obtenerUbicacionGPS(silencioso = false) {
       if (latInput) latInput.value = clienteLatActual;
       const lngInput = document.getElementById('lngGPS');
       if (lngInput) lngInput.value = clienteLngActual;
+      if (typeof prepararPaso2Datos === 'function') {
+        prepararPaso2Datos();
+      }
 
       if (lblGps) lblGps.innerHTML = `📍 Ubicación GPS detectada con éxito`;
       const gpsPill = document.getElementById('checkout-gps-estado-pill');
@@ -4459,7 +4955,17 @@ function enviarPedidoAConductor() {
   const numOrden = `FLASH-${Math.floor(1000 + Math.random() * 9000)}`;
   const { total: totalProductos, cant: cantProductos } = calcularTotal();
   const esDeliveryGratis = !esPagoTransporteDirecto && (cantProductos > 20);
-  const costoDelivery = esPagoTransporteDirecto ? 0.00 : (esDeliveryGratis ? 0.00 : 1.00);
+  let latCheckSalom = clienteLatActual;
+  let lngCheckSalom = clienteLngActual;
+  if ((latCheckSalom === null || lngCheckSalom === null) && ubicacionGPS) {
+    const mSalom = ubicacionGPS.match(/q=(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || ubicacionGPS.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+    if (mSalom) {
+      latCheckSalom = parseFloat(mSalom[1]);
+      lngCheckSalom = parseFloat(mSalom[2]);
+    }
+  }
+  const tarifaBaseZonaEnvio = estaEnZonaSalom(latCheckSalom, lngCheckSalom) ? datosSalom.properties.tarifa : 1.00;
+  const costoDelivery = esPagoTransporteDirecto ? 0.00 : (esDeliveryGratis ? 0.00 : tarifaBaseZonaEnvio);
   const montoTotalCalculado = esPagoTransporteDirecto ? precioTransporte : (totalProductos + costoDelivery);
 
   const listaItemsArray = [];
@@ -4550,1134 +5056,47 @@ function enviarPedidoAConductor() {
   const inpNotaTrans = document.getElementById('input-nota-transporte');
   notaChoferTransporte = inpNotaTrans ? inpNotaTrans.value.trim() : '';
 
-  if (pbActivo && pb) {
-    try {
-      const payloadPedidoPB = {
-        orden: numOrden,
-        origenPedido: 'App Cliente Web',
-        tipoServicio: esPagoTransporteDirecto ? 'transporte' : 'delivery',
-        vehiculoRequerido: esPagoTransporteDirecto ? (tipoTransporteSeleccionado === 'carro' ? 'Carro' : 'Moto') : 'Cualquiera',
-        claseCarrera: esPagoTransporteDirecto ? claseCarreraSeleccionada : '',
-        notaChofer: esPagoTransporteDirecto ? notaChoferTransporte : '',
-        cupon: esPagoTransporteDirecto ? cuponTransporteAplicado : '',
-        cliente: nombre,
-        telefono: limpiarTelefonoId(telefono) || telefono,
-        telefonoOriginal: telefono,
-        direccion: direccion || textoDestinoStr || 'Ubicación especificada',
-        ubicacionGPS: ubicacionGPSFinal,
-        lat: latDestinoFinal,
-        lng: lngDestinoFinal,
-        destinoLat: latDestinoFinal,
-        destinoLng: lngDestinoFinal,
-        origenLat: latOrigenFinal,
-        origenLng: lngOrigenFinal,
-        metodoPago: `${metodoPagoActual} (Pago Contra Entrega)`,
-        pagoContraEntrega: true,
-        pagaCon: montoPaga || '',
-        subtotal: totalProductos,
-        costoDelivery: costoDelivery,
-        deliveryGratis: esDeliveryGratis,
-        cantProductos: cantProductos,
-        total: montoTotalCalculado,
-        totalBs: tasaBCVActual > 0 ? parseFloat((montoTotalCalculado * tasaBCVActual).toFixed(2)) : 0,
-        estado: 'pendiente',
-        chofer: 'Sin Asignar',
-        choferTelefono: '',
-        tiendaId: esRestauranteComida ? (tiendaDetectadaId || '') : 'supermercado_flash',
-        tiendaNombre: esRestauranteComida ? (tiendaDetectadaNombre || '') : 'Supermercado Flash',
-        tiendaPublicaCliente: nombreTiendaCliente,
-        esSupermercadoFlash: !esRestauranteComida && !esPagoTransporteDirecto,
-        porcentajeComision: tiendaDetectadaId ? tiendaPctComision : 0,
-        comisionFlash: comisionFlash,
-        netoTienda: netoTienda,
-        anotadoEnCuenta: !!tiendaDetectadaId,
-        items: listaItemsArray,
-        fecha: new Date().toISOString()
-      };
-
-      pb.collection('pedidos').create(payloadPedidoPB)
-        .then((recordCreado) => {
-          const idRealPB = recordCreado && recordCreado.id ? recordCreado.id : null;
-          if (idRealPB) {
-            try {
-              let hist = JSON.parse(localStorage.getItem('pedidosflash_historial') || '[]');
-              hist = hist.map(h => (h.orden === numOrden ? { ...h, id: idRealPB } : h));
-              localStorage.setItem('pedidosflash_historial', JSON.stringify(hist));
-            } catch (e) {}
-            activarRastreoPedidoCliente(idRealPB);
-          }
-        })
-        .catch((err) => {
-          console.error("Error al guardar pedido en PocketBase:", err);
-        });
-
-      if (telefono) {
-        const telLimpio = limpiarTelefonoId(telefono);
-        if (telLimpio) {
-          pb.collection('usuarios_clientes')
-            .getFirstListItem(`telefono="${telLimpio}"`)
-            .catch(() => {
-              return pb.collection('usuarios_clientes').create({
-                nombre: nombre,
-                telefono: telLimpio,
-                telefonoOriginal: telefono,
-                direccion: direccion || '',
-                pin: usuarioActivo && usuarioActivo.pin ? usuarioActivo.pin : '0000'
-              });
-            })
-            .catch(() => {});
-        }
-      }
-
-      const registroHistorial = {
-        id: numOrden,
-        orden: numOrden,
-        tipoServicio: esPagoTransporteDirecto ? 'transporte' : 'delivery',
-        fecha: new Date().toISOString(),
-        total: montoTotalCalculado,
-        deliveryGratis: esDeliveryGratis,
-        costoDelivery: costoDelivery,
-        direccion: direccion || textoDestinoStr || 'Ubicación especificada',
-        estado: 'pendiente',
-        tiendaNombre: nombreTiendaCliente,
-        items: listaItemsArray
-      };
-      guardarEnHistorialCliente(registroHistorial);
-      activarRastreoPedidoCliente(numOrden);
-
-      if (tiendaDetectadaId && esRestauranteComida) {
-        const descItems = listaItemsArray.map(i => `${i.cantidad}x ${i.nombre}`).join(', ');
-        pb.collection('cuentas_tiendas').create({
-          tiendaId: tiendaDetectadaId,
-          orden: numOrden,
-          concepto: descItems,
-          montoVenta: totalVentaTienda,
-          porcentajeComision: tiendaPctComision,
-          comisionFlash: comisionFlash,
-          netoTienda: netoTienda,
-          cliente: nombre,
-          fecha: new Date().toISOString()
-        }).catch(() => {});
-      }
-    } catch (e) {
-      console.error("Error al registrar en PocketBase:", e);
-    }
-  } else {
-    const nuevoPedidoId = `offline_${Date.now()}`;
-    const registroHistorial = {
-      id: nuevoPedidoId,
-      orden: numOrden,
-      tipoServicio: esPagoTransporteDirecto ? 'transporte' : 'delivery',
-      fecha: new Date().toISOString(),
-      total: montoTotalCalculado,
-      deliveryGratis: esDeliveryGratis,
-      costoDelivery: costoDelivery,
-      direccion: direccion || textoDestinoStr || 'Ubicación especificada',
-      estado: 'pendiente',
-      tiendaNombre: nombreTiendaCliente,
-      items: listaItemsArray
-    };
-    guardarEnHistorialCliente(registroHistorial);
-    activarRastreoPedidoCliente(nuevoPedidoId);
-  }
-
-  carrito = {};
-  actualizarTotales();
-  volverAPaso1();
-  mostrarToast("Se vació tu carrito", "Mi Carrito", "info");
-}
-window.vaciarCarrito = vaciarCarrito;
-
-function toggleEditorEntrega(forzarAbrir = null) {
-  const editor = document.getElementById('editor-entrega-checkout');
-  if (!editor) return;
-  if (forzarAbrir === true) editor.classList.remove('hidden');
-  else if (forzarAbrir === false) editor.classList.add('hidden');
-  else editor.classList.toggle('hidden');
-}
-window.toggleEditorEntrega = toggleEditorEntrega;
-
-function sincronizarResumenEntrega() {
-  const nom = (document.getElementById('nombreCliente') || {}).value || '';
-  const tel = (document.getElementById('telefonoCliente') || {}).value || '';
-  const dir = (document.getElementById('direccion') || {}).value || '';
-
-  const resDir = document.getElementById('checkout-resumen-direccion');
-  const resCli = document.getElementById('checkout-resumen-cliente');
-  if (resDir) {
-    resDir.innerText = dir.trim() ? dir.trim() : 'Toca "Cambiar" para ingresar tu dirección';
-  }
-  if (resCli) {
-    if (nom.trim() || tel.trim()) {
-      resCli.innerText = [nom.trim(), tel.trim()].filter(Boolean).join(' • ');
-    } else {
-      resCli.innerText = 'Completa tu nombre y teléfono';
-    }
-  }
-}
-window.sincronizarResumenEntrega = sincronizarResumenEntrega;
-
-function cerrarModalCarrito() {
-  document.getElementById('modal-carrito-detalle').classList.add('hidden');
-}
-
-function renderizarModalCarrito() {
-  const contenedor = document.getElementById('lista-modal-carrito');
-  const { total, cant } = calcularTotal();
-  const esDeliveryGratis = cant > 20;
-  const costoDelivery = esDeliveryGratis ? 0.00 : 1.00;
-  const totalConDelivery = total + costoDelivery;
-
-  document.getElementById('modal-carrito-monto-total').innerText = `$${totalConDelivery.toFixed(2)}`;
-
-  const avisoPromoModal = document.getElementById('modal-carrito-promo-aviso');
-  if (avisoPromoModal) {
-    if (esDeliveryGratis) {
-      avisoPromoModal.className = "bg-emerald-950/80 border border-emerald-500/50 rounded-xl p-2 text-center text-[10px] text-emerald-300 font-bold";
-      avisoPromoModal.innerHTML = `🎉 ¡Llevas ${cant} productos! ¡Tu delivery es GRATIS ($0.00)!`;
-    } else if (cant === 20) {
-      avisoPromoModal.className = "bg-amber-950/80 border border-amber-500/50 rounded-xl p-2 text-center text-[10px] text-amber-300 font-bold";
-      avisoPromoModal.innerHTML = `⚡ ¡Llevas 20 productos! Compra más de 20 productos y el delivery es gratis (¡Falta 1 solo!)`;
-    } else {
-      const faltan = 21 - cant;
-      avisoPromoModal.className = "bg-slate-950/90 border border-emerald-500/30 rounded-xl p-2 text-center text-[10px] text-emerald-400 font-medium";
-      avisoPromoModal.innerHTML = `🎁 Compra más de 20 productos y el delivery es gratis (Llevas ${cant}/20, faltan ${faltan})`;
-    }
-  }
-
-  contenedor.innerHTML = "";
-  Object.keys(carrito).forEach(id => {
-    const item = carrito[id];
-    const precioTxt = item.esPersonalizado
-      ? `<span class="text-[10px] text-accent-cyan font-bold block">A Pedido (Precio Variable)</span>`
-      : `<span class="text-xs text-accent-yellow font-black">$${(item.cantidad * item.precio).toFixed(2)}</span>`;
-
-    const esRestaurante = item.tiendaId && (infoLocales[item.tiendaId] || item.tiendaId === 'moravos' || item.tiendaId === 'fran_chero' || item.tiendaId === 'antons' || item.tiendaId === 'zirus');
-    const nomT = (item.tiendaId && infoLocales[item.tiendaId]) ? infoLocales[item.tiendaId].nombre : item.tiendaNombre;
-    const tiendaLabel = esRestaurante && nomT
-      ? `<span class="text-[9px] text-amber-400 font-bold block">🏪 ${nomT}</span>`
-      : `<span class="text-[9px] text-cyan-400 font-semibold block">⚡ Supermercado Flash</span>`;
-
-    contenedor.innerHTML += `
-      <div class="flex items-center justify-between bg-slate-950/85 p-3 rounded-2xl border border-slate-800">
-        <div class="flex-1 pr-2">
-          <h5 class="text-xs font-bold text-white line-clamp-1">${item.nombre}</h5>
-          ${tiendaLabel}
-          ${precioTxt}
-        </div>
-        <div class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
-          <button onclick="cambiarCantCarrito('${id}', -1)" type="button" class="btn-tactil w-7 h-7 bg-slate-800 text-white font-black rounded-lg text-xs flex items-center justify-center">-</button>
-          <span class="text-xs font-black text-white w-5 text-center">${item.cantidad}</span>
-          <button onclick="cambiarCantCarrito('${id}', 1)" type="button" class="btn-tactil w-7 h-7 bg-accent-magenta text-white font-black rounded-lg text-xs flex items-center justify-center">+</button>
-        </div>
-      </div>
-    `;
-  });
-  if (window.lucide) lucide.createIcons();
-}
-
-function irAPaso2() {
-  if (calcularTotal().cant === 0) {
-    mostrarToast("Agrega al menos un artículo para continuar.", "Canasta Vacía", "info");
-    return;
-  }
-  esPagoTransporteDirecto = false;
-  const tit2 = document.getElementById('titulo-paso-2');
-  const titRes = document.getElementById('titulo-resumen-paso2');
-  if (tit2) tit2.innerText = "Mi Carrito";
-  if (titRes) titRes.innerText = "Tus Productos";
-  prepararPaso2Datos();
-  if (!clienteLatActual) {
-    obtenerUbicacionGPS(true);
-  }
-}
-
-function irAPagarTransporteDirecto() {
-  if (transporteModoZona === 'rural' && rutaRuralActual) {
-    puntoDestino = [rutaRuralActual.lat, rutaRuralActual.lng];
-    textoDestinoStr = rutaRuralActual.name;
-    precioTransporte = tipoTransporteSeleccionado === 'carro' ? rutaRuralActual.carroUsd : rutaRuralActual.motoUsd;
-  }
-  if (!puntoDestino) {
-    const editor = document.getElementById('transporte-editor-ruta');
-    if (editor) editor.classList.remove('hidden');
-    mostrarToast("Toca el mapa o escribe a dónde vas.", "Destino Requerido", "info");
-    return;
-  }
-  esPagoTransporteDirecto = true;
-  clienteLatActual = puntoDestino[0];
-  clienteLngActual = puntoDestino[1];
-  const tit2 = document.getElementById('titulo-paso-2');
-  const titRes = document.getElementById('titulo-resumen-paso2');
-  if (tit2) tit2.innerText = "Solicitud de Transporte";
-  if (titRes) titRes.innerText = "Detalle del Viaje";
-  if (textoDestinoStr && textoDestinoStr !== "No seleccionado") {
-    document.getElementById('direccion').value = textoDestinoStr;
-  }
-  prepararPaso2Datos();
-}
-
-function prepararPaso2Datos() {
-  const listaResumen = document.getElementById('resumen-lista-paso2');
-  const promoCard = document.getElementById('checkout-promo-envio');
-  const btnAgregarMas = document.getElementById('btn-agregar-mas-super');
-  const cantUnidadesEl = document.getElementById('checkout-cant-unidades');
-  const subLabelEl = document.getElementById('checkout-subtotal-label');
-  const subValEl = document.getElementById('checkout-subtotal-val');
-  const delRowEl = document.getElementById('checkout-delivery-row');
-  const delValEl = document.getElementById('checkout-delivery-val');
-  const bcvRefEl = document.getElementById('checkout-bcv-ref');
-  const totalResumenEl = document.getElementById('total-precio-resumen');
-  const btnTotalEl = document.getElementById('checkout-btn-total');
-
-  if (!listaResumen) return;
-  listaResumen.innerHTML = "";
-
-  if (esPagoTransporteDirecto) {
-    if (promoCard) promoCard.classList.add('hidden');
-    if (btnAgregarMas) btnAgregarMas.classList.add('hidden');
-    if (delRowEl) delRowEl.classList.add('hidden');
-    if (cantUnidadesEl) cantUnidadesEl.innerText = "1 viaje";
-
-    const nombreServicio = `Transporte: ${claseCarreraSeleccionada}`;
-    const txtBsResumen = tasaBCVActual > 0 ? ` • ${formatearBs(precioTransporte)}` : '';
-    listaResumen.innerHTML = `
-      <div class="flex items-center gap-3 bg-slate-50/80 p-2.5 rounded-xl">
-        <div class="w-14 h-14 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-sm border border-slate-100">
-          <span class="material-symbols-outlined text-2xl text-[#FF4B3A]">two_wheeler</span>
-        </div>
-        <div class="flex-1 min-w-0">
-          <h2 class="text-sm font-bold text-slate-900 truncate">${nombreServicio}</h2>
-          <span class="text-xs text-slate-400 font-medium block truncate">${textoDestinoStr}</span>
-          <span class="text-sm font-black text-slate-900 mt-1 block">$${precioTransporte.toFixed(2)}</span>
-        </div>
-      </div>
-    `;
-
-    if (subLabelEl) subLabelEl.innerText = "Tarifa de Viaje (1)";
-    if (subValEl) subValEl.innerText = `$${precioTransporte.toFixed(2)}`;
-    if (bcvRefEl) bcvRefEl.innerText = tasaBCVActual > 0 ? `Ref. ${formatearBs(precioTransporte)}` : 'Tasa BCV referencial';
-    if (totalResumenEl) totalResumenEl.innerText = `$${precioTransporte.toFixed(2)}${txtBsResumen}`;
-    if (btnTotalEl) btnTotalEl.innerText = `$${precioTransporte.toFixed(2)}`;
-  } else {
-    if (promoCard) promoCard.classList.remove('hidden');
-    if (btnAgregarMas) btnAgregarMas.classList.remove('hidden');
-    if (delRowEl) delRowEl.classList.remove('hidden');
-
-    const { total, cant } = calcularTotal();
-    const esDeliveryGratis = cant > 20;
-    const costoDelivery = esDeliveryGratis ? 0.00 : 1.00;
-    const totalFinal = total + costoDelivery;
-
-    if (cantUnidadesEl) cantUnidadesEl.innerText = `${cant} ${cant === 1 ? 'unidad' : 'unidades'}`;
-
-    const promoBadge = document.getElementById('checkout-promo-badge');
-    const promoSub = document.getElementById('checkout-promo-sub');
-    const promoCount = document.getElementById('checkout-promo-count');
-    const promoBar = document.getElementById('checkout-promo-bar');
-
-    if (promoBadge && promoSub && promoCount && promoBar) {
-      const pct = Math.min(100, Math.round((cant / 20) * 100));
-      promoBar.style.width = `${pct}%`;
-      promoCount.innerText = `${cant} / 20`;
-      if (esDeliveryGratis) {
-        promoBadge.innerText = "¡Desbloqueado!";
-        promoSub.innerText = "¡Tu delivery en Nirgua va por la casa!";
-      } else {
-        const faltan = 21 - cant;
-        promoBadge.innerText = `Faltan ${faltan}`;
-        promoSub.innerText = `Agrega ${faltan} ${faltan === 1 ? 'producto' : 'productos'} más`;
-      }
-    }
-
-    Object.keys(carrito).forEach(id => {
-      const item = carrito[id];
-      const baseId = id.includes('_') && !mapaProductos[id] ? id.split('_')[0] : id;
-      const prodRef = mapaProductos[id] || mapaProductos[baseId] || null;
-      const imgSrc = (prodRef && prodRef.imagen) ? prodRef.imagen : 'img/logo.jfif';
-      const subTxt = item.tiendaNombre ? item.tiendaNombre : (item.esPersonalizado ? 'Bajo pedido' : 'Supermercado Flash');
-      const unitTxt = item.esPersonalizado
-        ? `<span class="text-xs font-bold text-[#0B1E36]">Variable</span>`
-        : `<span class="text-sm font-black text-slate-900">$${(item.precio || 0).toFixed(2)}</span><span class="text-[10px] text-slate-400">c/u</span>`;
-
-      listaResumen.innerHTML += `
-        <div class="flex items-center gap-3 py-2 bg-slate-50/70 p-2.5 rounded-xl">
-          <img class="w-14 h-14 rounded-lg object-contain bg-white p-1 shrink-0 shadow-sm" src="${imgSrc}" alt="${item.nombre}" onerror="this.onerror=null; this.src='img/logo.jfif';">
-          <div class="flex-1 min-w-0">
-            <h2 class="text-xs sm:text-sm font-bold text-slate-900 truncate">${item.nombre}</h2>
-            <span class="text-[11px] text-slate-400 font-medium block truncate">${subTxt}</span>
-            <div class="flex items-center gap-1.5 mt-0.5">
-              ${unitTxt}
-            </div>
-          </div>
-          <div class="flex items-center bg-white rounded-xl shadow-sm p-1 shrink-0 border border-slate-100">
-            <button onclick="cambiarCantCarrito('${id}', -1)" aria-label="Disminuir" class="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-[#FF4B3A] hover:bg-slate-50 active:scale-90 transition-all" type="button">
-              <span class="material-symbols-outlined text-base">remove</span>
-            </button>
-            <span class="w-6 text-center text-xs font-black text-slate-800">${item.cantidad}</span>
-            <button onclick="cambiarCantCarrito('${id}', 1)" aria-label="Aumentar" class="w-7 h-7 flex items-center justify-center rounded-lg text-[#FF4B3A] hover:bg-[#FF4B3A]/10 active:scale-90 transition-all" type="button">
-              <span class="material-symbols-outlined text-base">add</span>
-            </button>
-          </div>
-        </div>
-      `;
-    });
-
-    if (subLabelEl) subLabelEl.innerText = `Subtotal Productos (${cant})`;
-    if (subValEl) subValEl.innerText = `$${total.toFixed(2)}`;
-    if (delValEl) {
-      delValEl.innerText = esDeliveryGratis ? '¡GRATIS! ($0.00)' : '$1.00';
-      delValEl.className = esDeliveryGratis ? 'font-black text-emerald-600' : 'font-bold text-slate-800';
-    }
-    if (bcvRefEl) {
-      bcvRefEl.innerText = tasaBCVActual > 0 ? `Ref. ${formatearBs(totalFinal)}` : 'Tasa BCV referencial';
-    }
-    if (totalResumenEl) totalResumenEl.innerText = `$${totalFinal.toFixed(2)}`;
-    if (btnTotalEl) btnTotalEl.innerText = `$${totalFinal.toFixed(2)}`;
-  }
-
-  if (usuarioActivo) {
-    if (usuarioActivo.nombre && !document.getElementById('nombreCliente').value) {
-      document.getElementById('nombreCliente').value = usuarioActivo.nombre;
-    }
-    if (usuarioActivo.telefono && !document.getElementById('telefonoCliente').value) {
-      document.getElementById('telefonoCliente').value = usuarioActivo.telefono;
-    }
-    if (usuarioActivo.direccion && !document.getElementById('direccion').value) {
-      document.getElementById('direccion').value = usuarioActivo.direccion;
-    }
-  }
-
-  sincronizarResumenEntrega();
-
-  const faltaDato =
-    !document.getElementById('nombreCliente').value.trim() ||
-    !document.getElementById('telefonoCliente').value.trim() ||
-    (!esPagoTransporteDirecto && !document.getElementById('direccion').value.trim());
-  toggleEditorEntrega(faltaDato);
-
-  document.getElementById('paso-catalogo').classList.add('hidden');
-  document.getElementById('paso-datos').classList.remove('hidden');
-  if (window.lucide) lucide.createIcons();
-}
-
-function volverAPaso1() {
-  document.getElementById('paso-datos').classList.add('hidden');
-  document.getElementById('paso-catalogo').classList.remove('hidden');
-}
-
-function seleccionarMetodoPago(metodo) {
-  const btnMovil = document.getElementById('btn-pago-movil');
-  const btnEfec = document.getElementById('btn-pago-efectivo');
-  const btnDiv = document.getElementById('btn-pago-divisas');
-
-  const cajaMovil = document.getElementById('caja-pago-movil');
-  const cajaEfec = document.getElementById('caja-pago-efectivo');
-  const cajaDiv = document.getElementById('caja-pago-divisas');
-
-  [btnMovil, btnEfec, btnDiv].forEach(b => {
-    if (b) b.className = "btn-tactil bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center justify-center gap-1 text-center opacity-80";
-  });
-  [cajaMovil, cajaEfec, cajaDiv].forEach(c => { if (c) c.classList.add('hidden'); });
-
-  if (metodo === 'pago_movil') {
-    if (btnMovil) btnMovil.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-[#0B1E36] flex flex-col items-center justify-center gap-1 text-center shadow-sm";
-    if (cajaMovil) cajaMovil.classList.remove('hidden');
-    metodoPagoActual = 'Pago Móvil';
-  } else if (metodo === 'efectivo') {
-    if (btnEfec) btnEfec.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-emerald-600 flex flex-col items-center justify-center gap-1 text-center shadow-sm";
-    if (cajaEfec) cajaEfec.classList.remove('hidden');
-    metodoPagoActual = 'Efectivo';
-  } else {
-    if (btnDiv) btnDiv.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-amber-500 flex flex-col items-center justify-center gap-1 text-center shadow-sm";
-    if (cajaDiv) cajaDiv.classList.remove('hidden');
-    metodoPagoActual = 'Zelle / Divisas';
-  }
-  document.getElementById('metodoPagoElegido').value = `${metodoPagoActual} (Al Recibir)`;
-}
-
-function fijarMontoPaga(monto) {
-  document.getElementById('montoPagaCliente').value = monto;
-  mostrarToast(`Pagas con: ${monto}`, "Vuelto", "info");
-}
-
-function copiarDatosPagoMovil(banco) {
-  let datos = "";
-  let nombreBanco = "";
-
-  if (banco === 'provincial') {
-    datos = "Banco Provincial (0108) - 04144205169 - V-31060250";
-    nombreBanco = "Banco Provincial";
-  } else {
-    datos = "Banco de Venezuela (0102) - 04262566854 - V-12286636";
-    nombreBanco = "Banco de Venezuela";
-  }
-
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(datos).then(() => {
-      mostrarToast(`Datos de ${nombreBanco} copiados`, "Copiado", "success");
-    }).catch(() => {
-      mostrarToast(datos, nombreBanco, "info");
-    });
-  } else {
-    mostrarToast(datos, nombreBanco, "info");
-  }
-}
-
-function seleccionarBeneficiario(tipo) {
-  const btnMio = document.getElementById('btn-beneficiario-mio');
-  const btnTercero = document.getElementById('btn-beneficiario-tercero');
-  const contenedorTercero = document.getElementById('contenedor-tercero');
-  const inputTipo = document.getElementById('tipoBeneficiario');
-
-  if (tipo === 'mio') {
-    btnMio.className = "btn-tactil p-2 rounded-xl border-2 border-[#0B1E36] bg-[#0B1E36] text-white text-xs font-bold";
-    btnTercero.className = "btn-tactil p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold";
-    contenedorTercero.classList.add('hidden');
-    inputTipo.value = "Es para mí";
-  } else {
-    btnTercero.className = "btn-tactil p-2 rounded-xl border-2 border-[#FF4B3A] bg-[#FF4B3A] text-white text-xs font-bold";
-    btnMio.className = "btn-tactil p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold";
-    contenedorTercero.classList.remove('hidden');
-    inputTipo.value = "Es para otra persona";
-  }
-}
-
-// ================= TARIFAS DE TRANSPORTE SINCRONIZADAS CON ADMIN =================
-let tarifasTransporte = {
-  moto_corta: 1.00,
-  moto_media: 3.50,
-  moto_salon: 4.00,
-  carro_corto: 4.00,
-  carro_salon: 8.00
-};
-let claveTarifaSeleccionada = 'moto_corta';
-let claseCarreraSeleccionada = 'Moto Corta / Urbana';
-let transporteModoZona = 'urbano'; // 'urbano' | 'interurbano' | 'rural'
-let cuponTransporteAplicado = '';
-let notaChoferTransporte = '';
-let rutaRuralActual = {
-  id: 'salom',
-  name: 'Salom',
-  eta: '14 km • ~18 min',
-  motoUsd: 4.00,
-  carroUsd: 7.50,
-  lat: 10.1489,
-  lng: -68.4775
-};
-
-const RURAL_ROUTES_META = {
-  salom: { motoUsd: 4.00, carroUsd: 7.50 },
-  hatoviejo: { motoUsd: 3.50, carroUsd: 6.00 },
-  temerla: { motoUsd: 2.50, carroUsd: 4.50 },
-  corozo: { motoUsd: 2.00, carroUsd: 3.50 }
-};
-
-function formatearBs(montoUsd) {
-  if (!tasaBCVActual || tasaBCVActual <= 0) return '';
-  return `Bs. ${(montoUsd * tasaBCVActual).toFixed(2).replace('.', ',')}`;
-}
-
-function toggleEditorRutaTransporte() {
-  const ed = document.getElementById('transporte-editor-ruta');
-  if (ed) ed.classList.toggle('hidden');
-}
-window.toggleEditorRutaTransporte = toggleEditorRutaTransporte;
-
-function setTransporteCategoria(modo) {
-  transporteModoZona = modo || 'urbano';
-
-  const pillUrb = document.getElementById('pill-trans-urbano');
-  const pillInt = document.getElementById('pill-trans-interurbano');
-  const pillRur = document.getElementById('pill-trans-rural');
-
-  const clsAct = "trans-cat-pill btn-tactil flex-1 py-2 px-3 rounded-full bg-inverse-surface text-white text-xs font-bold shadow-md flex items-center justify-center gap-1.5 whitespace-nowrap ring-1 ring-white/10";
-  const clsInact = "trans-cat-pill btn-tactil flex-1 py-2 px-3 rounded-full bg-white text-secondary text-xs font-bold shadow-sm border border-slate-200 hover:bg-slate-50 flex items-center justify-center gap-1.5 whitespace-nowrap";
-
-  if (pillUrb) pillUrb.className = modo === 'urbano' ? clsAct : clsInact;
-  if (pillInt) pillInt.className = modo === 'interurbano' ? clsAct : clsInact;
-  if (pillRur) pillRur.className = modo === 'rural' ? clsAct : clsInact;
-
-  const hUrb = document.getElementById('header-transporte-urbano');
-  const hRur = document.getElementById('header-transporte-rural');
-  const pUrb = document.getElementById('transporte-panel-urbano');
-  const pRur = document.getElementById('transporte-panel-rural');
-
-  if (modo === 'rural') {
-    if (hUrb) hUrb.classList.add('hidden');
-    if (hRur) hRur.classList.remove('hidden');
-    if (pUrb) pUrb.classList.add('hidden');
-    if (pRur) {
-      pRur.classList.remove('hidden');
-      pRur.classList.add('flex');
-    }
-    aplicarRutaRuralEnUI();
-  } else {
-    if (hRur) hRur.classList.add('hidden');
-    if (hUrb) hUrb.classList.remove('hidden');
-    if (pRur) {
-      pRur.classList.add('hidden');
-      pRur.classList.remove('flex');
-    }
-    if (pUrb) pUrb.classList.remove('hidden');
-
-    if (modo === 'interurbano') {
-      if (tipoTransporteSeleccionado === 'carro') {
-        seleccionarTarifaEspecifica('carro', 'carro_salon', 'Carro Salón / Extensa');
-      } else {
-        seleccionarTarifaEspecifica('moto', 'moto_media', 'Moto Media / Sectores');
-      }
-    } else {
-      if (tipoTransporteSeleccionado === 'carro') {
-        seleccionarTarifaEspecifica('carro', 'carro_corto', 'Carro Corto / Estándar');
-      } else {
-        seleccionarTarifaEspecifica('moto', 'moto_corta', 'Moto Corta / Urbana');
-      }
-    }
-  }
-}
-window.setTransporteCategoria = setTransporteCategoria;
-
-function selectRoute(id, mUsd, cUsd, name, eta, lat, lng) {
-  rutaRuralActual = {
-    id,
-    name,
-    eta,
-    motoUsd: parseFloat(mUsd) || 4.00,
-    carroUsd: parseFloat(cUsd) || 7.50,
-    lat: lat || 10.1489,
-    lng: lng || -68.4775
+  const datosPedidoUnificado = {
+    orden: numOrden,
+    tipoServicio: esPagoTransporteDirecto ? 'transporte' : 'delivery',
+    vehiculoRequerido: esPagoTransporteDirecto ? (tipoTransporteSeleccionado === 'carro' ? 'Carro' : 'Moto') : 'Cualquiera',
+    claseCarrera: esPagoTransporteDirecto ? claseCarreraSeleccionada : null,
+    notaChofer: esPagoTransporteDirecto ? notaChoferTransporte : '',
+    cupon: esPagoTransporteDirecto ? cuponTransporteAplicado : '',
+    cliente: nombre,
+    telefono: telefono,
+    direccion: direccion || textoDestinoStr || 'Ubicación especificada',
+    ubicacionGPS: ubicacionGPSFinal,
+    lat: latDestinoFinal,
+    lng: lngDestinoFinal,
+    destinoLat: latDestinoFinal,
+    destinoLng: lngDestinoFinal,
+    origenLat: latOrigenFinal,
+    origenLng: lngOrigenFinal,
+    metodoPago: `${metodoPagoActual} (Pago Contra Entrega)`,
+    pagoContraEntrega: true,
+    pagaCon: montoPaga || '',
+    subtotal: totalProductos,
+    costoDelivery: costoDelivery,
+    deliveryGratis: esDeliveryGratis,
+    cantProductos: cantProductos,
+    total: montoTotalCalculado,
+    estado: 'pendiente',
+    chofer: 'Sin Asignar',
+    choferTelefono: '',
+    tiendaId: esRestauranteComida ? (tiendaDetectadaId || '') : 'supermercado_flash',
+    tiendaNombre: esRestauranteComida ? (tiendaDetectadaNombre || '') : 'Supermercado Flash',
+    tiendaPublicaCliente: nombreTiendaCliente,
+    esSupermercadoFlash: !esRestauranteComida && !esPagoTransporteDirecto,
+    porcentajeComision: tiendaDetectadaId ? tiendaPctComision : 0,
+    comisionFlash: comisionFlash,
+    netoTienda: netoTienda,
+    anotadoEnCuenta: !!tiendaDetectadaId,
+    items: listaItemsArray,
+    fecha: new Date().toISOString()
   };
-  aplicarRutaRuralEnUI();
-}
-window.selectRoute = selectRoute;
 
-function setModeAndSelect(mode, id, mUsd, cUsd, name, eta, lat, lng) {
-  tipoTransporteSeleccionado = mode;
-  selectRoute(id, mUsd, cUsd, name, eta, lat, lng);
-}
-window.setModeAndSelect = setModeAndSelect;
-
-function setGlobalVehicleMode(mode) {
-  tipoTransporteSeleccionado = mode;
-  aplicarRutaRuralEnUI();
-}
-window.setGlobalVehicleMode = setGlobalVehicleMode;
-
-function aplicarRutaRuralEnUI() {
-  const r = rutaRuralActual;
-  const isMoto = tipoTransporteSeleccionado !== 'carro';
-  const finalUsd = isMoto ? r.motoUsd : r.carroUsd;
-  const vehicleText = isMoto ? 'Moto' : 'Carro';
-
-  precioTransporte = finalUsd;
-  claseCarreraSeleccionada = `Ruta Rural: ${r.name} (${vehicleText})`;
-  puntoDestino = [r.lat, r.lng];
-  textoDestinoStr = r.name;
-
-  if (mapaRuta && typeof L !== 'undefined') {
-    fijarMarcadorDestinoMapa(puntoDestino, r.name);
-    trazarLineaRuta();
-  }
-
-  const distEl = document.getElementById('lbl-hud-distancia');
-  const durEl = document.getElementById('lbl-hud-tiempo');
-  if (distEl) distEl.innerText = `Nirgua ➔ ${r.name}`;
-  if (durEl) durEl.innerText = r.eta;
-
-  const btnMoto = document.getElementById('btn-mode-moto');
-  const btnCarro = document.getElementById('btn-mode-carro');
-  if (btnMoto && btnCarro) {
-    if (isMoto) {
-      btnMoto.className = "px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 bg-primary text-white shadow-sm";
-      btnCarro.className = "px-3 py-1 rounded-lg text-xs font-semibold text-secondary hover:text-on-surface transition-all flex items-center gap-1";
-    } else {
-      btnCarro.className = "px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 bg-primary text-white shadow-sm";
-      btnMoto.className = "px-3 py-1 rounded-lg text-xs font-semibold text-secondary hover:text-on-surface transition-all flex items-center gap-1";
-    }
-  }
-
-  ['salom', 'hatoviejo', 'temerla', 'corozo'].forEach(key => {
-    const card = document.getElementById(`route-card-${key}`);
-    const check = document.getElementById(`check-${key}`);
-    const boxMoto = document.getElementById(`box-${key}-moto`);
-    const boxCarro = document.getElementById(`box-${key}-carro`);
-    if (!card || !check || !boxMoto || !boxCarro) return;
-
-    if (key === r.id) {
-      card.className = `route-card rounded-2xl p-3.5 bg-white border-2 border-primary shadow-md bg-gradient-to-br from-primary/5 via-white to-white transition-all cursor-pointer relative ${key === 'salom' ? 'mt-1' : ''}`;
-      check.innerText = "check_circle";
-      check.className = "material-symbols-outlined text-[22px] text-primary";
-      if (isMoto) {
-        boxMoto.className = "moto-box p-2 rounded-xl border-2 border-primary bg-primary/10 flex flex-col justify-between transition-all";
-        boxCarro.className = "carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low hover:bg-slate-100 flex flex-col justify-between transition-all";
-      } else {
-        boxCarro.className = "carro-box p-2 rounded-xl border-2 border-primary bg-primary/10 flex flex-col justify-between transition-all";
-        boxMoto.className = "moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low hover:bg-slate-100 flex flex-col justify-between transition-all";
-      }
-    } else {
-      card.className = `route-card rounded-2xl p-3.5 bg-white border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all cursor-pointer relative ${key === 'salom' ? 'mt-1' : ''}`;
-      check.innerText = "radio_button_unchecked";
-      check.className = "material-symbols-outlined text-[22px] text-slate-300";
-      boxMoto.className = "moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all";
-      boxCarro.className = "carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all";
-    }
-  });
-
-  actualizarUIPreciosTransporte();
-}
-
-function abrirModalRutasRurales() {
-  const modal = document.getElementById('rural-routes-modal');
-  if (modal) modal.classList.remove('hidden');
-}
-window.abrirModalRutasRurales = abrirModalRutasRurales;
-
-function cerrarModalRutasRurales() {
-  const modal = document.getElementById('rural-routes-modal');
-  if (modal) modal.classList.add('hidden');
-}
-window.cerrarModalRutasRurales = cerrarModalRutasRurales;
-
-function filtrarModalRutasRurales() {
-  const inp = document.getElementById('input-busqueda-rural-modal');
-  const q = normalizarTexto(inp ? inp.value : '');
-  document.querySelectorAll('.item-ruta-rural-modal').forEach(el => {
-    const nom = normalizarTexto(el.getAttribute('data-nombre') || el.innerText);
-    el.style.display = !q || nom.includes(q) ? 'flex' : 'none';
-  });
-}
-window.filtrarModalRutasRurales = filtrarModalRutasRurales;
-
-function seleccionarRutaRuralDesdeModal(id, mUsd, cUsd, name, eta, lat, lng) {
-  cerrarModalRutasRurales();
-  setTransporteCategoria('rural');
-  selectRoute(id, mUsd, cUsd, name, eta, lat, lng);
-  mostrarToast(`Ruta seleccionada: ${name}`, "Ruta Rural Lista", "success");
-}
-window.seleccionarRutaRuralDesdeModal = seleccionarRutaRuralDesdeModal;
-
-function cotizarRutaRuralEspecial(nombreZona) {
-  cerrarModalRutasRurales();
-  setTransporteCategoria('urbano');
-  const inpDest = document.getElementById('inputBuscadorDestino');
-  if (inpDest) inpDest.value = nombreZona;
-  textoDestinoStr = nombreZona;
-  actualizarRecapTransporte();
-  const ed = document.getElementById('transporte-editor-ruta');
-  if (ed) ed.classList.remove('hidden');
-  buscarPuntoDestinoPorTexto();
-  mostrarToast(`Destino "${nombreZona}" fijado. Confirma tarifa con el chofer.`, "Cotizar Ruta", "info");
-}
-window.cotizarRutaRuralEspecial = cotizarRutaRuralEspecial;
-
-function toggleSelectorPagoTransporte() {
-  const chips = document.getElementById('transporte-pago-chips');
-  if (!chips) return;
-  if (chips.classList.contains('hidden')) {
-    chips.classList.remove('hidden');
-    chips.classList.add('grid');
-  } else {
-    chips.classList.add('hidden');
-    chips.classList.remove('grid');
-  }
-}
-window.toggleSelectorPagoTransporte = toggleSelectorPagoTransporte;
-
-function seleccionarMetodoPagoTransporte(metodo, label) {
-  seleccionarMetodoPago(metodo);
-  const lbl = document.getElementById('transporte-metodo-pago-lbl');
-  if (lbl) lbl.innerText = label;
-  const chips = document.getElementById('transporte-pago-chips');
-  if (chips) {
-    chips.classList.add('hidden');
-    chips.classList.remove('grid');
-  }
-  mostrarToast(`Pago seleccionado: ${label}`, "Método de Pago", "success");
-}
-window.seleccionarMetodoPagoTransporte = seleccionarMetodoPagoTransporte;
-
-function toggleExtraTransporte(tipo) {
-  const box = document.getElementById(tipo === 'cupon' ? 'transporte-cupon-box' : 'transporte-nota-box');
-  if (box) box.classList.toggle('hidden');
-}
-window.toggleExtraTransporte = toggleExtraTransporte;
-
-function aplicarCuponTransporte() {
-  const inp = document.getElementById('input-cupon-transporte');
-  const cod = inp ? inp.value.trim().toUpperCase() : '';
-  if (!cod) {
-    mostrarToast("Escribe un código de cupón", "Cupón", "info");
-    return;
-  }
-  cuponTransporteAplicado = cod;
-  mostrarToast(`Cupón "${cod}" adjuntado a tu solicitud`, "Cupón Aplicado", "success");
-}
-window.aplicarCuponTransporte = aplicarCuponTransporte;
-
-function actualizarUIPreciosTransporte() {
-  Object.keys(tarifasTransporte).forEach(clave => {
-    const val = parseFloat(tarifasTransporte[clave]) || 0;
-    const elUsd = document.getElementById(`val-${clave}`);
-    const elBs = document.getElementById(`bs-${clave}`);
-    if (elUsd) elUsd.innerText = `$${val.toFixed(2)}`;
-    if (elBs) elBs.innerText = formatearBs(val) || 'Ref. BCV';
-  });
-
-  // Actualizar precios en tarjetas rurales si hay tasa BCV
-  Object.keys(RURAL_ROUTES_META).forEach(rKey => {
-    const meta = RURAL_ROUTES_META[rKey];
-    const bsM = document.getElementById(`bs-${rKey}-moto`);
-    const bsC = document.getElementById(`bs-${rKey}-carro`);
-    if (bsM) bsM.innerText = formatearBs(meta.motoUsd) || 'Tasa BCV';
-    if (bsC) bsC.innerText = formatearBs(meta.carroUsd) || 'Tasa BCV';
-  });
-
-  const baseMoto = document.getElementById('lbl-precio-base-moto');
-  const bsBaseMoto = document.getElementById('bs-base-moto');
-  const baseCarro = document.getElementById('lbl-precio-base-carro');
-  const bsBaseCarro = document.getElementById('bs-base-carro');
-
-  const motoActUsd = tipoTransporteSeleccionado === 'moto' && transporteModoZona !== 'rural'
-    ? (parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || tarifasTransporte.moto_corta)
-    : tarifasTransporte.moto_corta;
-  const carroActUsd = tipoTransporteSeleccionado === 'carro' && transporteModoZona !== 'rural'
-    ? (parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || tarifasTransporte.carro_corto)
-    : tarifasTransporte.carro_corto;
-
-  if (baseMoto) baseMoto.innerText = `$${motoActUsd.toFixed(2)}`;
-  if (bsBaseMoto) bsBaseMoto.innerText = formatearBs(motoActUsd) || 'Ref. BCV';
-  if (baseCarro) baseCarro.innerText = `$${carroActUsd.toFixed(2)}`;
-  if (bsBaseCarro) bsBaseCarro.innerText = formatearBs(carroActUsd) || 'Ref. BCV';
-
-  const badgeTasa = document.getElementById('badge-tasa-bcv-transporte');
-  if (badgeTasa && tasaBCVActual > 0) {
-    badgeTasa.innerText = `BCV: Bs. ${tasaBCVActual.toFixed(2)}`;
-  }
-
-  const isMoto = tipoTransporteSeleccionado !== 'carro';
-  if (transporteModoZona === 'rural' && rutaRuralActual) {
-    precioTransporte = isMoto ? rutaRuralActual.motoUsd : rutaRuralActual.carroUsd;
-  } else {
-    precioTransporte = parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || 1.00;
-  }
-
-  const ctaIcon = document.getElementById('cta-vehicle-icon');
-  const ctaTitle = document.getElementById('cta-button-text');
-  if (ctaIcon) ctaIcon.innerText = isMoto ? 'two_wheeler' : 'directions_car';
-  if (ctaTitle) {
-    if (transporteModoZona === 'rural' && rutaRuralActual) {
-      ctaTitle.innerText = `Solicitar ${isMoto ? 'Moto' : 'Carro'} a ${rutaRuralActual.name}`;
-    } else {
-      ctaTitle.innerText = isMoto ? 'Solicitar Moto Flash' : 'Solicitar Carro Flash';
-    }
-  }
-
-  const btnViaje = document.getElementById('txt-precio-btn-viaje');
-  if (btnViaje) {
-    const txtBs = tasaBCVActual > 0 ? ` • ${formatearBs(precioTransporte)}` : '';
-    btnViaje.innerText = `$${precioTransporte.toFixed(2)}${txtBs}`;
-  }
-}
-
-function seleccionarCategoriaVehiculo(categoria) {
-  tipoTransporteSeleccionado = categoria;
-  const btnMoto = document.getElementById('btn-cat-moto');
-  const btnCarro = document.getElementById('btn-cat-carro');
-  const radioMoto = document.getElementById('radio-moto');
-  const radioCarro = document.getElementById('radio-carro');
-  const boxMoto = document.getElementById('opciones-tarifa-moto');
-  const boxCarro = document.getElementById('opciones-tarifa-carro');
-
-  const clsCardAct = "btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border-2 border-primary shadow-md bg-gradient-to-b from-primary/5 via-white to-white flex flex-col justify-between transition-all duration-200";
-  const clsCardInact = "btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border border-slate-200 shadow-sm hover:border-slate-300 flex flex-col justify-between transition-all duration-200";
-
-  if (categoria === 'moto') {
-    if (btnMoto) btnMoto.className = clsCardAct;
-    if (btnCarro) btnCarro.className = clsCardInact;
-    if (radioMoto) { radioMoto.innerText = "check_circle"; radioMoto.className = "material-symbols-outlined text-[20px] text-primary"; }
-    if (radioCarro) { radioCarro.innerText = "radio_button_unchecked"; radioCarro.className = "material-symbols-outlined text-[20px] text-slate-300"; }
-    if (boxMoto) boxMoto.classList.remove('hidden');
-    if (boxCarro) boxCarro.classList.add('hidden');
-    seleccionarTarifaEspecifica('moto', transporteModoZona === 'interurbano' ? 'moto_media' : 'moto_corta', transporteModoZona === 'interurbano' ? 'Moto Media / Sectores' : 'Moto Corta / Urbana');
-  } else {
-    if (btnCarro) btnCarro.className = clsCardAct;
-    if (btnMoto) btnMoto.className = clsCardInact;
-    if (radioCarro) { radioCarro.innerText = "check_circle"; radioCarro.className = "material-symbols-outlined text-[20px] text-primary"; }
-    if (radioMoto) { radioMoto.innerText = "radio_button_unchecked"; radioMoto.className = "material-symbols-outlined text-[20px] text-slate-300"; }
-    if (boxCarro) boxCarro.classList.remove('hidden');
-    if (boxMoto) boxMoto.classList.add('hidden');
-    seleccionarTarifaEspecifica('carro', transporteModoZona === 'interurbano' ? 'carro_salon' : 'carro_corto', transporteModoZona === 'interurbano' ? 'Carro Salón / Extensa' : 'Carro Corto / Estándar');
-  }
-}
-
-function seleccionarTarifaEspecifica(vehiculo, clave, etiquetaClase) {
-  tipoTransporteSeleccionado = vehiculo;
-  claveTarifaSeleccionada = clave;
-  claseCarreraSeleccionada = etiquetaClase;
-  precioTransporte = parseFloat(tarifasTransporte[clave]) || 1.00;
-
-  document.querySelectorAll('.btn-tarifa-unidad').forEach(btn => {
-    btn.className = "btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5";
-  });
-
-  const btnSel = document.getElementById(`btn-tarifa-${clave}`);
-  if (btnSel) {
-    btnSel.className = "btn-tarifa-unidad btn-tactil p-2 rounded-xl border-2 border-primary bg-primary/10 text-on-surface text-center flex flex-col items-center justify-center gap-0.5 shadow-sm";
-  }
-
-  actualizarUIPreciosTransporte();
-}
-
-function seleccionarTransporte(tipo, costo) {
-  if (tipo === 'carro') {
-    seleccionarCategoriaVehiculo('carro');
-  } else {
-    seleccionarCategoriaVehiculo('moto');
-  }
-  if (typeof costo === 'number' && !isNaN(costo)) {
-    precioTransporte = costo;
-  }
-}
-
-function aplicarObjetoTarifasPB(t) {
-  if (!t) return;
-  if (t.moto_corta !== undefined) tarifasTransporte.moto_corta = parseFloat(t.moto_corta);
-  if (t.moto_media !== undefined) tarifasTransporte.moto_media = parseFloat(t.moto_media);
-  if (t.moto_salon !== undefined) tarifasTransporte.moto_salon = parseFloat(t.moto_salon);
-  if (t.carro_corto !== undefined) tarifasTransporte.carro_corto = parseFloat(t.carro_corto);
-  if (t.carro_salon !== undefined) tarifasTransporte.carro_salon = parseFloat(t.carro_salon);
-  actualizarUIPreciosTransporte();
-}
-
-async function sincronizarTarifasTransporteDesdePB() {
-  if (!pbActivo || !pb) return;
-  try {
-    const lista = await pb.collection('configuracion_tarifas_transporte').getList(1, 1, { sort: '-updated' });
-    if (lista.items && lista.items[0]) {
-      aplicarObjetoTarifasPB(lista.items[0]);
-    }
-    pb.collection('configuracion_tarifas_transporte').subscribe('*', (e) => {
-      if (e.record) aplicarObjetoTarifasPB(e.record);
-    }).catch(() => {});
-  } catch (err) {
-    console.warn("Tarifas transporte PB:", err?.message || err);
-  }
-}
-
-function reiniciarPuntosRuta() {
-  puntoDestino = null;
-  textoDestinoStr = "No seleccionado";
-  const inpOrig = document.getElementById('inputBuscadorOrigen');
-  const inpDest = document.getElementById('inputBuscadorDestino');
-  const instr = document.getElementById('instruccion-mapa');
-  if (inpOrig) inpOrig.value = "";
-  if (inpDest) inpDest.value = "";
-  if (instr) instr.innerText = "Toca mapa o escribe";
-  const distEl = document.getElementById('lbl-hud-distancia');
-  const durEl = document.getElementById('lbl-hud-tiempo');
-  if (distEl) distEl.innerText = "Toca el mapa o elige destino";
-  if (durEl) durEl.innerText = "~3 min";
-  if (window.marcadorDestRef && mapaRuta) mapaRuta.removeLayer(window.marcadorDestRef);
-  if (lineaTrayecto && mapaRuta) mapaRuta.removeLayer(lineaTrayecto);
-  actualizarRecapTransporte();
-  mostrarToast("Puntos de ruta reiniciados", "Mapa", "info");
-}
-
-function filtrarProductos() {
-  const q = normalizarTexto(document.getElementById('inputBusqueda').value);
-  if (q === "") {
-    volverAlMenuPrincipal();
-    return;
-  }
-
-  CATEGORIAS_CATALOGO.forEach(cat => {
-    if (!categoriasRenderizadas[cat]) renderizarCategoriaIndividual(cat);
-  });
-
-  document.getElementById('menu-principal-servicios').classList.add('hidden');
-  document.getElementById('contenedor-seccion-activa').classList.remove('hidden');
-
-  document.querySelectorAll('.seccion-target').forEach(el => {
-    if (el.id === 'sec-transporte' || el.id === 'sec-comida' || el.id === 'vista-local-comida') {
-      el.classList.add('hidden');
-      el.classList.remove('flex');
-      return;
-    }
-    let tieneCoincidencia = false;
-    el.querySelectorAll('.item-producto').forEach(card => {
-      const nombreCard = card.getAttribute('data-nombre') || '';
-      const coincide = nombreCard.includes(q);
-      card.style.display = coincide ? "flex" : "none";
-      if (coincide) tieneCoincidencia = true;
-    });
-    if (tieneCoincidencia) {
-      el.classList.remove('hidden');
-    } else {
-      el.classList.add('hidden');
-    }
-  });
-}
-
-// ================= OBTENER UBICACIÓN GPS LIMPIA =================
-function obtenerUbicacionGPS(silencioso = false) {
-  const btnGps = document.getElementById('btn-gps');
-  const lblGps = document.getElementById('lbl-gps');
-  if (!navigator.geolocation) {
-    if (!silencioso) mostrarToast("Navegador sin geolocalización", "Error", "error");
-    return;
-  }
-  if (lblGps) lblGps.innerText = "Conectando al satélite GPS...";
-  if (btnGps) btnGps.disabled = true;
-
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      clienteLatActual = pos.coords.latitude;
-      clienteLngActual = pos.coords.longitude;
-      const urlMaps = `https://maps.google.com/?q=${clienteLatActual},${clienteLngActual}`;
-
-      const inputGps = document.getElementById('ubicacionGPS');
-      if (inputGps) inputGps.value = urlMaps;
-      const latInput = document.getElementById('latGPS');
-      if (latInput) latInput.value = clienteLatActual;
-      const lngInput = document.getElementById('lngGPS');
-      if (lngInput) lngInput.value = clienteLngActual;
-
-      if (lblGps) lblGps.innerHTML = `📍 Ubicación GPS detectada con éxito`;
-      const gpsPill = document.getElementById('checkout-gps-estado-pill');
-      if (gpsPill) {
-        gpsPill.innerText = '✓ GPS listo';
-        gpsPill.className = 'text-[10px] font-bold text-emerald-600';
-      }
-      if (btnGps) {
-        btnGps.disabled = false;
-        btnGps.className = "btn-tactil w-full bg-emerald-50 text-emerald-700 border-2 border-emerald-400 font-extrabold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2";
-      }
-      if (!silencioso) mostrarToast("📍 Ubicación GPS detectada con éxito", "GPS Listo", "success");
-    },
-    () => {
-      if (lblGps) lblGps.innerText = "Tocar para adjuntar GPS en vivo";
-      if (btnGps) btnGps.disabled = false;
-      if (!silencioso) mostrarToast("Activa los permisos GPS de tu teléfono", "Aviso GPS", "info");
-    },
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-  );
-}
-
-// ================= ENVIAR PEDIDO CON DISPARO DUAL =================
-function enviarPedidoAConductor() {
-  const nombre = document.getElementById('nombreCliente').value.trim();
-  const telefono = document.getElementById('telefonoCliente').value.trim();
-  const direccion = document.getElementById('direccion').value.trim();
-  const tipoBeneficiario = document.getElementById('tipoBeneficiario').value;
-  const nombreTercero = document.getElementById('nombreTercero').value.trim();
-  const ubicacionGPS = document.getElementById('ubicacionGPS').value;
-  const montoPaga = document.getElementById('montoPagaCliente').value.trim();
-
-  if (!nombre || !telefono) {
-    toggleEditorEntrega(true);
-    mostrarToast("Por favor completa tu Nombre y Teléfono.", "Campos Requeridos", "error");
-    return;
-  }
-  if (!esPagoTransporteDirecto && !direccion) {
-    toggleEditorEntrega(true);
-    mostrarToast("Por favor ingresa la dirección de entrega.", "Dirección Requerida", "error");
-    return;
-  }
-
-  const numOrden = `FLASH-${Math.floor(1000 + Math.random() * 9000)}`;
-  const { total: totalProductos, cant: cantProductos } = calcularTotal();
-  const esDeliveryGratis = !esPagoTransporteDirecto && (cantProductos > 20);
-  const costoDelivery = esPagoTransporteDirecto ? 0.00 : (esDeliveryGratis ? 0.00 : 1.00);
-  const montoTotalCalculado = esPagoTransporteDirecto ? precioTransporte : (totalProductos + costoDelivery);
-
-  const listaItemsArray = [];
-  let tiendaDetectadaId = null;
-  let tiendaDetectadaNombre = null;
-  let tiendaPctComision = 8;
-  let totalVentaTienda = 0;
-
-  if (!esPagoTransporteDirecto) {
-    Object.keys(carrito).forEach(id => {
-      const it = carrito[id];
-      listaItemsArray.push({
-        id: id,
-        nombre: it.nombre,
-        precio: it.precio || 0,
-        cantidad: it.cantidad,
-        esPersonalizado: it.esPersonalizado || false,
-        fotoReferencia: it.fotoReferencia || null,
-        tiendaId: it.tiendaId || null,
-        tiendaNombre: it.tiendaNombre || null
-      });
-
-      if (it.tiendaId) {
-        tiendaDetectadaId = it.tiendaId;
-        tiendaDetectadaNombre = it.tiendaNombre || (infoLocales[it.tiendaId] ? infoLocales[it.tiendaId].nombre : 'Comercio');
-        if (infoLocales[it.tiendaId] && infoLocales[it.tiendaId].porcentajeComision) {
-          tiendaPctComision = parseFloat(infoLocales[it.tiendaId].porcentajeComision);
-        }
-        totalVentaTienda += (it.precio || 0) * it.cantidad;
-      }
-    });
-  } else {
-    listaItemsArray.push({
-      nombre: `Servicio de Transporte: ${claseCarreraSeleccionada}`,
-      precio: precioTransporte,
-      cantidad: 1
-    });
-  }
-
-  if (!tiendaDetectadaId) {
-    const itemMoravos = listaItemsArray.find(i => i.nombre.toLowerCase().includes('moravo') || i.nombre.toLowerCase().includes('morau'));
-    if (itemMoravos) {
-      tiendaDetectadaId = 'moravos';
-      tiendaDetectadaNombre = 'Moravos Café';
-      tiendaPctComision = (infoLocales.moravos && infoLocales.moravos.porcentajeComision) ? parseFloat(infoLocales.moravos.porcentajeComision) : 8;
-      totalVentaTienda = montoTotalCalculado;
-    }
-  }
-
-  const comisionFlash = (totalVentaTienda * tiendaPctComision) / 100;
-  const netoTienda = totalVentaTienda - comisionFlash;
-
-  let latDestinoFinal = null;
-  let lngDestinoFinal = null;
-  let latOrigenFinal = 10.1506;
-  let lngOrigenFinal = -68.5668;
-
-  if (esPagoTransporteDirecto) {
-    latOrigenFinal = puntoOrigen ? puntoOrigen[0] : 10.1506;
-    lngOrigenFinal = puntoOrigen ? puntoOrigen[1] : -68.5668;
-    latDestinoFinal = puntoDestino ? puntoDestino[0] : 10.1506;
-    lngDestinoFinal = puntoDestino ? puntoDestino[1] : -68.5668;
-  } else {
-    if (clienteLatActual !== null && clienteLngActual !== null) {
-      latDestinoFinal = clienteLatActual;
-      lngDestinoFinal = clienteLngActual;
-    } else if (ubicacionGPS) {
-      const m = ubicacionGPS.match(/q=(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/) || ubicacionGPS.match(/@(-?\d+\.?\d*),\s*(-?\d+\.?\d*)/);
-      if (m) {
-        latDestinoFinal = parseFloat(m[1]);
-        lngDestinoFinal = parseFloat(m[2]);
-      }
-    }
-    if (latDestinoFinal === null || isNaN(latDestinoFinal)) {
-      latDestinoFinal = 10.1506;
-      lngDestinoFinal = -68.5668;
-    }
-  }
-
-  const ubicacionGPSFinal = ubicacionGPS || `https://maps.google.com/?q=${latDestinoFinal},${lngDestinoFinal}`;
-
-  let esRestauranteComida = false;
-  if (tiendaDetectadaId && (infoLocales[tiendaDetectadaId] || tiendaDetectadaId === 'moravos' || tiendaDetectadaId === 'fran_chero' || tiendaDetectadaId === 'antons' || tiendaDetectadaId === 'zirus')) {
-    esRestauranteComida = true;
-  }
-  const nombreTiendaCliente = esRestauranteComida ? (tiendaDetectadaNombre || (infoLocales[tiendaDetectadaId] ? infoLocales[tiendaDetectadaId].nombre : 'Comercio Aliado')) : (esPagoTransporteDirecto ? 'Transporte Flash' : 'Supermercado Flash');
-
-  const inpNotaTrans = document.getElementById('input-nota-transporte');
-  notaChoferTransporte = inpNotaTrans ? inpNotaTrans.value.trim() : '';
+  guardarPedidoEnPocketBase(datosPedidoUnificado);
 
   if (firebaseActivo && db) {
     try {
@@ -5866,38 +5285,27 @@ function enviarPedidoAConductor() {
   });
 }
 
-// ================= SINCRONIZACIÓN POCKETBASE (TIEMPO REAL) =================
-function aplicarTiendaPB(t) {
-  if (!t) return;
-  const k = t.slug || t.clave || t.id;
-  if (!k) return;
-  infoLocales[k] = { ...(infoLocales[k] || {}), ...t, id: k, pbId: t.id };
-}
-
-function aplicarProductoTiendaPB(p) {
-  if (!p) return;
-  const tid = p.tiendaId || p.local;
-  const pid = p.codigo || p.slug || p.id;
-  if (!tid || !pid) return;
-  if (!productosDinamicosTiendas[tid]) productosDinamicosTiendas[tid] = {};
-  productosDinamicosTiendas[tid][pid] = { ...p, id: pid, pbId: p.id, tiendaId: tid };
-}
-
-async function sincronizarTiendasDesdePB() {
-  if (!pbActivo || !pb) return;
-  try {
-    const [listaTiendas, listaProdTiendas] = await Promise.all([
-      pb.collection('tiendas').getFullList().catch(() => []),
-      pb.collection('productos_tiendas').getFullList().catch(() => [])
-    ]);
-
-    if (listaTiendas.length > 0) {
-      listaTiendas.forEach(aplicarTiendaPB);
+// ================= SINCRONIZACIÓN FIREBASE =================
+function sincronizarTiendasDesdeFirebase() {
+  if (!firebaseActivo || !db) return;
+  db.ref('tiendas').on('value', (snapshot) => {
+    const val = snapshot.val();
+    if (val) {
+      Object.keys(val).forEach(k => {
+        infoLocales[k] = { ...(infoLocales[k] || {}), ...val[k], id: k };
+      });
       renderizarLocalesComerciales();
+      if (tiendaAbiertaActualId && infoLocales[tiendaAbiertaActualId]) {
+        renderizarCategoriasLocal(tiendaAbiertaActualId);
+        renderizarMenuLocalActual();
+      }
     }
+  });
 
-    if (listaProdTiendas.length > 0) {
-      listaProdTiendas.forEach(aplicarProductoTiendaPB);
+  db.ref('productos_tiendas').on('value', (snapshot) => {
+    const val = snapshot.val();
+    if (val) {
+      productosDinamicosTiendas = val;
       reconstruirMapaProductos();
       if (tiendaAbiertaActualId) {
         renderizarCategoriasLocal(tiendaAbiertaActualId);
@@ -5906,153 +5314,107 @@ async function sincronizarTiendasDesdePB() {
         renderizarLocalesComerciales();
       }
     }
+  });
+}
 
-    pb.collection('tiendas').subscribe('*', (e) => {
-      if (e.action === 'delete' && e.record) {
-        const k = e.record.slug || e.record.clave || e.record.id;
-        if (infoLocales[k]) infoLocales[k].eliminado = true;
-      } else if (e.record) {
-        aplicarTiendaPB(e.record);
-      }
-      renderizarLocalesComerciales();
-      if (tiendaAbiertaActualId && infoLocales[tiendaAbiertaActualId]) {
-        renderizarCategoriasLocal(tiendaAbiertaActualId);
-        renderizarMenuLocalActual();
-      }
-    }).catch(() => {});
+function sincronizarCatalogoFlashDesdeFirebase() {
+  if (!firebaseActivo || !db) return;
+  db.ref('catalogo_flash').on('value', (snapshot) => {
+    const val = snapshot.val();
+    if (val) {
+      let cambio = false;
+      Object.keys(val).forEach(id => {
+        const itemFB = val[id];
+        const nuevoPrecio = parseFloat(itemFB.precioBase);
+        const esEliminado = itemFB.eliminado === true;
 
-    pb.collection('productos_tiendas').subscribe('*', (e) => {
-      if (e.record) {
-        if (e.action === 'delete') e.record.eliminado = true;
-        aplicarProductoTiendaPB(e.record);
-        reconstruirMapaProductos();
-        if (tiendaAbiertaActualId) {
-          renderizarCategoriasLocal(tiendaAbiertaActualId);
-          renderizarMenuLocalActual();
-        } else if (seccionActual === 'comida') {
-          renderizarLocalesComerciales();
+        if (mapaProductos[id]) {
+          const itemExistente = mapaProductos[id];
+          if (esEliminado) {
+            delete mapaProductos[id];
+            const cat = itemExistente.categoria;
+            if (productos[cat]) {
+              productos[cat] = productos[cat].filter(p => p.id !== id);
+            }
+            cambio = true;
+            return;
+          }
+
+          const catDestino = itemFB.categoria || itemExistente.categoria;
+          const precioEfectivo = (catDestino === 'farmacia' || catDestino === 'ferreteria') ? 0 : nuevoPrecio;
+          if (!isNaN(precioEfectivo) && itemExistente.precioBase !== precioEfectivo) {
+            itemExistente.precioBase = precioEfectivo;
+            cambio = true;
+          }
+          if (itemFB.nombre && itemExistente.nombre !== itemFB.nombre) {
+            itemExistente.nombre = itemFB.nombre;
+            cambio = true;
+          }
+          if (itemFB.badge !== undefined && itemExistente.badge !== itemFB.badge) {
+            itemExistente.badge = itemFB.badge;
+            cambio = true;
+          }
+          if (itemFB.imagen && itemExistente.imagen !== itemFB.imagen) {
+            itemExistente.imagen = itemFB.imagen;
+            cambio = true;
+          }
+          if (itemFB.sub !== undefined && itemExistente.sub !== itemFB.sub) {
+            itemExistente.sub = itemFB.sub;
+            cambio = true;
+          }
+          if (itemFB.esGranel !== undefined && itemExistente.esGranel !== itemFB.esGranel) {
+            itemExistente.esGranel = itemFB.esGranel;
+            cambio = true;
+          }
+          if (itemFB.disponible !== undefined && itemExistente.disponible !== itemFB.disponible) {
+            itemExistente.disponible = itemFB.disponible;
+            cambio = true;
+          }
+          if (itemFB.categoria && itemExistente.categoria !== itemFB.categoria) {
+            const catVieja = itemExistente.categoria;
+            if (productos[catVieja]) {
+              productos[catVieja] = productos[catVieja].filter(p => p.id !== id);
+            }
+            const catNueva = itemFB.categoria;
+            if (!productos[catNueva]) productos[catNueva] = [];
+            itemExistente.categoria = catNueva;
+            productos[catNueva].push(itemExistente);
+            cambio = true;
+          }
+        } else {
+          if (!esEliminado) {
+            const cat = itemFB.categoria || 'viveres';
+            if (!productos[cat]) productos[cat] = [];
+            const precioNuevoEfectivo = (cat === 'farmacia' || cat === 'ferreteria')
+              ? 0
+              : (!isNaN(nuevoPrecio) ? nuevoPrecio : 1.0);
+            const nuevoItem = {
+              id: id,
+              nombre: itemFB.nombre || 'Nuevo Producto',
+              precioBase: precioNuevoEfectivo,
+              categoria: cat,
+              sub: itemFB.sub || '',
+              badge: itemFB.badge || '',
+              imagen: itemFB.imagen || 'img/logo.jfif',
+              esGranel: !!itemFB.esGranel,
+              disponible: itemFB.disponible !== false
+            };
+            if (nuevoItem.esGranel) {
+              nuevoItem.unidadMedida = 'g';
+              nuevoItem.minGranel = itemFB.minGranel || 200;
+              nuevoItem.maxGranel = itemFB.maxGranel || 3000;
+              nuevoItem.pasoGranel = itemFB.pasoGranel || 100;
+              nuevoItem.defGranel = itemFB.defGranel || 500;
+            }
+            productos[cat].push(nuevoItem);
+            mapaProductos[id] = nuevoItem;
+            cambio = true;
+          }
         }
-      }
-    }).catch(() => {});
-  } catch (err) {
-    console.warn("Error sincronizando tiendas PB:", err?.message || err);
-  }
-}
-
-function aplicarItemCatalogoPB(itemPB) {
-  if (!itemPB) return false;
-  const id = itemPB.codigo || itemPB.slug || itemPB.id;
-  if (!id) return false;
-
-  const nuevoPrecio = parseFloat(itemPB.precioBase ?? itemPB.precio);
-  const esEliminado = itemPB.eliminado === true;
-  let cambio = false;
-
-  if (mapaProductos[id]) {
-    const itemExistente = mapaProductos[id];
-    if (esEliminado) {
-      delete mapaProductos[id];
-      const cat = itemExistente.categoria;
-      if (productos[cat]) {
-        productos[cat] = productos[cat].filter(p => p.id !== id);
-      }
-      return true;
+      });
+      if (cambio) renderizarCatalogo(false);
     }
-
-    const catDestino = itemPB.categoria || itemExistente.categoria;
-    const precioEfectivo = (catDestino === 'farmacia' || catDestino === 'ferreteria') ? 0 : nuevoPrecio;
-    if (!isNaN(precioEfectivo) && itemExistente.precioBase !== precioEfectivo) {
-      itemExistente.precioBase = precioEfectivo;
-      cambio = true;
-    }
-    if (itemPB.nombre && itemExistente.nombre !== itemPB.nombre) {
-      itemExistente.nombre = itemPB.nombre;
-      cambio = true;
-    }
-    if (itemPB.badge !== undefined && itemExistente.badge !== itemPB.badge) {
-      itemExistente.badge = itemPB.badge;
-      cambio = true;
-    }
-    if (itemPB.imagen && itemExistente.imagen !== itemPB.imagen) {
-      itemExistente.imagen = itemPB.imagen;
-      cambio = true;
-    }
-    if (itemPB.sub !== undefined && itemExistente.sub !== itemPB.sub) {
-      itemExistente.sub = itemPB.sub;
-      cambio = true;
-    }
-    if (itemPB.esGranel !== undefined && itemExistente.esGranel !== itemPB.esGranel) {
-      itemExistente.esGranel = itemPB.esGranel;
-      cambio = true;
-    }
-    if (itemPB.disponible !== undefined && itemExistente.disponible !== itemPB.disponible) {
-      itemExistente.disponible = itemPB.disponible;
-      cambio = true;
-    }
-    if (itemPB.categoria && itemExistente.categoria !== itemPB.categoria) {
-      const catVieja = itemExistente.categoria;
-      if (productos[catVieja]) {
-        productos[catVieja] = productos[catVieja].filter(p => p.id !== id);
-      }
-      const catNueva = itemPB.categoria;
-      if (!productos[catNueva]) productos[catNueva] = [];
-      itemExistente.categoria = catNueva;
-      productos[catNueva].push(itemExistente);
-      cambio = true;
-    }
-  } else if (!esEliminado) {
-    const cat = itemPB.categoria || 'viveres';
-    if (!productos[cat]) productos[cat] = [];
-    const precioNuevoEfectivo = (cat === 'farmacia' || cat === 'ferreteria')
-      ? 0
-      : (!isNaN(nuevoPrecio) ? nuevoPrecio : 1.0);
-    const nuevoItem = {
-      id: id,
-      pbId: itemPB.id,
-      nombre: itemPB.nombre || 'Nuevo Producto',
-      precioBase: precioNuevoEfectivo,
-      categoria: cat,
-      sub: itemPB.sub || '',
-      badge: itemPB.badge || '',
-      imagen: itemPB.imagen || 'img/logo.jfif',
-      esGranel: !!itemPB.esGranel,
-      disponible: itemPB.disponible !== false
-    };
-    if (nuevoItem.esGranel) {
-      nuevoItem.unidadMedida = 'g';
-      nuevoItem.minGranel = itemPB.minGranel || 200;
-      nuevoItem.maxGranel = itemPB.maxGranel || 3000;
-      nuevoItem.pasoGranel = itemPB.pasoGranel || 100;
-      nuevoItem.defGranel = itemPB.defGranel || 500;
-    }
-    productos[cat].push(nuevoItem);
-    mapaProductos[id] = nuevoItem;
-    cambio = true;
-  }
-
-  return cambio;
-}
-
-async function sincronizarCatalogoFlashDesdePB() {
-  if (!pbActivo || !pb) return;
-  try {
-    const items = await pb.collection('catalogo_flash').getFullList();
-    let huboCambio = false;
-    items.forEach(it => {
-      if (aplicarItemCatalogoPB(it)) huboCambio = true;
-    });
-    if (huboCambio) renderizarCatalogo(false);
-
-    pb.collection('catalogo_flash').subscribe('*', (e) => {
-      if (!e.record) return;
-      if (e.action === 'delete') e.record.eliminado = true;
-      if (aplicarItemCatalogoPB(e.record)) {
-        renderizarCatalogo(false);
-      }
-    }).catch(() => {});
-  } catch (err) {
-    console.warn("Error sincronizando catalogo_flash PB:", err?.message || err);
-  }
+  });
 }
 
 // ================= RASTREO SATELITAL EN VIVO CLIENTE (CON OSRM Y HUD) =================
@@ -6063,19 +5425,16 @@ let marcadorClienteDestRef = null;
 let marcadorClienteChoferRef = null;
 let lineaRutaChoferOSRM = null;
 let listenerGpsChoferActivo = null;
-let unsubGpsChoferPB = null;
-let unsubPedidoActivoPB = null;
-let pedidoActivoPbRecordId = null;
+let listenerPedidoActivoRef = null;
 let datosUltimoPedido = null;
 let datosUltimoGpsChofer = null;
 
-async function activarRastreoPedidoCliente(pedidoId) {
-  if (!pedidoId || !pbActivo || !pb) return;
+function activarRastreoPedidoCliente(pedidoId) {
+  if (!pedidoId) return;
+  suscribirRastreoPedidoPocketBase(pedidoId);
+  if (!db) return;
   pedidoActivoClienteId = pedidoId;
   localStorage.setItem('pedidosflash_pedido_activo', pedidoId);
-
-  const banner = document.getElementById('banner-flotante-rastreo');
-  if (banner) banner.classList.remove('hidden');
 
   const dotP = document.getElementById('nav-pulse-dot');
   const dotS = document.getElementById('nav-static-dot');
@@ -6084,26 +5443,13 @@ async function activarRastreoPedidoCliente(pedidoId) {
   if (dotS) dotS.classList.remove('hidden');
   if (btnR) btnR.classList.add('text-emerald-600');
 
-  if (typeof unsubPedidoActivoPB === 'function') {
-    try { unsubPedidoActivoPB(); } catch (e) {}
-    unsubPedidoActivoPB = null;
-  }
-
-  const reg = await resolverRegistroPB('pedidos', pedidoId, 'orden');
-  if (!reg) return;
-
-  pedidoActivoPbRecordId = reg.id;
-  pedidoActivoClienteId = reg.id;
-  localStorage.setItem('pedidosflash_pedido_activo', reg.id);
-  actualizarVistaRastreoCliente(reg);
-
-  try {
-    unsubPedidoActivoPB = await pb.collection('pedidos').subscribe(reg.id, (e) => {
-      if (e.record) actualizarVistaRastreoCliente(e.record);
-    });
-  } catch (err) {
-    console.warn("Suscripción pedido PB:", err?.message || err);
-  }
+  if (listenerPedidoActivoRef) listenerPedidoActivoRef.off();
+  listenerPedidoActivoRef = db.ref(`pedidos/${pedidoId}`);
+  listenerPedidoActivoRef.on('value', (snap) => {
+    const p = snap.val();
+    if (!p) return;
+    actualizarVistaRastreoCliente(p);
+  });
 }
 
 function cerrarModalExitoYAbrirRastreo() {
@@ -6123,8 +5469,9 @@ function abrirModalRastreoCliente() {
         mapaRastreoClienteInstance.invalidateSize();
       }
     }
-    if (pedidoActivoClienteId && pbActivo && pb) {
-      resolverRegistroPB('pedidos', pedidoActivoClienteId, 'orden').then(p => {
+    if (pedidoActivoClienteId && db) {
+      db.ref(`pedidos/${pedidoActivoClienteId}`).once('value').then(snap => {
+        const p = snap.val();
         if (p) actualizarVistaRastreoCliente(p);
       });
     }
@@ -6333,8 +5680,6 @@ function actualizarVistaRastreoCliente(p) {
     const dotS = document.getElementById('nav-static-dot');
     if (dotP) dotP.classList.add('hidden');
     if (dotS) dotS.classList.add('hidden');
-    const banner = document.getElementById('banner-flotante-rastreo');
-    if (banner) banner.classList.add('hidden');
 
     if (!p.calificacionRegistrada) {
       setTimeout(abrirModalCalificacion, 600);
@@ -6352,8 +5697,6 @@ function actualizarVistaRastreoCliente(p) {
     const dotS = document.getElementById('nav-static-dot');
     if (dotP) dotP.classList.add('hidden');
     if (dotS) dotS.classList.add('hidden');
-    const banner = document.getElementById('banner-flotante-rastreo');
-    if (banner) banner.classList.add('hidden');
     if (localStorage.getItem('pedidosflash_pedido_activo') === pedidoActivoClienteId) {
       localStorage.removeItem('pedidosflash_pedido_activo');
     }
@@ -6379,61 +5722,38 @@ function actualizarVistaRastreoCliente(p) {
   if (window.lucide) lucide.createIcons();
 }
 
-function procesarCoordenadaChoferMapa(gps) {
-  if (!gps || !gps.lat || !gps.lng) return;
-  datosUltimoGpsChofer = { lat: parseFloat(gps.lat), lng: parseFloat(gps.lng) };
-  if (mapaRastreoClienteInstance && typeof L !== 'undefined') {
-    const pos = [datosUltimoGpsChofer.lat, datosUltimoGpsChofer.lng];
-    if (marcadorClienteChoferRef) {
-      marcadorClienteChoferRef.setLatLng(pos);
-    } else {
-      marcadorClienteChoferRef = L.marker(pos, {
-        icon: L.divIcon({
-          className: 'custom-pin',
-          html: `<div class="pin-radar-chofer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></div>`,
-          iconSize: [28, 28]
-        })
-      }).addTo(mapaRastreoClienteInstance).bindPopup("Tu Chofer (GPS en Vivo)").openPopup();
+function escucharGpsChoferEnVivo(telefonoChofer) {
+  if (!telefonoChofer || !db) return;
+  const tel = normalizarTelefono(telefonoChofer);
+  if (listenerGpsChoferActivo === tel) return;
+  listenerGpsChoferActivo = tel;
+
+  db.ref(`choferes/${tel}/gps`).on('value', (snap) => {
+    const gps = snap.val();
+    if (gps && gps.lat && gps.lng) {
+      datosUltimoGpsChofer = { lat: parseFloat(gps.lat), lng: parseFloat(gps.lng) };
+      if (mapaRastreoClienteInstance && typeof L !== 'undefined') {
+        const pos = [datosUltimoGpsChofer.lat, datosUltimoGpsChofer.lng];
+        if (marcadorClienteChoferRef) {
+          marcadorClienteChoferRef.setLatLng(pos);
+        } else {
+          marcadorClienteChoferRef = L.marker(pos, {
+            icon: L.divIcon({
+              className: 'custom-pin',
+              html: `<div class="pin-radar-chofer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></div>`,
+              iconSize: [28, 28]
+            })
+          }).addTo(mapaRastreoClienteInstance).bindPopup("Tu Chofer (GPS en Vivo)").openPopup();
+        }
+
+        if (datosUltimoPedido) {
+          const destLat = datosUltimoPedido.lat || datosUltimoPedido.destinoLat || 10.1506;
+          const destLng = datosUltimoPedido.lng || datosUltimoPedido.destinoLng || -68.5668;
+          calcularYRutaChoferOSRM(datosUltimoGpsChofer.lat, datosUltimoGpsChofer.lng, destLat, destLng);
+        }
+      }
     }
-
-    if (datosUltimoPedido) {
-      const destLat = datosUltimoPedido.lat || datosUltimoPedido.destinoLat || 10.1506;
-      const destLng = datosUltimoPedido.lng || datosUltimoPedido.destinoLng || -68.5668;
-      calcularYRutaChoferOSRM(datosUltimoGpsChofer.lat, datosUltimoGpsChofer.lng, destLat, destLng);
-    }
-  }
-}
-
-async function escucharGpsChoferEnVivo(telefonoChofer) {
-  if (!telefonoChofer || !pbActivo || !pb) return;
-  const telNorm = normalizarTelefono(telefonoChofer);
-  const telLocal = limpiarTelefonoId(telefonoChofer);
-  if (listenerGpsChoferActivo === telNorm) return;
-  listenerGpsChoferActivo = telNorm;
-
-  if (typeof unsubGpsChoferPB === 'function') {
-    try { unsubGpsChoferPB(); } catch (e) {}
-    unsubGpsChoferPB = null;
-  }
-
-  try {
-    const choferReg = await pb.collection('choferes')
-      .getFirstListItem(`telefono="${telLocal}" || telefono="${telNorm}"`)
-      .catch(() => null);
-
-    if (choferReg) {
-      const gpsInicial = choferReg.gps || (choferReg.lat && choferReg.lng ? { lat: choferReg.lat, lng: choferReg.lng } : null);
-      if (gpsInicial) procesarCoordenadaChoferMapa(gpsInicial);
-
-      unsubGpsChoferPB = await pb.collection('choferes').subscribe(choferReg.id, (e) => {
-        if (!e.record) return;
-        const gpsVivo = e.record.gps || (e.record.lat && e.record.lng ? { lat: e.record.lat, lng: e.record.lng } : null);
-        if (gpsVivo) procesarCoordenadaChoferMapa(gpsVivo);
-      });
-    }
-  } catch (err) {
-    console.warn("GPS chofer PB:", err?.message || err);
-  }
+  });
 }
 
 function calcularYRutaChoferOSRM(cLat, cLng, dLat, dLng) {
@@ -6556,18 +5876,21 @@ function fijarEstrellasCalificacion(n) {
   document.getElementById('calificar-lbl-texto').innerText = desc[n] || `${n}/5`;
 }
 
-async function guardarCalificacionServicio() {
+function guardarCalificacionServicio() {
   const comentario = document.getElementById('input-comentario-calificacion').value.trim();
-  const idObj = pedidoActivoPbRecordId || pedidoActivoClienteId;
-  if (idObj && pbActivo && pb) {
-    const reg = await resolverRegistroPB('pedidos', idObj, 'orden');
-    if (reg) {
-      pb.collection('pedidos').update(reg.id, {
-        calificacion: estrellasCalificacionActual,
-        comentarioCalificacion: comentario,
-        calificacionRegistrada: true
-      }).catch(() => {});
-    }
+  if (pedidoActivoClienteId) {
+    actualizarPedidoEnPocketBase(pedidoActivoClienteId, {
+      calificacion: estrellasCalificacionActual,
+      comentarioCalificacion: comentario,
+      calificacionRegistrada: true
+    });
+  }
+  if (pedidoActivoClienteId && db) {
+    db.ref(`pedidos/${pedidoActivoClienteId}`).update({
+      calificacion: estrellasCalificacionActual,
+      comentarioCalificacion: comentario,
+      calificacionRegistrada: true
+    });
   }
   mostrarToast("¡Muchas gracias por calificar a nuestro chofer!", "Gracias", "success");
   cerrarModalCalificacion();
@@ -6620,32 +5943,85 @@ function dispararAlertaChoferAcepto(p) {
 
   const modalAlert = document.getElementById('modal-chofer-acepto');
   if (modalAlert) {
+    const nombreCh = (p.chofer && p.chofer !== 'Sin Asignar') ? p.chofer : 'Chofer Flash';
+    const tiendaNom = p.tiendaPublicaCliente || p.tiendaNombre || (p.tipoServicio === 'transporte' ? 'Punto de Origen' : 'Supermercado Flash');
+    const destinoNom = p.direccion || 'Centro, Nirgua';
+    const ordenCod = p.orden || '#FLASH';
+    const esCarro = (p.vehiculoRequerido || '').toLowerCase().includes('carro');
+    const placaTxt = p.placa ? ` • ${p.placa}` : (p.choferTelefono ? ` • ${p.choferTelefono}` : ' • Flash Nirgua');
+
+    const bannerSub = document.getElementById('chofer-acepto-banner-sub');
+    const ordEl = document.getElementById('chofer-acepto-orden');
     const nomEl = document.getElementById('chofer-acepto-nombre');
+    const msjEl = document.getElementById('chofer-acepto-mensaje');
+    const faseEl = document.getElementById('chofer-acepto-fase');
+    const iconoVeh = document.getElementById('chofer-acepto-icono-vehiculo');
     const nomCard = document.getElementById('chofer-acepto-nombre-card');
-    const telCard = document.getElementById('chofer-acepto-tel-card');
+    const ratingEl = document.getElementById('chofer-acepto-rating');
     const vehEl = document.getElementById('chofer-acepto-vehiculo');
+    const tiendaEl = document.getElementById('chofer-acepto-tienda');
+    const destinoEl = document.getElementById('chofer-acepto-destino');
+    const btnCall = document.getElementById('chofer-acepto-btn-call');
     const btnWa = document.getElementById('chofer-acepto-btn-wa');
 
-    const nombreCh = p.chofer || 'Chofer Flash';
+    if (bannerSub) {
+      bannerSub.innerText = p.tipoServicio === 'transporte'
+        ? `${nombreCh} va hacia tu ubicación`
+        : `${nombreCh} va hacia ${tiendaNom}`;
+    }
+    if (ordEl) ordEl.innerText = ordenCod.startsWith('#') ? ordenCod : `#${ordenCod}`;
     if (nomEl) nomEl.innerText = nombreCh;
+    if (msjEl) {
+      msjEl.innerText = p.tipoServicio === 'transporte'
+        ? 'Tu conductor ya aceptó el viaje y se dirige a buscarte.'
+        : 'Tu repartidor ya aceptó la orden y se dirige al comercio para retirarla.';
+    }
+    if (faseEl) {
+      faseEl.innerText = p.tipoServicio === 'transporte' ? 'Rumbo a tu origen' : 'Rumbo al comercio';
+    }
+    if (iconoVeh) iconoVeh.innerText = esCarro ? 'directions_car' : 'two_wheeler';
     if (nomCard) nomCard.innerText = nombreCh;
-    if (telCard) telCard.innerText = p.choferTelefono || 'Asignado en Vivo';
-    if (vehEl) vehEl.innerText = p.vehiculoRequerido || '🛵 Moto Flash';
-    if (btnWa && p.choferTelefono) {
-      btnWa.href = `https://wa.me/${normalizarTelefono(p.choferTelefono)}?text=${encodeURIComponent(`Hola ${nombreCh}, te escribo con respecto a mi pedido ${p.orden || ''}`)}`;
+    if (ratingEl) ratingEl.innerText = p.choferRating || '4.9';
+    if (vehEl) vehEl.innerText = `${esCarro ? 'Carro' : 'Moto'}${placaTxt}`;
+    if (tiendaEl) tiendaEl.innerText = tiendaNom;
+    if (destinoEl) destinoEl.innerText = destinoNom;
+
+    if (btnCall) {
+      if (p.choferTelefono) {
+        btnCall.href = `tel:${p.choferTelefono}`;
+        btnCall.classList.remove('opacity-50', 'pointer-events-none');
+      } else {
+        btnCall.href = '#';
+        btnCall.classList.add('opacity-50', 'pointer-events-none');
+      }
+    }
+
+    if (btnWa) {
+      if (p.choferTelefono) {
+        btnWa.href = `https://wa.me/${normalizarTelefono(p.choferTelefono)}?text=${encodeURIComponent(`Hola ${nombreCh}, te escribo con respecto a mi pedido ${ordenCod}`)}`;
+        btnWa.classList.remove('opacity-50', 'pointer-events-none');
+      } else {
+        btnWa.href = '#';
+        btnWa.classList.add('opacity-50', 'pointer-events-none');
+      }
     }
 
     modalAlert.classList.remove('hidden');
-    if (window.lucide) lucide.createIcons();
   }
 
-  mostrarToast(`🎉 ¡Tu chofer ${p.chofer} ha aceptado tu pedido!`, "Chofer Asignado", "success");
+  mostrarToast(`🎉 ¡${p.chofer || 'Tu chofer'} aceptó tu orden!`, "Orden Aceptada", "success");
 }
 
 function verRastreoDesdeAlerta() {
   cerrarModalChoferAcepto();
   abrirModalRastreoCliente();
 }
+
+function verResumenDesdeAlerta() {
+  cerrarModalChoferAcepto();
+  abrirModalHistorialPedidos();
+}
+window.verResumenDesdeAlerta = verResumenDesdeAlerta;
 
 function cerrarModalChoferAcepto() {
   const modal = document.getElementById('modal-chofer-acepto');
@@ -6654,7 +6030,7 @@ function cerrarModalChoferAcepto() {
 
 // ================= GESTIÓN DEL HISTORIAL DE PEDIDOS CLIENTE =================
 let tabHistorialActiva = 'todos';
-let unsubHistorialPB = null;
+let listenerHistorialFirebaseRef = null;
 
 function guardarEnHistorialCliente(pedido) {
   try {
@@ -6678,9 +6054,9 @@ function abrirModalHistorialPedidos() {
 function cerrarModalHistorialPedidos() {
   const modal = document.getElementById('modal-historial-pedidos');
   if (modal) modal.classList.add('hidden');
-  if (typeof unsubHistorialPB === 'function') {
-    try { unsubHistorialPB(); } catch (e) {}
-    unsubHistorialPB = null;
+  if (listenerHistorialFirebaseRef) {
+    listenerHistorialFirebaseRef.off();
+    listenerHistorialFirebaseRef = null;
   }
 }
 
@@ -6726,15 +6102,15 @@ function cargarYRenderizarHistorial() {
   }
 
   renderizarTarjetasHistorial(historialLocal);
+  sincronizarHistorialDesdePocketBase();
 
-  if (pbActivo && pb) {
+  if (firebaseActivo && db) {
     const telUsuario = usuarioActivo ? (usuarioActivo.telefonoOriginal || usuarioActivo.telefono) : null;
-    if (typeof unsubHistorialPB === 'function') {
-      try { unsubHistorialPB(); } catch (e) {}
-      unsubHistorialPB = null;
-    }
+    if (listenerHistorialFirebaseRef) listenerHistorialFirebaseRef.off();
 
-    const procesarListaPedidosPB = (registros) => {
+    listenerHistorialFirebaseRef = db.ref('pedidos');
+    listenerHistorialFirebaseRef.on('value', snap => {
+      const todos = snap.val() || {};
       let localActual = [];
       try {
         localActual = JSON.parse(localStorage.getItem('pedidosflash_historial') || '[]');
@@ -6743,23 +6119,21 @@ function cargarYRenderizarHistorial() {
       const combinadosMap = {};
       localActual.forEach(h => { if (h.id) combinadosMap[h.id] = h; });
 
-      (registros || []).forEach(p => {
-        if (!p || !p.id) return;
-        const coincideId = combinadosMap[p.id] !== undefined || localActual.some(h => h.id === p.id || h.orden === p.orden);
+      Object.keys(todos).forEach(k => {
+        const p = todos[k];
+        if (!p) return;
+        const coincideId = combinadosMap[k] !== undefined || localActual.some(h => h.id === k || h.orden === p.orden);
         const coincideTel = telUsuario && p.telefono && (
           limpiarTelefonoId(p.telefono) === limpiarTelefonoId(telUsuario) ||
           normalizarTelefono(p.telefono) === normalizarTelefono(telUsuario)
         );
 
         if (coincideId || coincideTel) {
-          if (p.orden && combinadosMap[p.orden] && p.orden !== p.id) {
-            delete combinadosMap[p.orden];
-          }
-          combinadosMap[p.id] = {
-            id: p.id,
-            orden: p.orden || `#FLASH-${p.id.substring(p.id.length - 4)}`,
+          combinadosMap[k] = {
+            id: k,
+            orden: p.orden || `#FLASH-${k.substring(k.length - 4)}`,
             tipoServicio: p.tipoServicio || 'delivery',
-            fecha: p.fecha || p.created || (combinadosMap[p.id] ? combinadosMap[p.id].fecha : new Date().toISOString()),
+            fecha: p.fecha || (combinadosMap[k] ? combinadosMap[k].fecha : new Date().toISOString()),
             total: p.total || p.totalFinalCliente || 0,
             direccion: p.direccion || '',
             estado: p.estado || 'pendiente',
@@ -6776,23 +6150,9 @@ function cargarYRenderizarHistorial() {
       listaFinal.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
       localStorage.setItem('pedidosflash_historial', JSON.stringify(listaFinal));
       renderizarTarjetasHistorial(listaFinal);
-    };
-
-    const telLimpioFiltro = telUsuario ? limpiarTelefonoId(telUsuario) : '';
-    const opcionesLista = { sort: '-created' };
-    if (telLimpioFiltro) {
-      opcionesLista.filter = `telefono = "${telLimpioFiltro}" || telefono ~ "${telLimpioFiltro.slice(-7)}"`;
-    }
-
-    pb.collection('pedidos').getList(1, 50, opcionesLista)
-      .then(res => procesarListaPedidosPB(res.items || []))
-      .catch(() => renderizarTarjetasHistorial(historialLocal));
-
-    pb.collection('pedidos').subscribe('*', (e) => {
-      if (e.record) procesarListaPedidosPB([e.record]);
-    }).then(unsub => {
-      unsubHistorialPB = unsub;
-    }).catch(() => {});
+    }, () => {
+      renderizarTarjetasHistorial(historialLocal);
+    });
   }
 }
 
@@ -7223,16 +6583,27 @@ async function confirmarCancelacionPedido() {
   }
 
   try {
-    if (pbActivo && pb) {
-      const reg = await resolverRegistroPB('pedidos', idCancelar, 'orden');
-      if (reg) {
-        await pb.collection('pedidos').update(reg.id, {
-          estado: 'cancelado',
-          motivoCancelacion: motivo,
-          canceladoPor: 'cliente',
-          fechaCancelacion: new Date().toISOString()
-        });
-      }
+    let ordenCancelar = idCancelar;
+    try {
+      const hTmp = JSON.parse(localStorage.getItem('pedidosflash_historial') || '[]');
+      const pTmp = hTmp.find(h => h.id === idCancelar);
+      if (pTmp && pTmp.orden) ordenCancelar = pTmp.orden;
+    } catch (e) {}
+
+    await actualizarPedidoEnPocketBase(ordenCancelar, {
+      estado: 'cancelado',
+      motivoCancelacion: motivo,
+      canceladoPor: 'cliente',
+      fechaCancelacion: new Date().toISOString()
+    });
+
+    if (firebaseActivo && db) {
+      await db.ref(`pedidos/${idCancelar}`).update({
+        estado: 'cancelado',
+        motivoCancelacion: motivo,
+        canceladoPor: 'cliente',
+        fechaCancelacion: new Date().toISOString()
+      });
     }
 
     try {
@@ -7247,12 +6618,11 @@ async function confirmarCancelacionPedido() {
       renderizarTarjetasHistorial(historial);
     } catch (e) {}
 
-    if (pedidoActivoClienteId === idCancelar || pedidoActivoPbRecordId === idCancelar || localStorage.getItem('pedidosflash_pedido_activo') === idCancelar) {
-      if (typeof unsubPedidoActivoPB === 'function') {
-        try { unsubPedidoActivoPB(); } catch (e) {}
-        unsubPedidoActivoPB = null;
+    if (pedidoActivoClienteId === idCancelar || localStorage.getItem('pedidosflash_pedido_activo') === idCancelar) {
+      if (listenerPedidoActivoRef) {
+        listenerPedidoActivoRef.off();
+        listenerPedidoActivoRef = null;
       }
-      pedidoActivoPbRecordId = null;
       localStorage.removeItem('pedidosflash_pedido_activo');
       pedidoActivoClienteId = null;
 
@@ -7262,9 +6632,6 @@ async function confirmarCancelacionPedido() {
       if (dotP) dotP.classList.add('hidden');
       if (dotS) dotS.classList.add('hidden');
       if (btnR) btnR.classList.remove('text-emerald-600');
-
-      const banner = document.getElementById('banner-flotante-rastreo');
-      if (banner) banner.classList.add('hidden');
 
       cerrarModalRastreoCliente();
     }
@@ -7303,33 +6670,22 @@ function inicializarAppPedidosFlash() {
   if (window.lucide) lucide.createIcons();
 
   setTimeout(() => {
-    sincronizarTiendasDesdePB();
-    sincronizarCatalogoFlashDesdePB();
-    sincronizarTarifasTransporteDesdePB();
-    if (pbActivo && pb) {
-      pb.collection('configuracion')
-        .getFirstListItem('key="general"', { sort: '-created' })
-        .catch(() => pb.collection('configuracion').getList(1, 1, { sort: '-created' }).then(r => r.items[0]))
-        .then((cfg) => {
-          const val = cfg ? parseFloat(cfg.tasaBCV) : 0;
-          if (!isNaN(val) && val > 0) {
-            tasaBCVActual = val;
-            localStorage.setItem('pedidosflash_tasa_bcv', val.toString());
-            actualizarUIPreciosTransporte();
-            actualizarTotales();
-          }
-        })
-        .catch(() => {});
-
-      pb.collection('configuracion').subscribe('*', (e) => {
-        const val = e.record ? parseFloat(e.record.tasaBCV) : 0;
+    sincronizarTiendasDesdePocketBase();
+    sincronizarCatalogoFlashDesdePocketBase();
+    sincronizarConfigYTarifasDesdePocketBase();
+    sincronizarTiendasDesdeFirebase();
+    sincronizarCatalogoFlashDesdeFirebase();
+    sincronizarTarifasTransporteDesdeFirebase();
+    if (firebaseActivo && db) {
+      db.ref('configuracion/tasaBCV').on('value', (snap) => {
+        const val = parseFloat(snap.val());
         if (!isNaN(val) && val > 0) {
           tasaBCVActual = val;
           localStorage.setItem('pedidosflash_tasa_bcv', val.toString());
           actualizarUIPreciosTransporte();
           actualizarTotales();
         }
-      }).catch(() => {});
+      });
     }
   }, 150);
 

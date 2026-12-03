@@ -636,3 +636,71 @@ input[type="number"]::-webkit-outer-spin-button {
 .anim-progress-sweep {
   animation: progressSweep 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+
+
+/* ================= ANIMACIONES NOTIFICACIÓN: CHOFER ACEPTÓ ORDEN ================= */
+@keyframes toastDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes progressSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes motoFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.anim-toast-drop {
+  animation: toastDrop 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-card-enter {
+  animation: cardEnter 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.anim-progress-sweep {
+  animation: progressSweep 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.anim-moto-float {
+  animation: motoFloat 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-toast-drop,
+  .anim-card-enter,
+  .anim-progress-sweep,
+  .anim-moto-float {
+    animation: none !important;
+    transition: none !important;
+  }
+}
