@@ -1331,13 +1331,11 @@ function actualizarBarraCarritoFerreteria() {
 // ================= SECCIÓN: PANADERÍA & PASTELERÍA =================
 function crearTarjetaPanaderiaHTML(item) {
   const estaAgotado = item.disponible === false;
-  const nProd = normalizarTexto(item.nombre || '');
-  const esGalletaOSnack = /(galleta|oreo|charmy|marilu|saltin|cooky|brownie|safari|rex|lulu|wafer|salrica|palito|palmerita|deleitina|coco|fiesta|katy|limon|maria|mini chips|tico rico)/.test(nProd);
-  const precioNum = esGalletaOSnack ? (parseFloat(item.precioBase) || 0) : 0;
+  const precioNum = parseFloat(item.precioBase) || 0;
   const esConsultar = precioNum <= 0;
   const meta = typeof obtenerMetadataPanaderia === 'function'
     ? obtenerMetadataPanaderia(item)
-    : { sub: 'panes', marca: 'Panadería Flash', desc: 'Recién horneado en Nirgua', badgeCfg: null };
+    : { sub: 'panes', marca: 'La Panamericana', desc: 'Recién horneado en Nirgua', badgeCfg: null };
   const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
 
   const badgeHTML = meta.badgeCfg
