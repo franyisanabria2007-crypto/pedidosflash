@@ -241,7 +241,7 @@ async function sincronizarCatalogoFlashDesdePocketBase() {
         return true;
       }
       const catDestino = itemFB.categoria || itemExistente.categoria;
-      const precioEfectivo = (catDestino === 'farmacia' || catDestino === 'ferreteria') ? 0 : nuevoPrecio;
+      const precioEfectivo = (catDestino === 'farmacia' || catDestino === 'ferreteria') ? 0 : (!isNaN(nuevoPrecio) ? nuevoPrecio : 0);
       if (!isNaN(precioEfectivo)) itemExistente.precioBase = precioEfectivo;
       if (itemFB.nombre) itemExistente.nombre = itemFB.nombre;
       if (itemFB.badge !== undefined) itemExistente.badge = itemFB.badge;
@@ -258,9 +258,9 @@ async function sincronizarCatalogoFlashDesdePocketBase() {
       }
       return true;
     } else if (!esEliminado) {
-      const cat = itemFB.categoria || 'viveres';
+      const cat = (itemFB.categoria || 'viveres').toString().toLowerCase().trim();
       if (!productos[cat]) productos[cat] = [];
-      const precioNuevoEfectivo = (cat === 'farmacia' || cat === 'ferreteria') ? 0 : (!isNaN(nuevoPrecio) ? nuevoPrecio : 1.0);
+      const precioNuevoEfectivo = (cat === 'farmacia' || cat === 'ferreteria') ? 0 : (!isNaN(nuevoPrecio) ? nuevoPrecio : 0);
       const nuevoItem = {
         id,
         nombre: itemFB.nombre || 'Nuevo Producto',
@@ -1082,7 +1082,7 @@ function crearTarjetaFarmaciaHTML(item) {
 
   const refBs = tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Pago móvil / Divisas';
   const precioHTML = esConsultar
-    ? `<div class="flex flex-col"><span class="text-[13px] font-extrabold text-[#0B1B3D] leading-none">Consultar</span><span class="text-[10px] text-secondary font-medium">En farmacia</span></div>`
+    ? `<div class="flex flex-col"><span class="text-[12px] font-extrabold text-[#0B1B3D] leading-none">A consultar</span><span class="text-[10px] text-secondary font-medium">Cotiza el chofer</span></div>`
     : `<div class="flex flex-col"><span class="text-[15px] font-extrabold text-[#0B1B3D] leading-none">$${precioNum.toFixed(2)}</span><span class="text-[10px] text-secondary font-medium">${refBs}</span></div>`;
 
   let controlHTML = '';
@@ -1216,7 +1216,7 @@ function crearTarjetaFerreteriaHTML(item) {
 
   const refBs = tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Pago móvil / Divisas';
   const precioHTML = esConsultar
-    ? `<div class="flex flex-col"><span class="text-xs font-extrabold text-[#0B1B3D] leading-none">Consultar</span><span class="text-[10px] text-secondary font-medium">Precio en tienda</span></div>`
+    ? `<div class="flex flex-col"><span class="text-[12px] font-extrabold text-[#0B1B3D] leading-none">A consultar</span><span class="text-[10px] text-secondary font-medium">Cotiza el chofer</span></div>`
     : `<div class="flex flex-col"><span class="text-sm font-extrabold text-[#0B1B3D] leading-none">$${precioNum.toFixed(2)}</span><span class="text-[10px] text-secondary font-medium">${refBs}</span></div>`;
 
   let controlHTML = '';
@@ -1330,11 +1330,12 @@ function actualizarBarraCarritoFerreteria() {
 // ================= SECCIÓN: PANADERÍA & PASTELERÍA =================
 function crearTarjetaPanaderiaHTML(item) {
   const estaAgotado = item.disponible === false;
-  const precioNum = parseFloat(item.precioBase) || 0;
-  const esConsultar = precioNum <= 0;
   const meta = typeof obtenerMetadataPanaderia === 'function'
     ? obtenerMetadataPanaderia(item)
-    : { sub: 'panes', marca: 'La Panamericana', desc: 'Recién horneado en Nirgua', badgeCfg: null };
+    : { sub: 'panes', marca: 'Panadería Artesanal', desc: 'Recién horneado en Nirgua', badgeCfg: null };
+  const esPanSinPrecio = meta.sub === 'panes' || (parseFloat(item.precioBase) || 0) <= 0;
+  const precioNum = esPanSinPrecio ? 0 : (parseFloat(item.precioBase) || 0);
+  const esConsultar = esPanSinPrecio;
   const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
 
   const badgeHTML = meta.badgeCfg
@@ -1345,7 +1346,7 @@ function crearTarjetaPanaderiaHTML(item) {
 
   const refBs = tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Recién horneado';
   const precioHTML = esConsultar
-    ? `<div class="min-w-0"><p class="text-[13px] font-extrabold text-[#0B1E36] leading-none">Consultar</p><p class="text-[10.5px] font-medium text-slate-400 truncate mt-0.5">En panadería</p></div>`
+    ? `<div class="min-w-0"><p class="text-[12px] font-extrabold text-[#0B1E36] leading-none">A consultar</p><p class="text-[10px] font-medium text-slate-400 truncate mt-0.5">Cotiza el chofer</p></div>`
     : `<div class="min-w-0"><p class="text-[16px] font-extrabold text-[#0B1E36] leading-none">$${precioNum.toFixed(2)}</p><p class="text-[11px] font-medium text-slate-400 truncate mt-0.5">${refBs}</p></div>`;
 
   let controlHTML = '';
@@ -1627,7 +1628,7 @@ function crearTarjetaViveresHTML(item) {
     : '';
 
   const precioHTML = esConsultar
-    ? `<span class="text-[11px] font-extrabold text-[#0B1B3D]">Consultar</span>`
+    ? `<span class="text-[11px] font-extrabold text-[#0B1B3D]">A consultar</span>`
     : `<span class="text-sm font-extrabold text-[#0B1B3D]">$${precioNum.toFixed(2)}</span>`;
 
   let controlHTML = '';
@@ -1795,7 +1796,7 @@ function crearTarjetaCarnesHTML(item) {
       </div>`;
   } else {
     const precioTxt = esConsultar
-      ? `<span class="text-xs font-extrabold text-[#0B1E36]">Consultar</span>`
+      ? `<span class="text-xs font-extrabold text-[#0B1E36]">A consultar</span>`
       : `<span class="text-sm font-extrabold text-[#FF4B3A] tracking-tight">$${precioNum.toFixed(2)}</span>`;
 
     const accionBtn = cantEnCarrito > 0
@@ -1997,7 +1998,7 @@ function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
   const precioHTML = estaAgotado
     ? `<span class="text-[14px] font-black text-slate-400 line-through">$${precioNum.toFixed(2)}</span>`
     : esConsultar
-      ? `<span class="text-[13px] font-black text-[#0B1B3D]">Consultar</span>`
+      ? `<span class="text-[13px] font-black text-[#0B1B3D]">A consultar</span>`
       : `<span class="text-[15px] font-black text-[#0B1B3D]">$${precioNum.toFixed(2)}</span>`;
 
   let controlHTML = '';
@@ -2435,7 +2436,7 @@ function openCustomizer(itemId) {
   const title = document.getElementById('sheet-title');
   const notaInp = document.getElementById('customizer-nota-input');
   if (title) {
-    const esCatConsultar = item.categoria === 'farmacia' || item.categoria === 'ferreteria';
+    const esCatConsultar = item.categoria === 'farmacia' || item.categoria === 'ferreteria' || (item.categoria === 'panaderia' && typeof obtenerMetadataPanaderia === 'function' && obtenerMetadataPanaderia(item).sub === 'panes');
     const p = esCatConsultar ? 0 : (parseFloat(item.precioBase) || 0);
     title.innerText = p > 0 ? `${item.nombre} ($${p.toFixed(2)})` : item.nombre;
   }
@@ -2519,14 +2520,14 @@ function actualizarBarraCarritoComida() {
 
 function crearTarjetaProductoHTML(item) {
   const estaAgotado = item.disponible === false;
-  const esCatConsultar = item.categoria === 'farmacia' || item.categoria === 'ferreteria';
+  const esCatConsultar = item.categoria === 'farmacia' || item.categoria === 'ferreteria' || (item.categoria === 'panaderia' && typeof obtenerMetadataPanaderia === 'function' && obtenerMetadataPanaderia(item).sub === 'panes');
   const esConsultar = esCatConsultar || !item.precioBase || parseFloat(item.precioBase) <= 0;
   const precioMostrar = estaAgotado
     ? (esConsultar
       ? '<span class="text-[10px] font-bold text-slate-400 line-through">Consultar</span>'
       : `<span class="text-xs font-bold text-slate-400 line-through">$${parseFloat(item.precioBase || 0).toFixed(2)}</span>`)
     : esConsultar
-      ? '<span class="text-[10px] font-extrabold text-[#0B1E36] bg-[#0B1E36]/5 px-2 py-0.5 rounded-md border border-[#0B1E36]/15">Consultar</span>'
+      ? '<span class="text-[10px] font-extrabold text-[#0B1E36] bg-[#0B1E36]/5 px-2 py-0.5 rounded-md border border-[#0B1E36]/15">A consultar</span>'
       : `<span class="text-xs font-extrabold text-[#FF4B3A]">$${parseFloat(item.precioBase).toFixed(2)}</span>`;
 
   const badgeHTML = estaAgotado
@@ -3792,14 +3793,18 @@ function agregarAlCarritoDirecto(id, nombre, precio, cantidad = 1, tiendaId = nu
   }
   const baseProdId = String(id).split('__nota_')[0];
   const prodCatalogo = mapaProductos[id] || mapaProductos[baseProdId] || null;
-  const esCatConsultar = prodCatalogo && (prodCatalogo.categoria === 'farmacia' || prodCatalogo.categoria === 'ferreteria');
+  const esPanSinPrecio = prodCatalogo && prodCatalogo.categoria === 'panaderia' && (
+    (typeof obtenerMetadataPanaderia === 'function' && obtenerMetadataPanaderia(prodCatalogo).sub === 'panes') ||
+    (parseFloat(prodCatalogo.precioBase) || 0) <= 0
+  );
+  const esCatConsultar = prodCatalogo && (prodCatalogo.categoria === 'farmacia' || prodCatalogo.categoria === 'ferreteria' || esPanSinPrecio);
   const precioNum = esCatConsultar ? 0 : (parseFloat(precio) || 0);
   const esConsultar = esCatConsultar || precioNum <= 0;
 
   if (!carrito[id]) {
     carrito[id] = {
       productoId: prodCatalogo ? prodCatalogo.id : baseProdId,
-      nombre: esConsultar ? `${nombre} (Precio en tienda)` : nombre,
+      nombre: esConsultar ? `${nombre} (A consultar)` : nombre,
       precio: precioNum,
       cantidad,
       imagen: (prodCatalogo && prodCatalogo.imagen) ? prodCatalogo.imagen : 'img/logo.jfif',
@@ -5373,7 +5378,7 @@ function sincronizarCatalogoFlashDesdeFirebase() {
           }
 
           const catDestino = itemFB.categoria || itemExistente.categoria;
-          const precioEfectivo = (catDestino === 'farmacia' || catDestino === 'ferreteria') ? 0 : nuevoPrecio;
+          const precioEfectivo = (catDestino === 'farmacia' || catDestino === 'ferreteria') ? 0 : (!isNaN(nuevoPrecio) ? nuevoPrecio : 0);
           if (!isNaN(precioEfectivo) && itemExistente.precioBase !== precioEfectivo) {
             itemExistente.precioBase = precioEfectivo;
             cambio = true;
@@ -5415,7 +5420,7 @@ function sincronizarCatalogoFlashDesdeFirebase() {
           }
         } else {
           if (!esEliminado) {
-            const cat = itemFB.categoria || 'viveres';
+            const cat = (itemFB.categoria || 'viveres').toString().toLowerCase().trim();
             if (!productos[cat]) productos[cat] = [];
             const precioNuevoEfectivo = (cat === 'farmacia' || cat === 'ferreteria')
               ? 0

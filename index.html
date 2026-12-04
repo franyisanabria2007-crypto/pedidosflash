@@ -1235,22 +1235,17 @@
               </button>
             </div>
 
-            <!-- Banner aliado La Panamericana -->
-            <div class="bg-white border border-[#EEF2F6] px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2.5 shadow-subtle-card">
-              <div class="flex items-center gap-2.5">
-                <img src="img/panamericana.webp" loading="lazy" decoding="async" alt="La Panamericana" class="w-9 h-9 rounded-full object-cover border-2 border-[#FF4B3A] shadow-sm" onerror="this.onerror=null; this.src='img/logo.jfif';">
-                <div>
-                  <h4 class="font-black text-[#0B1E36] text-xs uppercase tracking-wider leading-tight">La Panamericana &amp; Aliados</h4>
-                  <p class="text-[10px] text-[#FF4B3A] font-semibold">¡La calidad es nuestra receta!</p>
-                </div>
-              </div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-[#0B1E36]">Productos Disponibles</span>
               <span class="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200/70 px-2 py-0.5 rounded-full">Horneado Hoy</span>
             </div>
 
             <div id="grid-panaderia-panamericana" class="grid grid-cols-2 gap-3"></div>
           </div>
 
-          <div id="sec-verduras" class="seccion-target space-y-2 hidden"><div id="grid-verduras" class="grid grid-cols-2 gap-2.5"></div></div>
+          <div id="sec-verduras" class="seccion-target space-y-2 hidden">
+            <div id="grid-verduras" class="grid grid-cols-2 gap-2.5"></div>
+          </div>
 
           <!-- SECCIÓN: BEBIDAS & LICORES FLASH -->
           <div id="sec-bebidas" class="seccion-target space-y-4 hidden">
@@ -3057,59 +3052,59 @@
     </div>
 
     <!-- MODAL ALERTA EN VIVO: CHOFER ACEPTÓ EL PEDIDO -->
-    <div id="modal-chofer-acepto" class="absolute inset-0 bg-[#F8FAFC]/95 backdrop-blur-md z-[60] flex flex-col justify-center px-4 py-6 overflow-y-auto hidden text-[#0F172A]">
-      <div class="w-full max-w-md mx-auto flex flex-col gap-5">
+    <div id="modal-chofer-acepto" class="fixed inset-0 bg-slate-950/75 backdrop-blur-md z-[60] flex items-center justify-center p-0 sm:p-4 overflow-y-auto hidden text-[#0F172A]">
+      <div class="w-full h-[100dvh] sm:h-auto sm:max-h-[90dvh] max-w-[412px] mx-auto bg-[#F8FAFC] sm:rounded-[32px] sm:border sm:border-slate-200 shadow-2xl px-4 py-5 overflow-y-auto no-scrollbar flex flex-col justify-center gap-3.5">
 
         <!-- 1. Banner Push Flotante de Notificación en Vivo -->
-        <aside aria-label="Notificación en tiempo real" class="anim-toast-drop w-full bg-white rounded-2xl border border-[#10B981]/50 shadow-md p-3 flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#047857] flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[20px] anim-moto-float" aria-hidden="true">notifications_active</span>
+        <aside aria-label="Notificación en tiempo real" class="anim-toast-drop w-full bg-white rounded-2xl border border-[#10B981]/50 shadow-sm p-2.5 flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-[#ECFDF5] text-[#047857] flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px] anim-moto-float" aria-hidden="true">notifications_active</span>
             </div>
             <div class="flex flex-col min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0"></span>
-                <span class="text-xs font-bold text-[#0F172A] truncate">
+                <span class="text-[11px] font-bold text-[#0F172A] truncate">
                   ¡Tu chofer aceptó la orden!
                 </span>
               </div>
-              <span id="chofer-acepto-banner-sub" class="text-xs font-medium text-[#64748B] truncate">
+              <span id="chofer-acepto-banner-sub" class="text-[11px] font-medium text-[#64748B] truncate">
                 Chofer Flash va hacia el comercio
               </span>
             </div>
           </div>
 
-          <span class="text-xs font-semibold text-[#047857] shrink-0">
+          <span class="text-[11px] font-semibold text-[#047857] shrink-0">
             Ahora
           </span>
         </aside>
 
         <!-- 2. Tarjeta Principal de Confirmación de Chofer -->
-        <section aria-labelledby="driver-accepted-title" class="anim-card-enter w-full bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-6 flex flex-col gap-4">
+        <section aria-labelledby="driver-accepted-title" class="anim-card-enter w-full bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4 flex flex-col gap-3.5">
           <!-- Estado + Código de Orden -->
           <header class="flex items-center justify-between gap-2">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#047857] text-xs font-semibold">
-              <span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">check_circle</span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#047857] text-[11px] font-semibold">
+              <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">check_circle</span>
               Orden aceptada
             </span>
 
-            <span id="chofer-acepto-orden" class="px-2.5 py-1 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-xs font-semibold text-[#0F172A] tabular-nums">
+            <span id="chofer-acepto-orden" class="px-2.5 py-1 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-[11px] font-semibold text-[#0F172A] tabular-nums">
               #FLASH-0000
             </span>
           </header>
 
           <!-- Título y Subtítulo -->
           <div class="flex flex-col gap-1">
-            <h1 id="driver-accepted-title" class="text-[22px] leading-[28px] tracking-[-0.3px] font-extrabold text-[#0F172A] text-balance">
+            <h1 id="driver-accepted-title" class="text-[19px] leading-[24px] tracking-[-0.3px] font-extrabold text-[#0F172A] text-balance">
               ¡<span id="chofer-acepto-nombre">Tu chofer</span> tomó tu pedido!
             </h1>
-            <p id="chofer-acepto-mensaje" class="text-[13px] leading-[19px] text-[#64748B] text-pretty">
+            <p id="chofer-acepto-mensaje" class="text-[12px] leading-[17px] text-[#64748B] text-pretty">
               Tu repartidor ya aceptó la orden y se dirige al comercio para retirarla.
             </p>
           </div>
 
           <!-- Barra de Progreso en Vivo -->
-          <div class="flex flex-col gap-2">
+          <div class="flex flex-col gap-1.5">
             <div class="grid grid-cols-3 gap-1.5">
               <div class="h-1.5 rounded-full bg-[#047857]"></div>
               <div class="relative h-1.5 rounded-full bg-[#F1F5F9] overflow-hidden">
@@ -3118,67 +3113,67 @@
               <div class="h-1.5 rounded-full bg-[#F1F5F9]"></div>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span id="chofer-acepto-fase" class="text-xs font-semibold text-[#047857]">
+              <span id="chofer-acepto-fase" class="text-[11px] font-semibold text-[#047857]">
                 Rumbo al comercio
               </span>
-              <span id="chofer-acepto-eta" class="font-mono text-xs font-semibold text-[#64748B] tabular-nums">
+              <span id="chofer-acepto-eta" class="font-mono text-[11px] font-semibold text-[#64748B] tabular-nums">
                 14–18 min
               </span>
             </div>
           </div>
 
           <!-- Tarjeta del Chofer Asignado -->
-          <div class="bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-3 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-11 h-11 rounded-xl bg-[#ECFDF5] text-[#047857] flex items-center justify-center shrink-0">
-                <span id="chofer-acepto-icono-vehiculo" class="material-symbols-outlined text-[22px]" aria-hidden="true">two_wheeler</span>
+          <div class="bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-2.5 flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#047857] flex items-center justify-center shrink-0">
+                <span id="chofer-acepto-icono-vehiculo" class="material-symbols-outlined text-[20px]" aria-hidden="true">two_wheeler</span>
               </div>
               <div class="flex flex-col min-w-0">
                 <div class="flex items-center gap-1.5">
-                  <span id="chofer-acepto-nombre-card" class="text-[15px] font-bold text-[#0F172A] truncate">
+                  <span id="chofer-acepto-nombre-card" class="text-[14px] font-bold text-[#0F172A] truncate">
                     Chofer Flash
                   </span>
-                  <span class="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0F172A] tabular-nums shrink-0">
-                    <span class="material-symbols-outlined text-[14px] text-[#D97706]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">star</span>
+                  <span class="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#0F172A] tabular-nums shrink-0">
+                    <span class="material-symbols-outlined text-[13px] text-[#D97706]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">star</span>
                     <span id="chofer-acepto-rating">4.9</span>
                   </span>
                 </div>
-                <span id="chofer-acepto-vehiculo" class="text-xs font-medium text-[#64748B] truncate">
+                <span id="chofer-acepto-vehiculo" class="text-[11px] font-medium text-[#64748B] truncate">
                   Moto • Flash Nirgua
                 </span>
               </div>
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
-              <a id="chofer-acepto-btn-call" href="#" aria-label="Llamar al chofer" class="btn-tactil w-9 h-9 rounded-xl bg-white border border-[#E2E8F0] text-[#0F172A] hover:border-[#94A3B8] flex items-center justify-center">
-                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">call</span>
+              <a id="chofer-acepto-btn-call" href="#" aria-label="Llamar al chofer" class="btn-tactil w-8 h-8 rounded-xl bg-white border border-[#E2E8F0] text-[#0F172A] hover:border-[#94A3B8] flex items-center justify-center">
+                <span class="material-symbols-outlined text-[17px]" aria-hidden="true">call</span>
               </a>
-              <a id="chofer-acepto-btn-wa" href="#" target="_blank" aria-label="Enviar mensaje al chofer" class="btn-tactil w-9 h-9 rounded-xl bg-white border border-[#E2E8F0] text-[#047857] hover:border-[#94A3B8] flex items-center justify-center">
-                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chat</span>
+              <a id="chofer-acepto-btn-wa" href="#" target="_blank" aria-label="Enviar mensaje al chofer" class="btn-tactil w-8 h-8 rounded-xl bg-white border border-[#E2E8F0] text-[#047857] hover:border-[#94A3B8] flex items-center justify-center">
+                <span class="material-symbols-outlined text-[17px]" aria-hidden="true">chat</span>
               </a>
             </div>
           </div>
 
           <!-- Detalles de Entrega -->
-          <div class="flex flex-col gap-2 py-2.5 border-y border-[#E2E8F0]">
+          <div class="flex flex-col gap-1.5 py-2 border-y border-[#E2E8F0]">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-medium text-[#64748B]">Comercio</span>
-              <span id="chofer-acepto-tienda" class="text-xs font-bold text-[#0F172A] truncate max-w-[65%] text-right">Supermercado Flash</span>
+              <span class="text-[11px] font-medium text-[#64748B]">Comercio</span>
+              <span id="chofer-acepto-tienda" class="text-[11px] font-bold text-[#0F172A] truncate max-w-[65%] text-right">Supermercado Flash</span>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-medium text-[#64748B]">Destino</span>
-              <span id="chofer-acepto-destino" class="text-xs font-bold text-[#0F172A] truncate max-w-[65%] text-right">Centro, Nirgua</span>
+              <span class="text-[11px] font-medium text-[#64748B]">Destino</span>
+              <span id="chofer-acepto-destino" class="text-[11px] font-bold text-[#0F172A] truncate max-w-[65%] text-right">Centro, Nirgua</span>
             </div>
           </div>
 
           <!-- Acciones -->
           <footer class="flex flex-col gap-2">
-            <button onclick="verRastreoDesdeAlerta()" type="button" class="btn-tactil w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#047857] text-white text-xs font-bold shadow-sm hover:opacity-95">
-              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">near_me</span>
+            <button onclick="verRastreoDesdeAlerta()" type="button" class="btn-tactil w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#047857] text-white text-xs font-bold shadow-sm hover:opacity-95">
+              <span class="material-symbols-outlined text-[17px]" aria-hidden="true">near_me</span>
               <span>Seguir en Vivo (GPS)</span>
             </button>
 
-            <button onclick="verResumenDesdeAlerta()" type="button" class="btn-tactil w-full inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#F1F5F9] text-[#0F172A] text-xs font-bold hover:bg-[#E2E8F0]">
+            <button onclick="verResumenDesdeAlerta()" type="button" class="btn-tactil w-full inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[#F1F5F9] text-[#0F172A] text-xs font-bold hover:bg-[#E2E8F0]">
               <span>Ver Resumen del Pedido</span>
             </button>
           </footer>
@@ -3188,43 +3183,45 @@
     </div>
 
     <!-- MODAL HISTORIAL DE PEDIDOS CLIENTE (INTEGRADO CON HISTORIAL DE COMPRAS) -->
-    <div id="modal-historial-pedidos" class="absolute inset-0 bg-[#F8FAFC] z-50 flex flex-col overflow-hidden hidden text-[#0F172A]">
-      <!-- Cabecera Contextual Limpia -->
-      <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex flex-col gap-3 shrink-0 safe-top shadow-sm">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <button type="button" onclick="cerrarModalHistorialPedidos()" aria-label="Volver al inicio" class="btn-tactil w-9 h-9 rounded-full bg-slate-100 text-[#0F172A] hover:bg-slate-200 active:scale-[0.96] transition-colors flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
-            </button>
-            <div class="flex flex-col min-w-0">
-              <h1 class="text-[17px] font-extrabold text-[#0F172A] leading-tight truncate">
-                Historial de Compras
-              </h1>
-              <p class="text-[12px] font-medium text-slate-500 truncate">
-                Pedidos activos y compras pasadas en Nirgua
-              </p>
+    <div id="modal-historial-pedidos" class="fixed inset-0 bg-slate-950/75 backdrop-blur-md z-50 flex items-center justify-center p-0 sm:p-4 overflow-hidden hidden text-[#0F172A]">
+      <div class="w-full h-[100dvh] sm:h-[880px] sm:max-h-[94dvh] max-w-[412px] bg-[#F8FAFC] sm:rounded-[36px] sm:border-[5px] sm:border-slate-800/95 shadow-2xl flex flex-col overflow-hidden">
+        <!-- Cabecera Contextual Limpia -->
+        <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex flex-col gap-2.5 shrink-0 safe-top shadow-sm">
+          <div class="flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <button type="button" onclick="cerrarModalHistorialPedidos()" aria-label="Volver al inicio" class="btn-tactil w-8 h-8 rounded-full bg-slate-100 text-[#0F172A] hover:bg-slate-200 active:scale-[0.96] transition-colors flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+              </button>
+              <div class="flex flex-col min-w-0">
+                <h1 class="text-[15px] font-extrabold text-[#0F172A] leading-tight truncate">
+                  Historial de Compras
+                </h1>
+                <p class="text-[11px] font-medium text-slate-500 truncate">
+                  Pedidos activos y pasados en Nirgua
+                </p>
+              </div>
             </div>
+
+            <span id="historial-badge-total-pedidos" class="px-2 py-0.5 rounded-full bg-slate-100 text-[#0F172A] font-mono text-[11px] font-bold tabular-nums shrink-0">
+              0 pedidos
+            </span>
           </div>
 
-          <span id="historial-badge-total-pedidos" class="px-2.5 py-1 rounded-full bg-slate-100 text-[#0F172A] font-mono text-[12px] font-bold tabular-nums shrink-0">
-            0 pedidos
-          </span>
-        </div>
+          <!-- Segmented Tabs -->
+          <div role="tablist" aria-label="Filtrar pedidos" class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
+            <button id="tab-historial-todos" role="tab" aria-selected="true" onclick="filtrarTabHistorial('todos')" type="button" class="btn-tactil py-1.5 px-2.5 rounded-lg bg-white text-[#0F172A] shadow-sm text-[11px] font-bold transition-all">
+              Todos
+            </button>
+            <button id="tab-historial-activos" role="tab" aria-selected="false" onclick="filtrarTabHistorial('activos')" type="button" class="btn-tactil py-1.5 px-2.5 rounded-lg text-slate-500 hover:text-[#0F172A] text-[11px] font-semibold transition-all">
+              <span id="tab-historial-activos-lbl">En Curso (0)</span>
+            </button>
+          </div>
+        </header>
 
-        <!-- Segmented Tabs -->
-        <div role="tablist" aria-label="Filtrar pedidos" class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
-          <button id="tab-historial-todos" role="tab" aria-selected="true" onclick="filtrarTabHistorial('todos')" type="button" class="btn-tactil py-2 px-3 rounded-lg bg-white text-[#0F172A] shadow-sm text-[12px] font-bold transition-all">
-            Todos
-          </button>
-          <button id="tab-historial-activos" role="tab" aria-selected="false" onclick="filtrarTabHistorial('activos')" type="button" class="btn-tactil py-2 px-3 rounded-lg text-slate-500 hover:text-[#0F172A] text-[12px] font-semibold transition-all">
-            <span id="tab-historial-activos-lbl">En Curso (0)</span>
-          </button>
+        <!-- Contenido Principal Scrolleable -->
+        <div id="lista-pedidos-historial-contenedor" class="flex-1 overflow-y-auto no-scrollbar px-3.5 py-3 flex flex-col gap-3.5 pb-8">
+          <!-- Renderizado dinámico por cargarYRenderizarHistorial() -->
         </div>
-      </header>
-
-      <!-- Contenido Principal Scrolleable -->
-      <div id="lista-pedidos-historial-contenedor" class="flex-1 overflow-y-auto no-scrollbar px-4 py-4 flex flex-col gap-5 pb-10">
-        <!-- Renderizado dinámico por cargarYRenderizarHistorial() -->
       </div>
     </div>
 
