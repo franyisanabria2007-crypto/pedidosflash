@@ -753,6 +753,88 @@ function cerrarSesionUsuario() {
 }
 
 // ESTADO PARA TRANSPORTE
+// ================= MAPA CON RESPALDO ESRI + CÁLCULO EN METROS =================
+const CAPAS_MAPA_FLASH = {
+  principal: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  esriSatelite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  esriEtiquetas: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
+};
+
+function aplicarCapaConRespaldoEsri(mapInstance, usarSateliteInicial = false) {
+  if (!mapInstance || typeof L === 'undefined') return null;
+
+  let fallosTiles = 0;
+  let cambioAEsriHecho = false;
+
+  const activarEsriSatelite = () => {
+    if (cambioAEsriHecho) return;
+    cambioAEsriHecho = true;
+
+    if (mapInstance._capaPrincipalFlash && mapInstance.hasLayer(mapInstance._capaPrincipalFlash)) {
+      mapInstance.removeLayer(mapInstance._capaPrincipalFlash);
+    }
+
+    const esriLayer = L.tileLayer(CAPAS_MAPA_FLASH.esriSatelite, {
+      maxZoom: 19,
+      crossOrigin: true
+    }).addTo(mapInstance);
+
+    L.tileLayer(CAPAS_MAPA_FLASH.esriEtiquetas, {
+      maxZoom: 19,
+      opacity: 0.85
+    }).addTo(mapInstance);
+
+    mapInstance._capaSateliteFlash = esriLayer;
+    if (typeof mostrarToast === 'function') {
+      mostrarToast("Mapa cambiado automáticamente a Satélite Esri", "Respaldo Activo", "info");
+    }
+  };
+
+  if (usarSateliteInicial) {
+    activarEsriSatelite();
+    return mapInstance._capaSateliteFlash;
+  }
+
+  const capaBase = L.tileLayer(CAPAS_MAPA_FLASH.principal, {
+    maxZoom: 19,
+    crossOrigin: true
+  });
+
+  capaBase.on('tileerror', () => {
+    fallosTiles++;
+    if (fallosTiles >= 4) {
+      activarEsriSatelite();
+    }
+  });
+
+  capaBase.addTo(mapInstance);
+  mapInstance._capaPrincipalFlash = capaBase;
+
+  setTimeout(() => {
+    if (!cambioAEsriHecho && fallosTiles > 0) {
+      activarEsriSatelite();
+    }
+  }, 3500);
+
+  return capaBase;
+}
+
+function calcularDistanciaMetros(coordA, coordB) {
+  if (!coordA || !coordB || typeof L === 'undefined') return 0;
+  const lat1 = parseFloat(coordA[0]);
+  const lng1 = parseFloat(coordA[1]);
+  const lat2 = parseFloat(coordB[0]);
+  const lng2 = parseFloat(coordB[1]);
+  if ([lat1, lng1, lat2, lng2].some(n => isNaN(n))) return 0;
+  return Math.round(L.latLng(lat1, lng1).distanceTo(L.latLng(lat2, lng2)));
+}
+
+function formatearDistanciaMetros(metros) {
+  const m = Math.max(0, Math.round(Number(metros) || 0));
+  if (m < 1000) return `${m} m`;
+  return `${m.toLocaleString('es-VE')} m (${(m / 1000).toFixed(2)} km)`;
+}
+
 let mapaRuta = null;
 let puntoOrigen = [10.1500, -68.5667];
 let textoOrigenStr = "Mi Ubicación (GPS)";
@@ -2745,7 +2827,7 @@ function cambiarSeccion(seccion) {
       if (typeof L === 'undefined') return;
       if (!mapaRuta) {
         mapaRuta = L.map('mapa-interactivo-ruta', { zoomControl: true, attributionControl: false }).setView(puntoOrigen, 15);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(mapaRuta);
+        aplicarCapaConRespaldoEsri(mapaRuta, false);
         dibujarZonaSalomEnMapa(mapaRuta, false);
 
         mapaRuta.on('click', (e) => {
@@ -2926,11 +3008,11 @@ function trazarLineaRuta() {
         lineaTrayecto = L.polyline(latLngs, { color: '#FF4B3A', weight: 5, opacity: 0.9 }).addTo(mapaRuta);
         mapaRuta.fitBounds(lineaTrayecto.getBounds(), { padding: [30, 30] });
 
-        const distKm = (data.routes[0].distance / 1000).toFixed(1);
+        const metrosRuta = Math.round(data.routes[0].distance || calcularDistanciaMetros(puntoOrigen, puntoDestino));
         const durMin = Math.max(1, Math.round(data.routes[0].duration / 60));
         const distEl = document.getElementById('lbl-hud-distancia');
         const durEl = document.getElementById('lbl-hud-tiempo');
-        if (distEl) distEl.innerText = `${distKm} km • ${textoDestinoStr}`;
+        if (distEl) distEl.innerText = `${formatearDistanciaMetros(metrosRuta)} • ${textoDestinoStr}`;
         if (durEl) durEl.innerText = `~${durMin} min`;
       } else {
         trazarLineaDirecta();
@@ -2943,6 +3025,12 @@ function trazarLineaDirecta() {
   if (lineaTrayecto) mapaRuta.removeLayer(lineaTrayecto);
   lineaTrayecto = L.polyline([puntoOrigen, puntoDestino], { color: '#FF4B3A', weight: 4, dashArray: '6, 8', opacity: 0.85 }).addTo(mapaRuta);
   mapaRuta.fitBounds(lineaTrayecto.getBounds(), { padding: [30, 30] });
+
+  const metrosDirectos = calcularDistanciaMetros(puntoOrigen, puntoDestino);
+  const distEl = document.getElementById('lbl-hud-distancia');
+  if (distEl && metrosDirectos > 0) {
+    distEl.innerText = `${formatearDistanciaMetros(metrosDirectos)} • ${textoDestinoStr}`;
+  }
 }
 
 function volverAlMenuPrincipal() {
@@ -5501,7 +5589,7 @@ function abrirModalRastreoCliente() {
     if (typeof L !== 'undefined') {
       if (!mapaRastreoClienteInstance) {
         mapaRastreoClienteInstance = L.map('mapa-rastreo-cliente-box', { zoomControl: false, attributionControl: false }).setView([10.1506, -68.5668], 15);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(mapaRastreoClienteInstance);
+        aplicarCapaConRespaldoEsri(mapaRastreoClienteInstance, false);
       } else {
         mapaRastreoClienteInstance.invalidateSize();
       }
@@ -5853,8 +5941,8 @@ function calcularYRutaChoferOSRM(cLat, cLng, dLat, dLng) {
           }).addTo(mapaRastreoClienteInstance);
         }
 
-        const distMetros = r.distance;
-        const distTxt = distMetros >= 1000 ? `${(distMetros / 1000).toFixed(1)} km` : `${Math.round(distMetros)} m`;
+        const distMetros = Math.round(r.distance || calcularDistanciaMetros([cLat, cLng], [dLat, dLng]));
+        const distTxt = formatearDistanciaMetros(distMetros);
         const durSegundos = r.duration;
         const etaMinutos = Math.max(1, Math.round(durSegundos / 60));
 
