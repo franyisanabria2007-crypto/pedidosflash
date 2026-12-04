@@ -20,7 +20,7 @@
   <link rel="dns-prefetch" href="https://pedidosflash-c7bb7-default-rtdb.firebaseio.com">
 
   <!-- Leaflet CSS y JS (Diferido para no bloquear el Login) -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 
   <!-- Hoja de Estilos Personalizada -->
@@ -1296,13 +1296,16 @@
             <div class="relative -mx-4 h-[230px] overflow-hidden bg-[#eaf0f8] border-b border-surface-container-high/70 shadow-inner">
               <div id="mapa-interactivo-ruta" style="height: 100%; width: 100%; z-index: 0;"></div>
 
-              <!-- Controles GPS / Limpiar Mapa -->
-              <div class="absolute right-3 top-3 z-[400] flex flex-col gap-2">
-                <button onclick="usarGpsActualComoOrigen()" aria-label="Centrar mi ubicación" title="Usar mi GPS actual" class="btn-tactil w-9 h-9 rounded-full bg-white shadow-md hover:bg-slate-50 flex items-center justify-center text-secondary hover:text-primary transition-all" type="button">
-                  <span class="material-symbols-outlined text-[19px]">my_location</span>
+              <!-- Controles GPS / Vista Mapa / Puntos Nirgua & Salom -->
+              <div class="absolute right-3 top-3 z-[400] flex flex-col gap-1.5">
+                <button onclick="usarGpsActualComoOrigen()" aria-label="Centrar mi ubicación" title="Usar mi GPS actual" class="btn-tactil w-8 h-8 rounded-full bg-white shadow-md hover:bg-slate-50 flex items-center justify-center text-secondary hover:text-primary transition-all" type="button">
+                  <span class="material-symbols-outlined text-[18px]">my_location</span>
                 </button>
-                <button onclick="abrirModalRutasRurales()" aria-label="Ver rutas rurales" title="Ver rutas rurales" class="btn-tactil w-9 h-9 rounded-full bg-white shadow-md hover:bg-slate-50 flex items-center justify-center text-secondary hover:text-primary transition-all" type="button">
-                  <span class="material-symbols-outlined text-[19px]">layers</span>
+                <button id="btn-alternar-vista-mapa" onclick="alternarVistaMapaFlash()" aria-label="Cambiar vista Calles / Satélite" title="Cambiar vista Calles / Satélite" class="btn-tactil w-8 h-8 rounded-full bg-white shadow-md hover:bg-slate-50 flex items-center justify-center text-secondary hover:text-primary transition-all" type="button">
+                  <span class="material-symbols-outlined text-[18px]">satellite_alt</span>
+                </button>
+                <button onclick="abrirModalRutasRurales()" aria-label="Ver rutas rurales" title="Ver rutas rurales" class="btn-tactil w-8 h-8 rounded-full bg-white shadow-md hover:bg-slate-50 flex items-center justify-center text-secondary hover:text-primary transition-all" type="button">
+                  <span class="material-symbols-outlined text-[18px]">layers</span>
                 </button>
               </div>
 
@@ -1433,7 +1436,7 @@
                   </div>
                   <div class="pt-2 border-t border-slate-100 mt-2">
                     <div class="flex items-baseline justify-between gap-1">
-                      <span id="lbl-precio-base-moto" class="text-base font-black text-on-surface">$1.00</span>
+                      <span id="lbl-precio-base-moto" class="text-base font-black text-on-surface">$0.70</span>
                       <span id="bs-base-moto" class="text-[11px] font-bold text-primary">Bs. 38,00</span>
                     </div>
                     <p id="sub-desc-moto" class="text-[9.5px] text-secondary mt-0.5 truncate">Tarifa urbana corta</p>
@@ -1475,12 +1478,12 @@
               <div id="opciones-tarifa-moto" class="grid grid-cols-3 gap-1.5">
                 <button type="button" onclick="seleccionarTarifaEspecifica('moto', 'moto_corta', 'Moto Corta / Urbana')" id="btn-tarifa-moto_corta" class="btn-tarifa-unidad btn-tactil p-2 rounded-xl border-2 border-primary bg-primary/10 text-on-surface text-center flex flex-col items-center justify-center gap-0.5 shadow-sm">
                   <span class="text-[10px] font-extrabold leading-tight">Urbana / Corta</span>
-                  <span id="val-moto_corta" class="text-xs font-black text-primary">$1.00</span>
+                  <span id="val-moto_corta" class="text-xs font-black text-primary">$0.70</span>
                   <span id="bs-moto_corta" class="text-[9px] text-secondary font-medium"></span>
                 </button>
                 <button type="button" onclick="seleccionarTarifaEspecifica('moto', 'moto_media', 'Moto Media / Sectores')" id="btn-tarifa-moto_media" class="btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
                   <span class="text-[10px] font-bold leading-tight">Media / Sectores</span>
-                  <span id="val-moto_media" class="text-xs font-black text-on-surface">$3.50</span>
+                  <span id="val-moto_media" class="text-xs font-black text-on-surface">$0.95</span>
                   <span id="bs-moto_media" class="text-[9px] text-secondary font-medium"></span>
                 </button>
                 <button type="button" onclick="seleccionarTarifaEspecifica('moto', 'moto_salon', 'Moto Salón / Especial')" id="btn-tarifa-moto_salon" class="btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
@@ -1539,7 +1542,7 @@
               <!-- Tarjetas de Rutas Rurales -->
               <div id="rural-tariffs-list" class="flex flex-col gap-2.5">
                 <!-- RUTA 1: SALOM -->
-                <div id="route-card-salom" onclick="selectRoute('salom', 4.00, 7.50, 'Salom', '14 km • ~18 min', 10.1489, -68.4775)" class="route-card rounded-2xl p-3.5 bg-white border-2 border-primary shadow-md bg-gradient-to-br from-primary/5 via-white to-white transition-all cursor-pointer relative mt-1">
+                <div id="route-card-salom" onclick="selectRoute('salom', 4.00, 7.50, 'Salom', '14 km • ~18 min', 10.1765, -68.4882)" class="route-card rounded-2xl p-3.5 bg-white border-2 border-primary shadow-md bg-gradient-to-br from-primary/5 via-white to-white transition-all cursor-pointer relative mt-1">
                   <div class="absolute -top-2.5 left-4 bg-primary text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-sm flex items-center gap-0.5">
                     <span class="material-symbols-outlined text-[11px]">star</span>
                     <span>MÁS SOLICITADA</span>
@@ -1560,7 +1563,7 @@
                     <span id="check-salom" class="material-symbols-outlined text-[22px] text-primary">check_circle</span>
                   </div>
                   <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
-                    <div id="box-salom-moto" onclick="event.stopPropagation(); setModeAndSelect('moto', 'salom', 4.00, 7.50, 'Salom', '14 km • ~18 min', 10.1489, -68.4775)" class="moto-box p-2 rounded-xl border-2 border-primary bg-primary/10 flex flex-col justify-between transition-all">
+                    <div id="box-salom-moto" onclick="event.stopPropagation(); setModeAndSelect('moto', 'salom', 4.00, 7.50, 'Salom', '14 km • ~18 min', 10.1765, -68.4882)" class="moto-box p-2 rounded-xl border-2 border-primary bg-primary/10 flex flex-col justify-between transition-all">
                       <div class="flex items-center justify-between">
                         <span class="text-[11px] font-extrabold text-on-surface flex items-center gap-1">
                           <span class="material-symbols-outlined text-[14px] text-primary">two_wheeler</span> Moto Flash
@@ -1572,7 +1575,7 @@
                         <span id="bs-salom-moto" class="text-[11px] font-bold text-primary">Bs. 152,00</span>
                       </div>
                     </div>
-                    <div id="box-salom-carro" onclick="event.stopPropagation(); setModeAndSelect('carro', 'salom', 4.00, 7.50, 'Salom', '14 km • ~18 min', 10.1489, -68.4775)" class="carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low hover:bg-slate-100 flex flex-col justify-between transition-all">
+                    <div id="box-salom-carro" onclick="event.stopPropagation(); setModeAndSelect('carro', 'salom', 4.00, 7.50, 'Salom', '14 km • ~18 min', 10.1765, -68.4882)" class="carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low hover:bg-slate-100 flex flex-col justify-between transition-all">
                       <div class="flex items-center justify-between">
                         <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
                           <span class="material-symbols-outlined text-[14px]">directions_car</span> Carro Flash
@@ -1776,7 +1779,7 @@
                   <span id="cta-button-text" class="text-sm font-bold tracking-wide truncate">Solicitar Moto Flash</span>
                 </div>
                 <div class="flex items-center gap-1.5 bg-black/15 px-2.5 py-1 rounded-xl shrink-0">
-                  <span id="txt-precio-btn-viaje" class="text-xs font-black tracking-tight">$1.00</span>
+                  <span id="txt-precio-btn-viaje" class="text-xs font-black tracking-tight">$0.70</span>
                   <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
                 </div>
               </button>
@@ -2486,7 +2489,7 @@
               <span>Delivery Nirgua Centro</span>
               <span class="text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Moto</span>
             </div>
-            <span id="checkout-delivery-val" class="font-bold text-slate-800">$1.00</span>
+            <span id="checkout-delivery-val" class="font-bold text-slate-800">$0.70</span>
           </div>
 
           <div class="w-full bg-slate-100 h-px my-1"></div>
@@ -3632,7 +3635,7 @@
         </div>
 
         <div id="lista-modal-rutas-rurales" class="overflow-y-auto px-4 py-3 flex flex-col gap-3 flex-1 no-scrollbar bg-surface">
-          <button type="button" onclick="seleccionarRutaRuralDesdeModal('salom', 4.00, 7.50, 'Salom', '14 km • ~18 min', 10.1489, -68.4775)" class="item-ruta-rural-modal btn-tactil text-left bg-white rounded-2xl p-3 border border-slate-200/90 shadow-sm hover:border-primary/50 flex items-center justify-between gap-3" data-nombre="salom">
+          <button type="button" onclick="seleccionarRutaRuralDesdeModal('salom', 4.00, 7.50, 'Salom', '14 km • ~18 min', 10.1765, -68.4882)" class="item-ruta-rural-modal btn-tactil text-left bg-white rounded-2xl p-3 border border-slate-200/90 shadow-sm hover:border-primary/50 flex items-center justify-between gap-3" data-nombre="salom">
             <div class="flex items-center gap-2.5">
               <div class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                 <span class="material-symbols-outlined text-[19px]">landscape</span>

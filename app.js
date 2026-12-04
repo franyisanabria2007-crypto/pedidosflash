@@ -753,71 +753,111 @@ function cerrarSesionUsuario() {
 }
 
 // ESTADO PARA TRANSPORTE
-// ================= MAPA CON RESPALDO ESRI + CÁLCULO EN METROS =================
+// ================= MAPA ESTILO GOOGLE MAPS REAL (CALLES / SATÉLITE HÍBRIDO) =================
 const CAPAS_MAPA_FLASH = {
-  principal: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-  esriSatelite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-  esriEtiquetas: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
+  googleCalles: 'https://mt1.google.com/vt/lyrs=m&hl=es&x={x}&y={y}&z={z}',
+  googleHibrido: 'https://mt1.google.com/vt/lyrs=y&hl=es&x={x}&y={y}&z={z}',
+  osmRespaldo: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
 };
+
+const LUGARES_BUSQUEDA_NIRGUA = [
+  { id: 'plaza_bolivar', nombre: 'Plaza Bolívar de Nirgua', lat: 10.1506, lng: -68.5668 },
+  { id: 'hospital_nirgua', nombre: 'Hospital Padre Oliveros / San José', lat: 10.1548, lng: -68.5625 },
+  { id: 'terminal_nirgua', nombre: 'Terminal de Pasajeros Nirgua', lat: 10.1462, lng: -68.5712 },
+  { id: 'mercado_nirgua', nombre: 'Mercado Municipal de Nirgua', lat: 10.1491, lng: -68.5649 },
+  { id: 'el_calvario', nombre: 'Sector El Calvario', lat: 10.1536, lng: -68.5698 },
+  { id: 'la_piedra', nombre: 'Sector La Piedra / Av. 5', lat: 10.1518, lng: -68.5610 },
+  { id: 'las_tunitas', nombre: 'Urb. Las Tunitas', lat: 10.1435, lng: -68.5632 },
+  { id: 'los_cerritos', nombre: 'Sector Los Cerritos', lat: 10.1569, lng: -68.5675 },
+  { id: 'moravos_cafe', nombre: 'Moravos Café', lat: 10.1509, lng: -68.5659 },
+  { id: 'fran_chero', nombre: 'Fran Chero Grill', lat: 10.1498, lng: -68.5674 },
+  { id: 'salom_centro', nombre: 'Salom (Plaza / Centro)', lat: 10.1765, lng: -68.4882 },
+  { id: 'hato_viejo', nombre: 'Hato Viejo', lat: 10.1190, lng: -68.5220 },
+  { id: 'temerla', nombre: 'Temerla', lat: 10.1650, lng: -68.5150 },
+  { id: 'el_corozo', nombre: 'El Corozo / La Chapa', lat: 10.1320, lng: -68.5450 }
+];
+
+let modoVistaMapaActual = 'calles'; // 'calles' | 'satelite'
 
 function aplicarCapaConRespaldoEsri(mapInstance, usarSateliteInicial = false) {
   if (!mapInstance || typeof L === 'undefined') return null;
 
   let fallosTiles = 0;
-  let cambioAEsriHecho = false;
 
-  const activarEsriSatelite = () => {
-    if (cambioAEsriHecho) return;
-    cambioAEsriHecho = true;
+  const limpiarCapasBase = () => {
+    ['_capaPrincipalFlash', '_capaOsmRespaldo', '_capaSateliteFlash'].forEach(prop => {
+      if (mapInstance[prop] && mapInstance.hasLayer(mapInstance[prop])) {
+        mapInstance.removeLayer(mapInstance[prop]);
+      }
+      mapInstance[prop] = null;
+    });
+  };
 
-    if (mapInstance._capaPrincipalFlash && mapInstance.hasLayer(mapInstance._capaPrincipalFlash)) {
-      mapInstance.removeLayer(mapInstance._capaPrincipalFlash);
-    }
+  const activarGoogleSatelite = (notificar = true) => {
+    modoVistaMapaActual = 'satelite';
+    limpiarCapasBase();
 
-    const esriLayer = L.tileLayer(CAPAS_MAPA_FLASH.esriSatelite, {
-      maxZoom: 19,
-      crossOrigin: true
+    const gSat = L.tileLayer(CAPAS_MAPA_FLASH.googleHibrido, {
+      maxZoom: 20
     }).addTo(mapInstance);
 
-    L.tileLayer(CAPAS_MAPA_FLASH.esriEtiquetas, {
-      maxZoom: 19,
-      opacity: 0.85
-    }).addTo(mapInstance);
+    mapInstance._capaSateliteFlash = gSat;
 
-    mapInstance._capaSateliteFlash = esriLayer;
-    if (typeof mostrarToast === 'function') {
-      mostrarToast("Mapa cambiado automáticamente a Satélite Esri", "Respaldo Activo", "info");
+    const btnVista = document.getElementById('btn-alternar-vista-mapa');
+    if (btnVista) btnVista.innerHTML = '<span class="material-symbols-outlined text-[18px]">map</span>';
+
+    if (notificar && typeof mostrarToast === 'function') {
+      mostrarToast("Vista Satélite Google Maps activa", "Mapa Satelital", "info");
     }
   };
 
+  const activarGoogleCalles = () => {
+    modoVistaMapaActual = 'calles';
+    limpiarCapasBase();
+
+    const gCalles = L.tileLayer(CAPAS_MAPA_FLASH.googleCalles, {
+      maxZoom: 20
+    });
+
+    gCalles.on('tileerror', () => {
+      fallosTiles++;
+      if (fallosTiles >= 4 && !mapInstance._capaOsmRespaldo) {
+        const capaOsm = L.tileLayer(CAPAS_MAPA_FLASH.osmRespaldo, {
+          maxZoom: 19
+        }).addTo(mapInstance);
+        mapInstance._capaOsmRespaldo = capaOsm;
+      }
+    });
+
+    gCalles.addTo(mapInstance);
+    mapInstance._capaPrincipalFlash = gCalles;
+
+    const btnVista = document.getElementById('btn-alternar-vista-mapa');
+    if (btnVista) btnVista.innerHTML = '<span class="material-symbols-outlined text-[18px]">satellite_alt</span>';
+    return gCalles;
+  };
+
+  mapInstance._activarCallesFlash = activarGoogleCalles;
+  mapInstance._activarSateliteFlash = activarGoogleSatelite;
+
   if (usarSateliteInicial) {
-    activarEsriSatelite();
+    activarGoogleSatelite(false);
     return mapInstance._capaSateliteFlash;
   }
 
-  const capaBase = L.tileLayer(CAPAS_MAPA_FLASH.principal, {
-    maxZoom: 19,
-    crossOrigin: true
-  });
-
-  capaBase.on('tileerror', () => {
-    fallosTiles++;
-    if (fallosTiles >= 4) {
-      activarEsriSatelite();
-    }
-  });
-
-  capaBase.addTo(mapInstance);
-  mapInstance._capaPrincipalFlash = capaBase;
-
-  setTimeout(() => {
-    if (!cambioAEsriHecho && fallosTiles > 0) {
-      activarEsriSatelite();
-    }
-  }, 3500);
-
-  return capaBase;
+  return activarGoogleCalles();
 }
+
+function alternarVistaMapaFlash() {
+  if (!mapaRuta || typeof L === 'undefined') return;
+  if (modoVistaMapaActual === 'calles') {
+    if (mapaRuta._activarSateliteFlash) mapaRuta._activarSateliteFlash(true);
+  } else {
+    if (mapaRuta._activarCallesFlash) mapaRuta._activarCallesFlash();
+    mostrarToast("Vista de calles Google Maps activa", "Mapa Urbano", "info");
+  }
+}
+window.alternarVistaMapaFlash = alternarVistaMapaFlash;
 
 function calcularDistanciaMetros(coordA, coordB) {
   if (!coordA || !coordB || typeof L === 'undefined') return 0;
@@ -835,8 +875,29 @@ function formatearDistanciaMetros(metros) {
   return `${m.toLocaleString('es-VE')} m (${(m / 1000).toFixed(2)} km)`;
 }
 
+// ================= TARIFA DINÁMICA POR KM EN NIRGUA (TOPE $0.95) =================
+const TARIFA_NIRGUA_KM = {
+  baseKm: 1.0,
+  precioBase: 0.70,
+  incrementoPorKm: 0.15,
+  topeMaximo: 0.95
+};
+
+function calcularTarifaNirguaPorKm(distanciaMetros) {
+  const metros = Math.max(0, Number(distanciaMetros) || 0);
+  const km = metros / 1000;
+  if (km <= TARIFA_NIRGUA_KM.baseKm) {
+    return TARIFA_NIRGUA_KM.precioBase;
+  }
+  const kmExtra = km - TARIFA_NIRGUA_KM.baseKm;
+  const total = TARIFA_NIRGUA_KM.precioBase + (kmExtra * TARIFA_NIRGUA_KM.incrementoPorKm);
+  const redondeado = Math.round(total * 100) / 100;
+  return Math.min(TARIFA_NIRGUA_KM.topeMaximo, redondeado);
+}
+
+
 let mapaRuta = null;
-let puntoOrigen = [10.1500, -68.5667];
+let puntoOrigen = [10.1506, -68.5668];
 let textoOrigenStr = "Mi Ubicación (GPS)";
 let puntoDestino = null;
 let textoDestinoStr = "No seleccionado";
@@ -850,15 +911,16 @@ const datosSalom = {
     "tarifa": 4
   },
   "geometry": {
-    "type": "LineString",
-    "coordinates": [
+    "type": "Polygon",
+    "coordinates": [[
       [-68.4904228, 10.1797386],
       [-68.4881947, 10.1837206],
       [-68.4798677, 10.180099],
       [-68.4885865, 10.1678513],
       [-68.4960533, 10.1732523],
-      [-68.4905675, 10.1797797]
-    ]
+      [-68.4905675, 10.1797797],
+      [-68.4904228, 10.1797386]
+    ]]
   }
 };
 
@@ -866,7 +928,7 @@ let capaSalom = null;
 
 function estaEnZonaSalom(lat, lng) {
   if (lat === null || lng === null || isNaN(lat) || isNaN(lng)) return false;
-  const coords = datosSalom.geometry.coordinates;
+  const coords = datosSalom.geometry.coordinates[0];
   let dentro = false;
   for (let i = 0, j = coords.length - 1; i < coords.length; j = i++) {
     const xi = coords[i][0], yi = coords[i][1];
@@ -885,21 +947,31 @@ function dibujarZonaSalomEnMapa(mapInstance, centrar = false) {
   }
   capaSalom = L.geoJSON(datosSalom, {
     style: {
-      color: 'transparent',
-      weight: 0,
-      opacity: 0,
-      fillOpacity: 0
+      color: '#7C3AED',
+      weight: 2,
+      dashArray: '5, 5',
+      opacity: 0.85,
+      fillColor: '#7C3AED',
+      fillOpacity: 0.14
     },
-    interactive: false,
+    interactive: true,
     onEachFeature: function (feature, layer) {
       if (feature.properties) {
         const nombreZona = feature.properties.zona.toUpperCase();
         const precioDelivery = feature.properties.tarifa;
 
+        layer.bindTooltip(`🌄 Zona ${nombreZona} ($${precioDelivery}.00)`, {
+          permanent: false,
+          direction: 'center'
+        });
+
         layer.bindPopup(`
-          <div style="font-family: sans-serif; color: #111;">
+          <div style="font-family: 'Plus Jakarta Sans', sans-serif; color: #111;">
             <b>📍 Zona: ${nombreZona}</b><br>
-            💰 Tarifa de Delivery: <b>$${precioDelivery}.00</b>
+            💰 Tarifa Moto / Delivery: <b>$${precioDelivery}.00</b><br>
+            <button type="button" onclick="seleccionarPuntoReferenciaMapa('salom_centro')" style="margin-top:6px;width:100%;background:#7C3AED;color:#fff;border:none;border-radius:8px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;">
+              Fijar Salom como Destino
+            </button>
           </div>
         `);
       }
@@ -982,7 +1054,7 @@ function evaluarRutaSalomNirgua(mostrarAviso = false) {
 
 
 let tipoTransporteSeleccionado = 'moto';
-let precioTransporte = 1.00;
+let precioTransporte = 0.70;
 let metodoPagoActual = 'Pago Móvil';
 let clienteLatActual = null;
 let clienteLngActual = null;
@@ -2980,8 +3052,26 @@ function buscarPuntoDestinoPorTexto() {
 }
 
 function buscarUbicacionNirguaPrecisa(textoBusqueda, callbackExito) {
-  if (normalizarTexto(textoBusqueda).includes('salom')) {
-    callbackExito(10.1765, -68.4882);
+  const txtNorm = normalizarTexto(textoBusqueda);
+  const refLocal = LUGARES_BUSQUEDA_NIRGUA.find(p => {
+    const nomNorm = normalizarTexto(p.nombre);
+    return txtNorm.includes(nomNorm) || nomNorm.includes(txtNorm) ||
+      (txtNorm.includes('plaza') && p.id === 'plaza_bolivar') ||
+      (txtNorm.includes('hospital') && p.id === 'hospital_nirgua') ||
+      (txtNorm.includes('terminal') && p.id === 'terminal_nirgua') ||
+      (txtNorm.includes('mercado') && p.id === 'mercado_nirgua') ||
+      (txtNorm.includes('calvario') && p.id === 'el_calvario') ||
+      (txtNorm.includes('tunitas') && p.id === 'las_tunitas') ||
+      (txtNorm.includes('cerritos') && p.id === 'los_cerritos') ||
+      (txtNorm.includes('moravos') && p.id === 'moravos_cafe') ||
+      (txtNorm.includes('chero') && p.id === 'fran_chero') ||
+      (txtNorm.includes('hato viejo') && p.id === 'hato_viejo') ||
+      (txtNorm.includes('temerla') && p.id === 'temerla') ||
+      ((txtNorm.includes('corozo') || txtNorm.includes('chapa')) && p.id === 'el_corozo') ||
+      (txtNorm.includes('salom') && p.id === 'salom_centro');
+  });
+  if (refLocal) {
+    callbackExito(refLocal.lat, refLocal.lng);
     return;
   }
   const query = `${textoBusqueda}, Nirgua, Yaracuy, Venezuela`;
@@ -2991,10 +3081,10 @@ function buscarUbicacionNirguaPrecisa(textoBusqueda, callbackExito) {
       if (data && data.length > 0) {
         callbackExito(parseFloat(data[0].lat), parseFloat(data[0].lon));
       } else {
-        callbackExito(10.1500, -68.5667);
+        callbackExito(10.1506, -68.5668);
       }
     })
-    .catch(() => callbackExito(10.1500, -68.5667));
+    .catch(() => callbackExito(10.1506, -68.5668));
 }
 
 function trazarLineaRuta() {
@@ -3014,6 +3104,15 @@ function trazarLineaRuta() {
         const durEl = document.getElementById('lbl-hud-tiempo');
         if (distEl) distEl.innerText = `${formatearDistanciaMetros(metrosRuta)} • ${textoDestinoStr}`;
         if (durEl) durEl.innerText = `~${durMin} min`;
+
+        const esSalom = puntoEsSalom(puntoOrigen, textoOrigenStr) || puntoEsSalom(puntoDestino, textoDestinoStr);
+        if (!esSalom && transporteModoZona !== 'rural') {
+          const tarifaCalc = calcularTarifaNirguaPorKm(metrosRuta);
+          precioTransporte = tarifaCalc;
+          tarifasTransporte[claveTarifaSeleccionada] = tarifaCalc;
+          claseCarreraSeleccionada = `Nirgua (${(metrosRuta / 1000).toFixed(2)} km • Máx $0.95)`;
+          actualizarUIPreciosTransporte();
+        }
       } else {
         trazarLineaDirecta();
       }
@@ -3030,6 +3129,14 @@ function trazarLineaDirecta() {
   const distEl = document.getElementById('lbl-hud-distancia');
   if (distEl && metrosDirectos > 0) {
     distEl.innerText = `${formatearDistanciaMetros(metrosDirectos)} • ${textoDestinoStr}`;
+    const esSalom = puntoEsSalom(puntoOrigen, textoOrigenStr) || puntoEsSalom(puntoDestino, textoDestinoStr);
+    if (!esSalom && transporteModoZona !== 'rural') {
+      const tarifaCalc = calcularTarifaNirguaPorKm(metrosDirectos);
+      precioTransporte = tarifaCalc;
+      tarifasTransporte[claveTarifaSeleccionada] = tarifaCalc;
+      claseCarreraSeleccionada = `Nirgua (${(metrosDirectos / 1000).toFixed(2)} km • Máx $0.95)`;
+      actualizarUIPreciosTransporte();
+    }
   }
 }
 
@@ -4193,7 +4300,13 @@ function renderizarModalCarrito() {
   const contenedor = document.getElementById('lista-modal-carrito');
   const { total, cant } = calcularTotal();
   const esDeliveryGratis = cant > 20;
-  const tarifaBaseZona = estaEnZonaSalom(clienteLatActual, clienteLngActual) ? datosSalom.properties.tarifa : 1.00;
+  let tarifaBaseZona = 0.70;
+  if (estaEnZonaSalom(clienteLatActual, clienteLngActual)) {
+    tarifaBaseZona = datosSalom.properties.tarifa;
+  } else if (clienteLatActual !== null && clienteLngActual !== null && puntoOrigen) {
+    const mDistModal = calcularDistanciaMetros(puntoOrigen, [clienteLatActual, clienteLngActual]);
+    tarifaBaseZona = mDistModal > 0 ? calcularTarifaNirguaPorKm(mDistModal) : 0.70;
+  }
   const costoDelivery = esDeliveryGratis ? 0.00 : tarifaBaseZona;
   const totalConDelivery = total + costoDelivery;
 
@@ -4336,7 +4449,13 @@ function prepararPaso2Datos() {
 
     const { total, cant } = calcularTotal();
     const esDeliveryGratis = cant > 20;
-    const tarifaBaseZona = estaEnZonaSalom(clienteLatActual, clienteLngActual) ? datosSalom.properties.tarifa : 1.00;
+    let tarifaBaseZona = 0.70;
+  if (estaEnZonaSalom(clienteLatActual, clienteLngActual)) {
+    tarifaBaseZona = datosSalom.properties.tarifa;
+  } else if (clienteLatActual !== null && clienteLngActual !== null && puntoOrigen) {
+    const mDistModal = calcularDistanciaMetros(puntoOrigen, [clienteLatActual, clienteLngActual]);
+    tarifaBaseZona = mDistModal > 0 ? calcularTarifaNirguaPorKm(mDistModal) : 0.70;
+  }
   const costoDelivery = esDeliveryGratis ? 0.00 : tarifaBaseZona;
     const totalFinal = total + costoDelivery;
 
@@ -4401,7 +4520,7 @@ function prepararPaso2Datos() {
     if (subLabelEl) subLabelEl.innerText = `Subtotal Productos (${cant})`;
     if (subValEl) subValEl.innerText = `$${total.toFixed(2)}`;
     if (delValEl) {
-      delValEl.innerText = esDeliveryGratis ? '¡GRATIS! ($0.00)' : '$1.00';
+      delValEl.innerText = esDeliveryGratis ? '¡GRATIS! ($0.00)' : `$${tarifaBaseZona.toFixed(2)}`;
       delValEl.className = esDeliveryGratis ? 'font-black text-emerald-600' : 'font-bold text-slate-800';
     }
     if (bcvRefEl) {
@@ -4520,8 +4639,8 @@ function seleccionarBeneficiario(tipo) {
 
 // ================= TARIFAS DE TRANSPORTE SINCRONIZADAS CON ADMIN =================
 let tarifasTransporte = {
-  moto_corta: 1.00,
-  moto_media: 3.50,
+  moto_corta: 0.70,
+  moto_media: 0.95,
   moto_salon: 4.00,
   carro_corto: 4.00,
   carro_salon: 8.00
@@ -4537,8 +4656,8 @@ let rutaRuralActual = {
   eta: '14 km • ~18 min',
   motoUsd: 4.00,
   carroUsd: 7.50,
-  lat: 10.1489,
-  lng: -68.4775
+  lat: 10.1765,
+  lng: -68.4882
 };
 
 const RURAL_ROUTES_META = {
@@ -5069,7 +5188,13 @@ function enviarPedidoAConductor() {
       lngCheckSalom = parseFloat(mSalom[2]);
     }
   }
-  const tarifaBaseZonaEnvio = estaEnZonaSalom(latCheckSalom, lngCheckSalom) ? datosSalom.properties.tarifa : 1.00;
+  let tarifaBaseZonaEnvio = 0.70;
+  if (estaEnZonaSalom(latCheckSalom, lngCheckSalom)) {
+    tarifaBaseZonaEnvio = datosSalom.properties.tarifa;
+  } else if (latCheckSalom !== null && lngCheckSalom !== null && puntoOrigen) {
+    const mEnvio = calcularDistanciaMetros(puntoOrigen, [latCheckSalom, lngCheckSalom]);
+    tarifaBaseZonaEnvio = mEnvio > 0 ? calcularTarifaNirguaPorKm(mEnvio) : 0.70;
+  }
   const costoDelivery = esPagoTransporteDirecto ? 0.00 : (esDeliveryGratis ? 0.00 : tarifaBaseZonaEnvio);
   const montoTotalCalculado = esPagoTransporteDirecto ? precioTransporte : (totalProductos + costoDelivery);
 
@@ -5590,6 +5715,7 @@ function abrirModalRastreoCliente() {
       if (!mapaRastreoClienteInstance) {
         mapaRastreoClienteInstance = L.map('mapa-rastreo-cliente-box', { zoomControl: false, attributionControl: false }).setView([10.1506, -68.5668], 15);
         aplicarCapaConRespaldoEsri(mapaRastreoClienteInstance, false);
+        dibujarZonaSalomEnMapa(mapaRastreoClienteInstance, false);
       } else {
         mapaRastreoClienteInstance.invalidateSize();
       }
