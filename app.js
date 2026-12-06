@@ -35,8 +35,8 @@ function limpiarTelefonoId(tel) {
 }
 window.limpiarTelefonoId = limpiarTelefonoId;
 
-// ================= CONFIGURACIÓN EXCLUSIVA DE POCKETBASE =================
-const PB_URL = 'https://suspended-chances-carefully-customize.trycloudflare.com';
+// ================= CONFIGURACIÓN EXCLUSIVA DE POCKETBASE (PUENTE FIJO WORKER) =================
+const PB_URL = 'https://pedidosflash.27nirgua.workers.dev/pb';
 let pb = null;
 let pbActivo = false;
 let firebaseActivo = false;
@@ -51,6 +51,7 @@ try {
 } catch (e) {
   console.warn("PocketBase SDK no inicializado:", e);
 }
+
 
 // Helper universal para resolver registros en PocketBase por id o campo alterno
 async function resolverRegistroPB(coleccion, idOClave, campoAlterno = null) {
