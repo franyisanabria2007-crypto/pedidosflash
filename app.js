@@ -146,7 +146,7 @@ async function sincronizarTiendasDesdePocketBase() {
         infoLocales[tid] = { ...(infoLocales[tid] || {}), ...t, id: tid };
       }
     };
-    const listaTiendas = await pb.collection('tiendas').getFullList({ sort: 'created' });
+    const listaTiendas = await pb.collection('tiendas').getFullList();
     listaTiendas.forEach(aplicarTiendaPB);
     if (typeof renderizarLocalesComerciales === 'function') renderizarLocalesComerciales();
 
