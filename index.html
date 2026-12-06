@@ -1292,30 +1292,54 @@
           <!-- SECCIÓN: TRANSPORTE FLASH (VIBRANT SPEED) -->
           <div id="sec-transporte" class="seccion-target hidden flex-col w-full space-y-3 text-on-surface">
 
-            <!-- Mapa Interactivo Leaflet Full-Bleed -->
-            <div class="relative -mx-4 h-[230px] overflow-hidden bg-[#eaf0f8] border-b border-surface-container-high/70 shadow-inner">
+            <!-- Mapa Interactivo Leaflet Ampliado -->
+            <div class="relative -mx-4 h-[430px] sm:h-[480px] overflow-hidden bg-[#eaf0f8] border-b border-surface-container-high/70 shadow-inner">
               <div id="mapa-interactivo-ruta" style="height: 100%; width: 100%; z-index: 0;"></div>
 
-              <!-- Controles GPS / Vista Mapa / Puntos Nirgua & Salom -->
+              <!-- Controles GPS / Vista Mapa / Rutas Rurales -->
               <div class="absolute right-3 top-3 z-[400] flex flex-col gap-1.5">
-                <button onclick="usarGpsActualComoOrigen()" aria-label="Centrar mi ubicación" title="Usar mi GPS actual" class="btn-tactil w-8 h-8 rounded-full bg-white shadow-md hover:bg-slate-50 flex items-center justify-center text-secondary hover:text-primary transition-all" type="button">
-                  <span class="material-symbols-outlined text-[18px]">my_location</span>
+                <button onclick="usarGpsActualComoOrigen()" aria-label="Activar GPS como inicio" title="Activar GPS (Punto de Inicio)" class="btn-tactil w-9 h-9 rounded-full bg-emerald-600 text-white shadow-md hover:bg-emerald-500 flex items-center justify-center transition-all" type="button">
+                  <span class="material-symbols-outlined text-[19px]">my_location</span>
                 </button>
-                <button id="btn-alternar-vista-mapa" onclick="alternarVistaMapaFlash()" aria-label="Cambiar vista Calles / Satélite" title="Cambiar vista Calles / Satélite" class="btn-tactil w-8 h-8 rounded-full bg-white shadow-md hover:bg-slate-50 flex items-center justify-center text-secondary hover:text-primary transition-all" type="button">
-                  <span class="material-symbols-outlined text-[18px]">satellite_alt</span>
+                <button id="btn-alternar-vista-mapa" onclick="alternarVistaMapaFlash()" aria-label="Cambiar vista Calles / Satélite" title="Cambiar vista Calles / Satélite" class="btn-tactil w-9 h-9 rounded-full bg-white shadow-md hover:bg-slate-50 flex items-center justify-center text-secondary hover:text-primary transition-all" type="button">
+                  <span class="material-symbols-outlined text-[19px]">satellite_alt</span>
                 </button>
-                <button onclick="abrirModalRutasRurales()" aria-label="Ver rutas rurales" title="Ver rutas rurales" class="btn-tactil w-8 h-8 rounded-full bg-white shadow-md hover:bg-slate-50 flex items-center justify-center text-secondary hover:text-primary transition-all" type="button">
-                  <span class="material-symbols-outlined text-[18px]">layers</span>
+                <button onclick="abrirModalRutasRurales()" aria-label="Ver rutas rurales" title="Ver rutas rurales" class="btn-tactil w-9 h-9 rounded-full bg-white shadow-md hover:bg-slate-50 flex items-center justify-center text-secondary hover:text-primary transition-all" type="button">
+                  <span class="material-symbols-outlined text-[19px]">layers</span>
                 </button>
               </div>
 
               <!-- Floating Live ETA Pill -->
-              <div id="hud-ruta-transporte" class="absolute bottom-5 left-1/2 -translate-x-1/2 z-[400] bg-inverse-surface/95 backdrop-blur-md text-white px-3.5 py-1.5 rounded-full shadow-xl flex items-center gap-2 border border-white/10 pointer-events-none whitespace-nowrap max-w-[92%]">
-                <span class="material-symbols-outlined text-[16px] text-primary animate-pulse shrink-0">timer</span>
+              <div id="hud-ruta-transporte" class="absolute bottom-6 left-1/2 -translate-x-1/2 z-[400] bg-inverse-surface/95 backdrop-blur-md text-white px-3.5 py-1.5 rounded-full shadow-xl flex items-center gap-2 border border-white/10 pointer-events-none whitespace-nowrap max-w-[92%]">
+                <span class="material-symbols-outlined text-[16px] text-primary animate-pulse shrink-0">touch_app</span>
                 <span class="text-[11px] font-semibold truncate">
-                  <span id="lbl-hud-distancia">Toca el mapa o elige destino</span> •
-                  <strong id="lbl-hud-tiempo" class="text-white font-extrabold">~3 min</strong>
+                  <span id="lbl-hud-distancia">Activa tu GPS y toca el mapa a dónde vas</span>
                 </span>
+              </div>
+
+              <!-- BARRA EMERGENTE DE MONTO Y METROS/KM AL PULSAR DESTINO -->
+              <div id="barra-cotizacion-mapa" class="hidden absolute bottom-6 left-3 right-3 z-[450] bg-[#0B1B3D]/95 backdrop-blur-md text-white px-3.5 py-2.5 rounded-2xl shadow-2xl border border-white/15 flex items-center justify-between gap-2.5 transition-all">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-[#FF4B3A] text-white flex items-center justify-center shrink-0 shadow-md">
+                    <span class="material-symbols-outlined text-[21px]">directions_walk</span>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[10px] uppercase tracking-wider font-bold text-slate-300">Recorrido:</span>
+                      <span id="barra-mapa-distancia" class="text-xs font-extrabold text-emerald-400 truncate">0 m</span>
+                      <span id="barra-mapa-tiempo" class="text-[10px] text-slate-300 font-semibold shrink-0">• ~2 min</span>
+                    </div>
+                    <div class="flex items-baseline gap-1.5 mt-0.5">
+                      <span class="text-[11px] text-slate-300 font-medium">Monto:</span>
+                      <span id="barra-mapa-monto" class="text-base font-black text-white leading-none">$0.70</span>
+                      <span id="barra-mapa-bs" class="text-[10.5px] font-bold text-amber-300 truncate"></span>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" onclick="confirmarCotizacionMapa()" class="btn-tactil bg-[#FF4B3A] hover:bg-[#e03e2e] text-white text-xs font-extrabold px-3.5 py-2 rounded-xl shadow-md shrink-0 flex items-center gap-1">
+                  <span>Pedir</span>
+                  <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+                </button>
               </div>
             </div>
 
@@ -1337,78 +1361,30 @@
 
             <!-- PANEL A: MODO URBANO / INTERURBANO -->
             <div id="transporte-panel-urbano" class="flex flex-col gap-3">
-              <!-- Route Recap Card (Editable) -->
-              <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80 space-y-2.5">
-                <div class="flex items-center justify-between gap-3">
-                  <div onclick="toggleEditorRutaTransporte()" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
-                    <div class="flex flex-col items-center justify-center gap-1 shrink-0 py-0.5">
-                      <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100"></span>
-                      <span class="w-0.5 h-4 bg-slate-300 rounded-full"></span>
-                      <span class="w-2.5 h-2.5 rounded-full bg-primary ring-2 ring-red-100"></span>
-                    </div>
-                    <div class="flex flex-col min-w-0 flex-1">
-                      <div class="flex items-center justify-between gap-2">
-                        <span id="transporte-recap-origen" class="text-[12px] font-bold text-on-surface truncate">Mi Ubicación (GPS)</span>
-                        <span class="text-[10px] text-secondary shrink-0">Origen</span>
-                      </div>
-                      <div class="h-px bg-slate-100 my-1 w-full"></div>
-                      <div class="flex items-center justify-between gap-2">
-                        <span id="transporte-recap-destino" class="text-[12px] font-bold text-primary truncate">Toca aquí o en el mapa para destino</span>
-                        <span class="text-[10px] text-secondary shrink-0">Destino</span>
-                      </div>
-                    </div>
+              <!-- 1. Selección Directa en el Mapa (Sin escribir dirección) -->
+              <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-primary shrink-0">pin_drop</span>
+                    <span id="instruccion-mapa" class="text-xs font-bold text-on-surface truncate">Activa tu GPS y toca en el mapa a dónde vas</span>
                   </div>
-                  <button onclick="toggleEditorRutaTransporte()" aria-label="Editar ruta" class="btn-tactil w-8 h-8 rounded-xl bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-secondary hover:text-primary transition-colors shrink-0" type="button">
-                    <span class="material-symbols-outlined text-[18px]">edit_location_alt</span>
-                  </button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="usarGpsActualComoOrigen()" class="btn-tactil px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-extrabold flex items-center gap-1 shadow-xs">
+                      <span class="material-symbols-outlined text-[13px]">my_location</span>
+                      <span id="lbl-transporte-gps-rapido">GPS</span>
+                    </button>
+                    <button type="button" id="btn-tocar-origen-mapa" onclick="activarSeleccionOrigenEnMapa()" class="btn-tactil text-[10px] text-emerald-700 font-bold bg-emerald-500/10 px-2 py-1 rounded-lg border border-emerald-500/20">📍 Salida</button>
+                    <button type="button" onclick="reiniciarPuntosRuta()" class="text-[11px] text-secondary hover:text-primary font-bold px-1">Limpiar</button>
+                  </div>
                 </div>
-
-                <!-- Editor desplegable de Origen, Destino y Destinos Frecuentes -->
-                <div id="transporte-editor-ruta" class="hidden pt-2.5 border-t border-slate-100 space-y-2.5">
-                  <div class="space-y-1">
-                    <div class="flex items-center justify-between">
-                      <label for="inputBuscadorOrigen" class="text-[10px] text-emerald-700 font-extrabold uppercase flex items-center gap-1">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Origen (Salida)
-                      </label>
-                      <button type="button" onclick="usarGpsActualComoOrigen()" class="btn-tactil text-[10px] text-primary font-bold flex items-center gap-1 bg-primary/10 px-2 py-0.5 rounded-lg">
-                        <span class="material-symbols-outlined text-[13px]">my_location</span>
-                        <span id="lbl-transporte-gps-rapido">Mi GPS</span>
-                      </button>
-                    </div>
-                    <div class="flex gap-1.5">
-                      <input type="text" id="inputBuscadorOrigen" onkeydown="if(event.key==='Enter') buscarPuntoOrigenPorTexto()" placeholder="Ej: Plaza Bolívar o mi ubicación..." class="w-full p-2 bg-[#F4F6FC] border border-slate-200 rounded-xl text-xs text-on-surface placeholder-slate-400 focus:outline-none focus:border-emerald-500">
-                      <button type="button" onclick="buscarPuntoOrigenPorTexto()" class="btn-tactil bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1 rounded-xl text-xs">Fijar</button>
-                    </div>
-                  </div>
-
-                  <div class="space-y-1">
-                    <div class="flex items-center justify-between">
-                      <label for="inputBuscadorDestino" class="text-[10px] text-primary font-extrabold uppercase flex items-center gap-1">
-                        <span class="w-2 h-2 rounded-full bg-primary"></span> Destino (¿A dónde vas?)
-                      </label>
-                      <span id="instruccion-mapa" class="text-[10px] text-secondary font-semibold">Toca mapa o escribe</span>
-                    </div>
-                    <div class="flex gap-1.5">
-                      <input type="text" id="inputBuscadorDestino" onkeydown="if(event.key==='Enter') buscarPuntoDestinoPorTexto()" placeholder="Ej: Hospital San José, Terminal..." class="w-full p-2 bg-[#F4F6FC] border border-slate-200 rounded-xl text-xs text-on-surface placeholder-slate-400 focus:outline-none focus:border-primary">
-                      <button type="button" onclick="buscarPuntoDestinoPorTexto()" class="btn-tactil bg-primary hover:bg-primary-dark text-white font-bold px-3 py-1 rounded-xl text-xs">Fijar</button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <span class="text-[10px] text-secondary font-bold block mb-1">Destinos Frecuentes en Nirgua:</span>
-                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                      <button type="button" onclick="fijarDestinoRapido('Plaza Bolívar Nirgua')" class="btn-tactil shrink-0 text-[10px] font-bold bg-[#F4F6FC] hover:bg-slate-200 text-on-surface px-2.5 py-1 rounded-xl border border-slate-200">🏛️ Plaza Bolívar</button>
-                      <button type="button" onclick="fijarDestinoRapido('Hospital San José Nirgua')" class="btn-tactil shrink-0 text-[10px] font-bold bg-[#F4F6FC] hover:bg-slate-200 text-on-surface px-2.5 py-1 rounded-xl border border-slate-200">🏥 Hosp. San José</button>
-                      <button type="button" onclick="fijarDestinoRapido('Terminal de Nirgua')" class="btn-tactil shrink-0 text-[10px] font-bold bg-[#F4F6FC] hover:bg-slate-200 text-on-surface px-2.5 py-1 rounded-xl border border-slate-200">🚌 Terminal</button>
-                      <button type="button" onclick="fijarDestinoRapido('Mercado Municipal Nirgua')" class="btn-tactil shrink-0 text-[10px] font-bold bg-[#F4F6FC] hover:bg-slate-200 text-on-surface px-2.5 py-1 rounded-xl border border-slate-200">🥩 Mercado</button>
-                      <button type="button" onclick="fijarDestinoRapido('El Calvario Nirgua')" class="btn-tactil shrink-0 text-[10px] font-bold bg-[#F4F6FC] hover:bg-slate-200 text-on-surface px-2.5 py-1 rounded-xl border border-slate-200">⛪ El Calvario</button>
-                    </div>
-                  </div>
+                <div class="hidden">
+                  <span id="transporte-recap-origen"></span>
+                  <span id="transporte-recap-destino"></span>
                 </div>
               </div>
 
-              <!-- Vehicle Selection Cards (Moto Flash vs Carro Flash) -->
-              <div class="grid grid-cols-2 gap-2.5 pt-1" id="vehicle-container">
+              <!-- 2. Selección de Vehículo (Moto Flash vs Carro Flash) -->
+              <div class="grid grid-cols-2 gap-2.5" id="vehicle-container">
                 <!-- Moto Flash -->
                 <div onclick="seleccionarCategoriaVehiculo('moto')" id="btn-cat-moto" class="btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border-2 border-primary shadow-md bg-gradient-to-b from-primary/5 via-white to-white flex flex-col justify-between transition-all duration-200">
                   <div class="absolute -top-2.5 left-3 bg-primary text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-sm flex items-center gap-0.5">
@@ -1426,7 +1402,7 @@
                       </div>
                       <span id="radio-moto" class="material-symbols-outlined text-[20px] text-primary">check_circle</span>
                     </div>
-                    <div class="h-16 w-full flex items-center justify-center my-1 rounded-xl bg-slate-50 overflow-hidden">
+                    <div class="h-14 w-full flex items-center justify-center my-1 rounded-xl bg-slate-50 overflow-hidden">
                       <img alt="Moto Flash" class="h-full w-full object-contain p-1" loading="lazy" decoding="async" src="img/moto.webp" onerror="this.onerror=null; this.src='img/logo.jfif';">
                     </div>
                     <p class="text-[10.5px] text-secondary flex items-center gap-1">
@@ -1456,7 +1432,7 @@
                       </div>
                       <span id="radio-carro" class="material-symbols-outlined text-[20px] text-slate-300">radio_button_unchecked</span>
                     </div>
-                    <div class="h-16 w-full flex items-center justify-center my-1 rounded-xl bg-slate-50 overflow-hidden">
+                    <div class="h-14 w-full flex items-center justify-center my-1 rounded-xl bg-slate-50 overflow-hidden">
                       <img alt="Carro Flash" class="h-full w-full object-contain p-1" loading="lazy" decoding="async" src="img/taxi icon.webp" onerror="this.onerror=null; this.src='img/logo.jfif';">
                     </div>
                     <p class="text-[10.5px] text-secondary flex items-center gap-1">
@@ -1474,36 +1450,44 @@
                 </div>
               </div>
 
-              <!-- Sub-tarifas sincronizadas con Admin -->
-              <div id="opciones-tarifa-moto" class="grid grid-cols-3 gap-1.5">
-                <button type="button" onclick="seleccionarTarifaEspecifica('moto', 'moto_corta', 'Moto Corta / Urbana')" id="btn-tarifa-moto_corta" class="btn-tarifa-unidad btn-tactil p-2 rounded-xl border-2 border-primary bg-primary/10 text-on-surface text-center flex flex-col items-center justify-center gap-0.5 shadow-sm">
-                  <span class="text-[10px] font-extrabold leading-tight">Urbana / Corta</span>
-                  <span id="val-moto_corta" class="text-xs font-black text-primary">$0.70</span>
-                  <span id="bs-moto_corta" class="text-[9px] text-secondary font-medium"></span>
-                </button>
-                <button type="button" onclick="seleccionarTarifaEspecifica('moto', 'moto_media', 'Moto Media / Sectores')" id="btn-tarifa-moto_media" class="btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
-                  <span class="text-[10px] font-bold leading-tight">Media / Sectores</span>
-                  <span id="val-moto_media" class="text-xs font-black text-on-surface">$0.95</span>
-                  <span id="bs-moto_media" class="text-[9px] text-secondary font-medium"></span>
-                </button>
-                <button type="button" onclick="seleccionarTarifaEspecifica('moto', 'moto_salon', 'Moto Salón / Especial')" id="btn-tarifa-moto_salon" class="btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
-                  <span class="text-[10px] font-bold leading-tight">Salón / Especial</span>
-                  <span id="val-moto_salon" class="text-xs font-black text-on-surface">$4.00</span>
-                  <span id="bs-moto_salon" class="text-[9px] text-secondary font-medium"></span>
-                </button>
-              </div>
+              <!-- 3. Tarifas Rápidas por Tipo de Carrera -->
+              <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm space-y-2.5">
+                <div>
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-secondary block mb-1">Tarifas Moto Flash</span>
+                  <div id="opciones-tarifa-moto" class="grid grid-cols-3 gap-1.5">
+                    <button type="button" onclick="seleccionarTarifaEspecifica('moto', 'moto_corta', 'Moto Corta / Urbana')" id="btn-tarifa-moto_corta" class="btn-tarifa-unidad btn-tactil p-2 rounded-xl border-2 border-primary bg-primary/10 text-on-surface text-center flex flex-col items-center justify-center gap-0.5 shadow-sm">
+                      <span class="text-[10px] font-extrabold leading-tight">Moto Corta</span>
+                      <span id="val-moto_corta" class="text-xs font-black text-primary">$0.70</span>
+                      <span id="bs-moto_corta" class="text-[9px] text-secondary font-medium"></span>
+                    </button>
+                    <button type="button" onclick="seleccionarTarifaEspecifica('moto', 'moto_media', 'Moto Media / Sectores')" id="btn-tarifa-moto_media" class="btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
+                      <span class="text-[10px] font-bold leading-tight">Moto Media</span>
+                      <span id="val-moto_media" class="text-xs font-black text-on-surface">$0.95</span>
+                      <span id="bs-moto_media" class="text-[9px] text-secondary font-medium"></span>
+                    </button>
+                    <button type="button" onclick="seleccionarTarifaEspecifica('moto', 'moto_salon', 'Moto Salón / Especial')" id="btn-tarifa-moto_salon" class="btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
+                      <span class="text-[10px] font-bold leading-tight">Moto Salón</span>
+                      <span id="val-moto_salon" class="text-xs font-black text-on-surface">$4.00</span>
+                      <span id="bs-moto_salon" class="text-[9px] text-secondary font-medium"></span>
+                    </button>
+                  </div>
+                </div>
 
-              <div id="opciones-tarifa-carro" class="grid grid-cols-2 gap-2 hidden">
-                <button type="button" onclick="seleccionarTarifaEspecifica('carro', 'carro_corto', 'Carro Corto / Estándar')" id="btn-tarifa-carro_corto" class="btn-tarifa-unidad btn-tactil p-2.5 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
-                  <span class="text-[10px] font-bold leading-tight">Corto / Estándar</span>
-                  <span id="val-carro_corto" class="text-xs font-black text-on-surface">$4.00</span>
-                  <span id="bs-carro_corto" class="text-[9px] text-secondary font-medium"></span>
-                </button>
-                <button type="button" onclick="seleccionarTarifaEspecifica('carro', 'carro_salon', 'Carro Salón / Extensa')" id="btn-tarifa-carro_salon" class="btn-tarifa-unidad btn-tactil p-2.5 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
-                  <span class="text-[10px] font-bold leading-tight">Salón / Extensa</span>
-                  <span id="val-carro_salon" class="text-xs font-black text-on-surface">$8.00</span>
-                  <span id="bs-carro_salon" class="text-[9px] text-secondary font-medium"></span>
-                </button>
+                <div>
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-secondary block mb-1">Tarifas Carro Flash</span>
+                  <div id="opciones-tarifa-carro" class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="seleccionarTarifaEspecifica('carro', 'carro_corto', 'Carro Corto / Estándar')" id="btn-tarifa-carro_corto" class="btn-tarifa-unidad btn-tactil p-2.5 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
+                      <span class="text-[10px] font-bold leading-tight">Carro Corto / Estándar</span>
+                      <span id="val-carro_corto" class="text-xs font-black text-on-surface">$4.00</span>
+                      <span id="bs-carro_corto" class="text-[9px] text-secondary font-medium"></span>
+                    </button>
+                    <button type="button" onclick="seleccionarTarifaEspecifica('carro', 'carro_salon', 'Carro Salón / Extensa')" id="btn-tarifa-carro_salon" class="btn-tarifa-unidad btn-tactil p-2.5 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
+                      <span class="text-[10px] font-bold leading-tight">Carro Salón / Extensa</span>
+                      <span id="val-carro_salon" class="text-xs font-black text-on-surface">$8.00</span>
+                      <span id="bs-carro_salon" class="text-[9px] text-secondary font-medium"></span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 

@@ -105,12 +105,12 @@ async function guardarPedidoEnPocketBase(datosPedido) {
       telefonoOriginal: datosPedido.telefono || '',
       direccion: datosPedido.direccion || '',
       ubicacionGPS: datosPedido.ubicacionGPS || '',
-      lat: Number(datosPedido.lat) || 10.1506,
-      lng: Number(datosPedido.lng) || -68.5668,
-      destinoLat: Number(datosPedido.destinoLat) || 10.1506,
-      destinoLng: Number(datosPedido.destinoLng) || -68.5668,
-      origenLat: Number(datosPedido.origenLat) || 10.1506,
-      origenLng: Number(datosPedido.origenLng) || -68.5668,
+      lat: Number(datosPedido.lat) || 10.1525,
+      lng: Number(datosPedido.lng) || -68.5649,
+      destinoLat: Number(datosPedido.destinoLat) || 10.1525,
+      destinoLng: Number(datosPedido.destinoLng) || -68.5649,
+      origenLat: Number(datosPedido.origenLat) || 10.1525,
+      origenLng: Number(datosPedido.origenLng) || -68.5649,
       metodoPago: datosPedido.metodoPago || '',
       pagoContraEntrega: true,
       pagaCon: datosPedido.pagaCon || '',
@@ -760,22 +760,397 @@ const CAPAS_MAPA_FLASH = {
   osmRespaldo: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
 };
 
-const LUGARES_BUSQUEDA_NIRGUA = [
-  { id: 'plaza_bolivar', nombre: 'Plaza Bolívar de Nirgua', lat: 10.1506, lng: -68.5668 },
-  { id: 'hospital_nirgua', nombre: 'Hospital Padre Oliveros / San José', lat: 10.1548, lng: -68.5625 },
-  { id: 'terminal_nirgua', nombre: 'Terminal de Pasajeros Nirgua', lat: 10.1462, lng: -68.5712 },
-  { id: 'mercado_nirgua', nombre: 'Mercado Municipal de Nirgua', lat: 10.1491, lng: -68.5649 },
-  { id: 'el_calvario', nombre: 'Sector El Calvario', lat: 10.1536, lng: -68.5698 },
-  { id: 'la_piedra', nombre: 'Sector La Piedra / Av. 5', lat: 10.1518, lng: -68.5610 },
-  { id: 'las_tunitas', nombre: 'Urb. Las Tunitas', lat: 10.1435, lng: -68.5632 },
-  { id: 'los_cerritos', nombre: 'Sector Los Cerritos', lat: 10.1569, lng: -68.5675 },
-  { id: 'moravos_cafe', nombre: 'Moravos Café', lat: 10.1509, lng: -68.5659 },
-  { id: 'fran_chero', nombre: 'Fran Chero Grill', lat: 10.1498, lng: -68.5674 },
-  { id: 'salom_centro', nombre: 'Salom (Plaza / Centro)', lat: 10.1765, lng: -68.4882 },
-  { id: 'hato_viejo', nombre: 'Hato Viejo', lat: 10.1190, lng: -68.5220 },
-  { id: 'temerla', nombre: 'Temerla', lat: 10.1650, lng: -68.5150 },
-  { id: 'el_corozo', nombre: 'El Corozo / La Chapa', lat: 10.1320, lng: -68.5450 }
-];
+// Centro real de Nirgua (OpenStreetMap)
+const NIRGUA_CENTRO_COORDS = [10.1525, -68.5649];
+
+// Referencia de zonas rurales (para popup GeoJSON Salom u opciones rápidas sin falsear ubicaciones)
+const PUNTOS_RURALES_REALES = {
+  salom_centro: { nombre: 'Salom, Municipio Nirgua', lat: 10.1770, lng: -68.4865 },
+  cabuy_centro: { nombre: 'Cabuy, Nirgua', lat: 10.1385, lng: -68.5890 }
+};
+
+function normalizarTextoSeguro(txt) {
+  if (typeof normalizarTexto === 'function') return normalizarTexto(txt);
+  return String(txt || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function escaparHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatearPartesDireccionReal(partesCrudas) {
+  const resultado = [];
+  const vistos = new Set();
+  partesCrudas.forEach((raw) => {
+    const limpia = String(raw || '').trim();
+    if (!limpia) return;
+    const norm = normalizarTextoSeguro(limpia);
+    if (!norm || norm === 'venezuela' || norm === 'estado yaracuy' || norm === 'yaracuy') return;
+    // Evitar redundancias tipo "Parroquia Nirgua" cuando ya tenemos "Nirgua"
+    if (norm.startsWith('parroquia ') && vistos.has(norm.replace('parroquia ', '').trim())) return;
+    if (norm.startsWith('municipio ') && vistos.has(norm.replace('municipio ', '').trim())) return;
+    if (vistos.has(norm)) return;
+    // Evitar agregar una parte si otra parte ya la contiene exactamente como palabra completa
+    let duplicada = false;
+    for (const v of vistos) {
+      if (v === norm) {
+        duplicada = true;
+        break;
+      }
+    }
+    if (!duplicada) {
+      vistos.add(norm);
+      resultado.push(limpia);
+    }
+  });
+  return resultado.join(', ');
+}
+
+function extraerNombreRealDesdeNominatim(data) {
+  if (!data) return '';
+  const addr = data.address || {};
+  const categoriasPoiReales = new Set(['amenity', 'shop', 'tourism', 'leisure', 'historic', 'healthcare', 'office', 'craft']);
+  const esPoiReal =
+    (data.category && categoriasPoiReales.has(data.category)) ||
+    !!(addr.amenity || addr.shop || addr.tourism || addr.leisure || addr.historic || addr.healthcare);
+
+  const calleBase = addr.road || addr.pedestrian || addr.footway || addr.residential || addr.path || addr.cycleway || '';
+  const calleConNum = calleBase
+    ? (addr.house_number ? `${calleBase} #${addr.house_number}` : calleBase)
+    : '';
+
+  const poiNombre = esPoiReal
+    ? (data.name || addr.amenity || addr.shop || addr.tourism || addr.leisure || addr.historic || addr.healthcare || '')
+    : '';
+
+  const sector = addr.neighbourhood || addr.suburb || addr.quarter || addr.hamlet || '';
+  const localidad = addr.village || addr.town || addr.city || '';
+  const municipio = (!localidad && addr.county) ? addr.county : '';
+
+  const partes = [];
+  if (poiNombre && normalizarTextoSeguro(poiNombre) !== normalizarTextoSeguro(calleBase)) {
+    partes.push(poiNombre);
+  }
+  if (calleConNum) partes.push(calleConNum);
+  if (sector) partes.push(sector);
+  if (localidad) partes.push(localidad);
+  else if (municipio) partes.push(municipio);
+
+  return formatearPartesDireccionReal(partes);
+}
+
+function extraerNombreRealDesdePhoton(feature) {
+  if (!feature || !feature.properties) return '';
+  const p = feature.properties;
+  const esPoiReal = p.osm_key && !['boundary', 'place', 'highway'].includes(p.osm_key);
+  const calleBase = p.street || (p.osm_key === 'highway' ? p.name : '') || '';
+  const calleConNum = calleBase
+    ? (p.housenumber ? `${calleBase} #${p.housenumber}` : calleBase)
+    : '';
+  const poiNombre = esPoiReal ? (p.name || '') : '';
+  const sector = p.district || p.locality || '';
+  const ciudad = p.city || (p.osm_key === 'place' ? p.name : '') || '';
+
+  const partes = [];
+  if (poiNombre && normalizarTextoSeguro(poiNombre) !== normalizarTextoSeguro(calleBase)) {
+    partes.push(poiNombre);
+  }
+  if (calleConNum) partes.push(calleConNum);
+  if (sector) partes.push(sector);
+  if (ciudad) partes.push(ciudad);
+  if (!partes.length && p.county) partes.push(p.county);
+
+  return formatearPartesDireccionReal(partes);
+}
+
+function extraerNombreRealDesdeArcGIS(data) {
+  if (!data || !data.address) return '';
+  const a = data.address;
+  const partes = [];
+  if (a.PlaceName && normalizarTextoSeguro(a.PlaceName) !== normalizarTextoSeguro(a.City)) {
+    partes.push(a.PlaceName);
+  }
+  if (a.Address) partes.push(a.Address);
+  if (a.Neighborhood) partes.push(a.Neighborhood);
+  else if (a.District && normalizarTextoSeguro(a.District) !== normalizarTextoSeguro(a.City)) {
+    partes.push(a.District);
+  }
+  if (a.City) partes.push(a.City);
+  else if (a.Subregion) partes.push(a.Subregion);
+
+  return formatearPartesDireccionReal(partes);
+}
+
+async function fetchJsonConTimeout(url, ms = 4500) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+  try {
+    const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    if (!resp.ok) return null;
+    return await resp.json();
+  } catch (e) {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+// Resuelve el nombre REAL (calle, POI o sector real) de cualquier coordenada sin inventar lugares falsos
+async function resolverNombreLugarPorCoords(lat, lng) {
+  const latNum = Number(lat);
+  const lngNum = Number(lng);
+  if (isNaN(latNum) || isNaN(lngNum)) return 'Ubicación no válida';
+  const coordFallback = 'Zona urbana de Nirgua';
+
+  // Consultar Nominatim y Photon en paralelo (sin cabeceras custom para evitar bloqueos CORS)
+  const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(latNum)}&lon=${encodeURIComponent(lngNum)}&zoom=18&addressdetails=1&accept-language=es`;
+  const phoUrl = `https://photon.komoot.io/reverse?lat=${encodeURIComponent(latNum)}&lon=${encodeURIComponent(lngNum)}`;
+
+  const [nomRes, phoRes] = await Promise.allSettled([
+    fetchJsonConTimeout(nomUrl, 4500),
+    fetchJsonConTimeout(phoUrl, 4500)
+  ]);
+
+  const nomData = nomRes.status === 'fulfilled' ? nomRes.value : null;
+  const phoData = phoRes.status === 'fulfilled' ? phoRes.value : null;
+
+  const nombreNom = extraerNombreRealDesdeNominatim(nomData);
+  const nombrePho = (phoData && phoData.features && phoData.features[0])
+    ? extraerNombreRealDesdePhoton(phoData.features[0])
+    : '';
+
+  // Si Nominatim dio calle o sector real, usarlo (o el más detallado entre Nominatim y Photon)
+  if (nombreNom && nombrePho) {
+    return nombreNom.length >= nombrePho.length ? nombreNom : nombrePho;
+  }
+  if (nombreNom) return nombreNom;
+  if (nombrePho) return nombrePho;
+
+  // Respaldo 3: ArcGIS World Geocoder (CORS abierto)
+  const arcUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${encodeURIComponent(lngNum)},${encodeURIComponent(latNum)}&langCode=es&f=json`;
+  const arcData = await fetchJsonConTimeout(arcUrl, 4500);
+  const nombreArc = extraerNombreRealDesdeArcGIS(arcData);
+  if (nombreArc) return nombreArc;
+
+  // Respaldo 4: BigDataCloud
+  const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(latNum)}&longitude=${encodeURIComponent(lngNum)}&localityLanguage=es`;
+  const bdcData = await fetchJsonConTimeout(bdcUrl, 4000);
+  if (bdcData) {
+    const bdcNombre = formatearPartesDireccionReal([
+      bdcData.locality || '',
+      bdcData.city || '',
+      bdcData.principalSubdivision || ''
+    ]);
+    if (bdcNombre) return bdcNombre;
+  }
+
+  return coordFallback;
+}
+
+const STOPWORDS_DIRECCION = new Set([
+  'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas', 'de', 'del', 'al', 'a', 'en', 'con',
+  'entre', 'por', 'para', 'y', 'o', 'frente', 'detras', 'diagonal', 'cerca', 'alrededor',
+  'nirgua', 'yaracuy', 'venezuela', 'municipio', 'parroquia', 'estado',
+  'sector', 'urb', 'urbanizacion', 'barrio', 'calle', 'av', 'avenida', 'carrera', 'carr',
+  'cra', 'via', 'carretera', 'casa', 'nro', 'num', 'numero', 'apto', 'apartamento', 'edificio',
+  'edif', 'piso', 'local', 'puerta', 'esquina', 'esq', 'punto', 'ubicacion'
+]);
+
+function extraerTokensClaveDireccion(texto) {
+  const norm = normalizarTextoSeguro(texto)
+    .replace(/[#.,;:/\\()\-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!norm) return [];
+  return norm.split(' ').filter(tok => tok.length >= 2 || /^\d+$/.test(tok));
+}
+
+function limpiarReferenciaCasaParaGeocoder(texto) {
+  let limpio = String(texto || '').trim();
+  // Quitar referencias de casa/apto/frente a para que el geocoder encuentre la calle/sector real
+  limpio = limpio
+    .replace(/\b(casa|nro|num|numero|apto|apartamento|piso|local|puerta|frente\s+a|al\s+lado\s+de|detras\s+de|cerca\s+de)\b[^,]*/gi, '')
+    .replace(/#\s*[a-z0-9-]+/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[,\s-]+|[,\s-]+$/g, '');
+  return limpio.trim();
+}
+
+function expandirAbreviaturasDireccion(texto) {
+  return String(texto || '')
+    .replace(/\bav\.?\b/gi, 'Avenida')
+    .replace(/\burb\.?\b/gi, 'Urbanización')
+    .replace(/\bhosp\.?\b/gi, 'Hospital')
+    .replace(/\bpto\.?\b/gi, 'Punto')
+    .replace(/\bc\/\b/gi, 'Calle ')
+    .replace(/\bcarr\.?\b/gi, 'Carrera')
+    .trim();
+}
+
+function resultadoCoincideConBusqueda(nombreCandidato, textoUsuario) {
+  const candNorm = normalizarTextoSeguro(nombreCandidato);
+  if (!candNorm) return false;
+
+  const tokensRaw = extraerTokensClaveDireccion(expandirAbreviaturasDireccion(textoUsuario));
+  const tokensDistintivos = tokensRaw.filter(t => !STOPWORDS_DIRECCION.has(t));
+
+  // Si el usuario escribió solo palabras genéricas (ej. "nirgua"), aceptar resultados de Nirgua
+  if (tokensDistintivos.length === 0) {
+    return tokensRaw.some(t => candNorm.includes(t));
+  }
+
+  // Exigir que al menos UN token distintivo (que NO sea solo "nirgua" o "el"/"la"/"calle") aparezca en el candidato
+  let coincidencias = 0;
+  for (const tok of tokensDistintivos) {
+    if (candNorm.includes(tok)) {
+      coincidencias++;
+    }
+  }
+  return coincidencias > 0;
+}
+
+function calcularDistanciaKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// Búsqueda real multi-fuente (Nominatim + Photon + ArcGIS) con validación estricta anti-falsos-positivos
+async function buscarDireccionesReales(textoBusqueda) {
+  const textoOriginal = String(textoBusqueda || '').trim();
+  if (textoOriginal.length < 2) return [];
+
+  const textoExpandido = expandirAbreviaturasDireccion(textoOriginal);
+  const textoSinCasa = limpiarReferenciaCasaParaGeocoder(textoExpandido);
+  const queryBase = textoSinCasa.length >= 2 ? textoSinCasa : textoExpandido;
+
+  const normQ = normalizarTextoSeguro(queryBase);
+  const mencionaZonaExterna = /(valencia|barquisimeto|san felipe|chivacoa|beju?ma|montalban|miranda|carabobo|lara|yaritagua|guacara|maracay|caracas)/.test(normQ);
+  const yaDiceNirgua = normQ.includes('nirgua') || normQ.includes('salom') || normQ.includes('temerla');
+
+  const queryParaNom = yaDiceNirgua ? `${queryBase}, Yaracuy, Venezuela` : `${queryBase}, Nirgua, Yaracuy, Venezuela`;
+  const queryParaPho = yaDiceNirgua ? queryBase : `${queryBase} Nirgua`;
+
+  const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(queryParaNom)}&viewbox=-68.78,10.32,-68.32,9.98&countrycodes=ve&addressdetails=1&limit=8&accept-language=es`;
+  const phoUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(queryParaPho)}&lat=${NIRGUA_CENTRO_COORDS[0]}&lon=${NIRGUA_CENTRO_COORDS[1]}&limit=8`;
+  const arcUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(queryParaNom)}&location=${NIRGUA_CENTRO_COORDS[1]},${NIRGUA_CENTRO_COORDS[0]}&countryCode=VEN&outFields=Match_addr,PlaceName,StName,Nbrhd,City,Subregion,Region&maxLocations=6&f=json`;
+
+  const [nomRes, phoRes, arcRes] = await Promise.allSettled([
+    fetchJsonConTimeout(nomUrl, 4500),
+    fetchJsonConTimeout(phoUrl, 4500),
+    fetchJsonConTimeout(arcUrl, 4500)
+  ]);
+
+  const candidatos = [];
+
+  if (nomRes.status === 'fulfilled' && Array.isArray(nomRes.value)) {
+    nomRes.value.forEach((item) => {
+      const lat = parseFloat(item.lat);
+      const lng = parseFloat(item.lon);
+      if (isNaN(lat) || isNaN(lng)) return;
+      const nombre = extraerNombreRealDesdeNominatim(item) || item.name || (item.display_name ? item.display_name.split(',').slice(0, 3).join(',').trim() : '');
+      if (!nombre) return;
+      const esCalleOPoi = (item.category === 'highway') || !['city', 'municipality', 'administrative'].includes(item.type || '');
+      candidatos.push({
+        nombre,
+        subtitulo: item.display_name || 'Nirgua, Yaracuy',
+        lat,
+        lng,
+        fuente: 'OpenStreetMap',
+        esEspecifico: esCalleOPoi
+      });
+    });
+  }
+
+  if (phoRes.status === 'fulfilled' && phoRes.value && Array.isArray(phoRes.value.features)) {
+    phoRes.value.features.forEach((feat) => {
+      if (!feat.geometry || !Array.isArray(feat.geometry.coordinates)) return;
+      const lng = parseFloat(feat.geometry.coordinates[0]);
+      const lat = parseFloat(feat.geometry.coordinates[1]);
+      if (isNaN(lat) || isNaN(lng)) return;
+      const p = feat.properties || {};
+      if (p.countrycode && p.countrycode !== 'VE') return;
+      const nombre = extraerNombreRealDesdePhoton(feat) || p.name || '';
+      if (!nombre) return;
+      const esCalleOPoi = (p.osm_key === 'highway') || !['city', 'county', 'state', 'administrative'].includes(p.osm_value || '');
+      candidatos.push({
+        nombre,
+        subtitulo: formatearPartesDireccionReal([p.district, p.city, p.county, p.state]) || 'Yaracuy, Venezuela',
+        lat,
+        lng,
+        fuente: 'Photon',
+        esEspecifico: esCalleOPoi
+      });
+    });
+  }
+
+  if (arcRes.status === 'fulfilled' && arcRes.value && Array.isArray(arcRes.value.candidates)) {
+    arcRes.value.candidates.forEach((c) => {
+      if (!c.location) return;
+      const lat = parseFloat(c.location.y);
+      const lng = parseFloat(c.location.x);
+      if (isNaN(lat) || isNaN(lng)) return;
+      const a = c.attributes || {};
+      const nombre = formatearPartesDireccionReal([
+        a.PlaceName && normalizarTextoSeguro(a.PlaceName) !== normalizarTextoSeguro(a.City) ? a.PlaceName : '',
+        a.StName || '',
+        a.Nbrhd || '',
+        a.City || ''
+      ]) || c.address || '';
+      if (!nombre) return;
+      const esCalleOPoi = !!(a.StName || a.Nbrhd || (a.PlaceName && normalizarTextoSeguro(a.PlaceName) !== normalizarTextoSeguro(a.City)));
+      candidatos.push({
+        nombre,
+        subtitulo: c.address || 'Yaracuy, Venezuela',
+        lat,
+        lng,
+        fuente: 'ArcGIS',
+        esEspecifico: esCalleOPoi
+      });
+    });
+  }
+
+  // Filtrar estrictamente: distancia razonable + coincidencia real con lo que escribió el cliente
+  const maxDistKm = mencionaZonaExterna ? 160 : 45;
+  const filtrados = candidatos.filter((cand) => {
+    const dist = calcularDistanciaKm(NIRGUA_CENTRO_COORDS[0], NIRGUA_CENTRO_COORDS[1], cand.lat, cand.lng);
+    if (dist > maxDistKm) return false;
+    cand.distKm = dist;
+    return resultadoCoincideConBusqueda(cand.nombre, textoOriginal) || resultadoCoincideConBusqueda(cand.subtitulo, textoOriginal);
+  });
+
+  // Deduplicar candidatos cercanos (~80m) con nombre equivalente
+  const unicos = [];
+  filtrados.sort((a, b) => {
+    if (a.esEspecifico !== b.esEspecifico) return a.esEspecifico ? -1 : 1;
+    return a.distKm - b.distKm;
+  });
+
+  filtrados.forEach((cand) => {
+    const dup = unicos.some((u) => {
+      const mismaZona = calcularDistanciaKm(u.lat, u.lng, cand.lat, cand.lng) < 0.08;
+      const mismoNombre = normalizarTextoSeguro(u.nombre) === normalizarTextoSeguro(cand.nombre);
+      return mismoNombre || (mismaZona && u.nombre.length >= cand.nombre.length);
+    });
+    if (!dup) unicos.push(cand);
+  });
+
+  return unicos.slice(0, 6);
+}
 
 let modoVistaMapaActual = 'calles'; // 'calles' | 'satelite'
 
@@ -897,11 +1272,13 @@ function calcularTarifaNirguaPorKm(distanciaMetros) {
 
 
 let mapaRuta = null;
-let puntoOrigen = [10.1506, -68.5668];
-let textoOrigenStr = "Mi Ubicación (GPS)";
+let puntoOrigen = [...NIRGUA_CENTRO_COORDS];
+let gpsOrigenActivado = false;
+let textoOrigenStr = "GPS no activado (toca Activar GPS)";
 let puntoDestino = null;
 let textoDestinoStr = "No seleccionado";
 let lineaTrayecto = null;
+let modoSeleccionMapaTransporte = 'destino'; // 'destino' | 'origen'
 
 // ================= ZONA GEOJSON SALOM ($4.00) =================
 const datosSalom = {
@@ -984,9 +1361,26 @@ function dibujarZonaSalomEnMapa(mapInstance, centrar = false) {
   return capaSalom;
 }
 
+function seleccionarPuntoReferenciaMapa(idRef) {
+  const ref = PUNTOS_RURALES_REALES[idRef];
+  if (!ref) return;
+  puntoDestino = [ref.lat, ref.lng];
+  textoDestinoStr = ref.nombre;
+  const inpDest = document.getElementById('inputBuscadorDestino');
+  if (inpDest) inpDest.value = ref.nombre;
+  if (mapaRuta) {
+    fijarMarcadorDestinoMapa(puntoDestino, ref.nombre);
+    mapaRuta.setView(puntoDestino, 15);
+    trazarLineaRuta();
+  }
+  actualizarRecapTransporte();
+  evaluarRutaSalomNirgua(true);
+}
+window.seleccionarPuntoReferenciaMapa = seleccionarPuntoReferenciaMapa;
+
 // Detectar si un punto o texto pertenece a Salom (por coordenadas o nombre)
 function puntoEsSalom(coords, texto = '') {
-  const txtNorm = normalizarTexto(texto || '');
+  const txtNorm = normalizarTextoSeguro(texto || '');
   if (txtNorm.includes('salom')) return true;
   if (Array.isArray(coords) && coords.length >= 2) {
     return estaEnZonaSalom(coords[0], coords[1]);
@@ -2902,27 +3296,24 @@ function cambiarSeccion(seccion) {
         aplicarCapaConRespaldoEsri(mapaRuta, false);
         dibujarZonaSalomEnMapa(mapaRuta, false);
 
-        mapaRuta.on('click', (e) => {
-          puntoDestino = [e.latlng.lat, e.latlng.lng];
-          textoDestinoStr = `Punto en Mapa (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`;
-          const inpDest = document.getElementById('inputBuscadorDestino');
-          if (inpDest) inpDest.value = textoDestinoStr;
-          const instr = document.getElementById('instruccion-mapa');
-          if (instr) instr.innerText = "✨ ¡Destino marcado!";
+        mapaRuta.on('click', async (e) => {
+          const lat = e.latlng.lat;
+          const lng = e.latlng.lng;
 
-          fijarMarcadorDestinoMapa(puntoDestino, textoDestinoStr);
-          trazarLineaRuta();
-          actualizarRecapTransporte();
-          if (!evaluarRutaSalomNirgua(true)) {
-            mostrarToast("Destino fijado en el mapa", "Ruta Lista", "success");
+          if (modoSeleccionMapaTransporte === 'origen') {
+            modoSeleccionMapaTransporte = 'destino';
+            actualizarIndicadorModoMapaOrigen(false);
+            await establecerOrigenPorCoords(lat, lng, true);
+            return;
           }
+
+          await establecerDestinoPorCoords(lat, lng, true);
         });
 
         if (navigator.geolocation) {
-          navigator.geolocation.getCurrentPosition((pos) => {
-            puntoOrigen = [pos.coords.latitude, pos.coords.longitude];
-            mapaRuta.setView(puntoOrigen, 15);
-            actualizarMarcadorOrigen();
+          navigator.geolocation.getCurrentPosition(async (pos) => {
+            await establecerOrigenPorCoords(pos.coords.latitude, pos.coords.longitude, false);
+            if (mapaRuta) mapaRuta.setView(puntoOrigen, 16);
           }, () => { actualizarMarcadorOrigen(); });
         } else {
           actualizarMarcadorOrigen();
@@ -2934,28 +3325,154 @@ function cambiarSeccion(seccion) {
   }
 }
 
+function crearIconoPersonaMapa(etiqueta = 'TÚ', colorHex = '#00e676', gradiente = 'linear-gradient(135deg, #00e676, #059669)') {
+  return L.divIcon({
+    className: 'custom-pin',
+    html: `<div class="pin-persona-cliente">
+             <div class="pin-persona-onda" style="border-color:${colorHex}; background:${colorHex}33;"></div>
+             <div class="pin-persona-cuerpo" style="background:${gradiente};">
+               <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+             </div>
+             <span class="pin-persona-badge-tu" style="border-color:${colorHex}; color:${colorHex};">${etiqueta}</span>
+           </div>`,
+    iconSize: [38, 38],
+    iconAnchor: [19, 19]
+  });
+}
+
+function mostrarBarraCotizacionMapa(metros, durMin = null) {
+  const barra = document.getElementById('barra-cotizacion-mapa');
+  const hud = document.getElementById('hud-ruta-transporte');
+  if (!barra) return;
+
+  const m = Math.max(0, Math.round(Number(metros) || 0));
+  const distTexto = m < 1000
+    ? `${m} m`
+    : `${(m / 1000).toFixed(2)} km (${m.toLocaleString('es-VE')} m)`;
+
+  const elDist = document.getElementById('barra-mapa-distancia');
+  const elTiempo = document.getElementById('barra-mapa-tiempo');
+  const elMonto = document.getElementById('barra-mapa-monto');
+  const elBs = document.getElementById('barra-mapa-bs');
+
+  if (elDist) elDist.innerText = distTexto;
+  if (elTiempo) {
+    const mins = durMin || Math.max(1, Math.round((m / 1000) * 2.5));
+    elTiempo.innerText = `• ~${mins} min`;
+  }
+  if (elMonto) elMonto.innerText = `$${Number(precioTransporte || 0.70).toFixed(2)}`;
+  if (elBs) elBs.innerText = formatearBs(precioTransporte) || '';
+
+  if (hud) hud.classList.add('hidden');
+  barra.classList.remove('hidden');
+}
+
+function confirmarCotizacionMapa() {
+  const barra = document.getElementById('barra-cotizacion-mapa');
+  if (barra) barra.classList.add('hidden');
+  irAPagarTransporteDirecto();
+}
+window.confirmarCotizacionMapa = confirmarCotizacionMapa;
+
+async function establecerOrigenPorCoords(lat, lng, notificar = false) {
+  puntoOrigen = [lat, lng];
+  gpsOrigenActivado = true;
+  textoOrigenStr = 'Ubicando calle de salida...';
+  const inpOrig = document.getElementById('inputBuscadorOrigen');
+  if (inpOrig) inpOrig.value = textoOrigenStr;
+  actualizarMarcadorOrigen();
+  actualizarRecapTransporte();
+
+  const nombreReal = await resolverNombreLugarPorCoords(lat, lng);
+  if (!puntoOrigen || puntoOrigen[0] !== lat || puntoOrigen[1] !== lng) return;
+
+  textoOrigenStr = nombreReal;
+  if (inpOrig) inpOrig.value = nombreReal;
+  actualizarRecapTransporte();
+  if (puntoDestino) {
+    trazarLineaRuta();
+    evaluarRutaSalomNirgua(false);
+  }
+}
+
+async function establecerDestinoPorCoords(lat, lng, notificar = false) {
+  puntoDestino = [lat, lng];
+  textoDestinoStr = 'Calculando destino...';
+  const inpDest = document.getElementById('inputBuscadorDestino');
+  if (inpDest) inpDest.value = textoDestinoStr;
+  const instr = document.getElementById('instruccion-mapa');
+  if (instr) instr.innerText = "Destino fijado";
+
+  fijarMarcadorDestinoMapa(puntoDestino, 'Destino seleccionado');
+
+  const metrosInicial = calcularDistanciaMetros(puntoOrigen, puntoDestino);
+  const esSalomInit = puntoEsSalom(puntoOrigen, textoOrigenStr) || puntoEsSalom(puntoDestino, textoDestinoStr);
+  if (!esSalomInit && transporteModoZona !== 'rural' && tipoTransporteSeleccionado === 'moto') {
+    const tarifaInit = calcularTarifaNirguaPorKm(metrosInicial);
+    precioTransporte = tarifaInit;
+    tarifasTransporte[claveTarifaSeleccionada] = tarifaInit;
+    actualizarUIPreciosTransporte();
+  } else {
+    evaluarRutaSalomNirgua(false);
+  }
+  mostrarBarraCotizacionMapa(metrosInicial);
+
+  trazarLineaRuta();
+  actualizarRecapTransporte();
+
+  const nombreResuelto = await resolverNombreLugarPorCoords(lat, lng);
+  if (!puntoDestino || puntoDestino[0] !== lat || puntoDestino[1] !== lng) return;
+
+  textoDestinoStr = nombreResuelto;
+  if (inpDest) inpDest.value = nombreResuelto;
+  actualizarRecapTransporte();
+  evaluarRutaSalomNirgua(false);
+}
+
+function actualizarIndicadorModoMapaOrigen(activo) {
+  const btn = document.getElementById('btn-tocar-origen-mapa');
+  if (!btn) return;
+  if (activo) {
+    btn.className = "btn-tactil text-[10px] text-white font-bold flex items-center gap-1 bg-emerald-600 px-2 py-0.5 rounded-lg animate-pulse";
+    btn.innerText = "Toca el mapa...";
+  } else {
+    btn.className = "btn-tactil text-[10px] text-emerald-700 font-bold flex items-center gap-1 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20";
+    btn.innerText = "📍 En mapa";
+  }
+}
+
+function activarSeleccionOrigenEnMapa() {
+  modoSeleccionMapaTransporte = (modoSeleccionMapaTransporte === 'origen') ? 'destino' : 'origen';
+  const activo = modoSeleccionMapaTransporte === 'origen';
+  actualizarIndicadorModoMapaOrigen(activo);
+  if (activo) {
+    mostrarToast("Toca en el mapa el punto exacto de salida (origen)", "Elegir Origen", "info");
+  }
+}
+window.activarSeleccionOrigenEnMapa = activarSeleccionOrigenEnMapa;
+
 function fijarMarcadorDestinoMapa(coords, etiqueta) {
   if (!mapaRuta || typeof L === 'undefined' || !coords) return;
   if (window.marcadorDestRef) mapaRuta.removeLayer(window.marcadorDestRef);
   window.marcadorDestRef = L.marker(coords, {
-    icon: L.divIcon({
-      className: 'custom-pin',
-      html: '<div style="background:linear-gradient(135deg, #FF4B3A, #d82d1c); width:32px; height:32px; border-radius:50%; border:2px solid white; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 14px rgba(255,75,58,0.6);"><i data-lucide="flag" style="width:15px; height:15px; color:#ffffff;"></i></div>',
-      iconSize: [32, 32],
-      iconAnchor: [16, 16]
-    })
-  }).addTo(mapaRuta).bindPopup(`🏁 ${etiqueta}`).openPopup();
-  if (window.lucide) lucide.createIcons();
+    draggable: true,
+    icon: crearIconoPersonaMapa('VAS', '#FF4B3A', 'linear-gradient(135deg, #FF4B3A, #d82d1c)')
+  }).addTo(mapaRuta);
+
+  window.marcadorDestRef.on('dragend', async (ev) => {
+    const pos = ev.target.getLatLng();
+    await establecerDestinoPorCoords(pos.lat, pos.lng, true);
+  });
 }
 
 function actualizarRecapTransporte() {
   const elOrig = document.getElementById('transporte-recap-origen');
   const elDest = document.getElementById('transporte-recap-destino');
-  if (elOrig) elOrig.innerText = textoOrigenStr || 'Mi Ubicación (GPS)';
+  if (elOrig) elOrig.innerText = gpsOrigenActivado ? (textoOrigenStr || 'Ubicación GPS activa') : 'GPS no activado (toca Activar GPS)';
   if (elDest) {
     elDest.innerText = (textoDestinoStr && textoDestinoStr !== 'No seleccionado')
       ? textoDestinoStr
-      : 'Toca aquí o en el mapa para destino';
+      : 'Toca un punto en el mapa para marcar destino';
   }
 }
 
@@ -2963,6 +3480,7 @@ function actualizarMarcadorOrigen() {
   if (!mapaRuta || typeof L === 'undefined') return;
   if (window.marcadorOrigRef) mapaRuta.removeLayer(window.marcadorOrigRef);
   window.marcadorOrigRef = L.marker(puntoOrigen, {
+    draggable: true,
     icon: L.divIcon({
       className: 'custom-pin',
       html: `<div class="pin-persona-cliente">
@@ -2975,7 +3493,13 @@ function actualizarMarcadorOrigen() {
       iconSize: [38, 38],
       iconAnchor: [19, 19]
     })
-  }).addTo(mapaRuta).bindPopup('👤 Tu Ubicación (Origen)').openPopup();
+  }).addTo(mapaRuta);
+
+  window.marcadorOrigRef.on('dragend', async (ev) => {
+    const pos = ev.target.getLatLng();
+    await establecerOrigenPorCoords(pos.lat, pos.lng, true);
+  });
+
   if (window.lucide) lucide.createIcons();
 }
 
@@ -2987,26 +3511,18 @@ function usarGpsActualComoOrigen() {
   const lblBtn = document.getElementById('lbl-transporte-gps-rapido');
   if (lblBtn) lblBtn.innerText = "Conectando...";
 
-  navigator.geolocation.getCurrentPosition((pos) => {
-    puntoOrigen = [pos.coords.latitude, pos.coords.longitude];
-    textoOrigenStr = "📍 Mi Ubicación Actual (GPS)";
-    const inpOrig = document.getElementById('inputBuscadorOrigen');
-    if (inpOrig) inpOrig.value = "📍 Mi Ubicación Actual";
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
     if (lblBtn) lblBtn.innerText = "✓ GPS Actual";
-    actualizarMarcadorOrigen();
-    actualizarRecapTransporte();
-    if (mapaRuta) mapaRuta.setView(puntoOrigen, 16);
-    if (puntoDestino) {
-      trazarLineaRuta();
-      evaluarRutaSalomNirgua(true);
-    }
+    if (mapaRuta) mapaRuta.setView([lat, lng], 16);
     const instr = document.getElementById('instruccion-mapa');
     if (instr) instr.innerText = "🏁 Destino o toca en el mapa";
-    mostrarToast("📍 Origen fijado por GPS con éxito", "Ubicación Lista", "success");
+    await establecerOrigenPorCoords(lat, lng, true);
   }, () => {
     if (lblBtn) lblBtn.innerText = "Mi GPS";
     mostrarToast("No se pudo obtener el GPS", "Error", "error");
-  });
+  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
 }
 
 function fijarDestinoRapido(nombre) {
@@ -3015,77 +3531,429 @@ function fijarDestinoRapido(nombre) {
   buscarPuntoDestinoPorTexto();
 }
 
-function buscarPuntoOrigenPorTexto() {
-  const inp = document.getElementById('inputBuscadorOrigen');
+const timersAutocomplete = {};
+const ultimosResultadosTransporte = { origen: [], destino: [] };
+let ultimosResultadosCheckout = [];
+
+function ocultarSugerenciasDireccion(idContenedor) {
+  const box = document.getElementById(idContenedor);
+  if (box) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+  }
+}
+
+function renderizarSugerenciasTransporte(tipo, resultados, textoBuscado) {
+  const boxId = tipo === 'origen' ? 'sugerencias-origen-transporte' : 'sugerencias-destino-transporte';
+  const box = document.getElementById(boxId);
+  if (!box) return;
+
+  ultimosResultadosTransporte[tipo] = resultados;
+
+  if (!textoBuscado || textoBuscado.trim().length < 2) {
+    ocultarSugerenciasDireccion(boxId);
+    return;
+  }
+
+  let html = '';
+  if (resultados.length > 0) {
+    html += resultados.map((r, idx) => `
+      <button type="button" onclick="seleccionarSugerenciaTransporte('${tipo}', ${idx})" class="w-full text-left px-3 py-2 hover:bg-slate-100 border-b border-slate-100 last:border-b-0 flex items-start gap-2 transition-colors">
+        <span class="material-symbols-outlined text-[16px] ${tipo === 'origen' ? 'text-emerald-600' : 'text-primary'} shrink-0 mt-0.5">location_on</span>
+        <div class="min-w-0 flex-1">
+          <span class="text-xs font-bold text-slate-900 block truncate">${escaparHtml(r.nombre)}</span>
+          <span class="text-[10px] text-slate-500 block truncate">${escaparHtml(r.subtitulo)}</span>
+        </div>
+      </button>
+    `).join('');
+  }
+
+  html += `
+    <button type="button" onclick="usarTextoDirectoTransporte('${tipo}')" class="w-full text-left px-3 py-2 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-800 flex items-center gap-1.5 border-t border-slate-200">
+      <span class="material-symbols-outlined text-[15px] text-emerald-600">check_circle</span>
+      <span>Usar "${escaparHtml(textoBuscado)}" como ${tipo === 'origen' ? 'salida' : 'destino'}</span>
+    </button>
+  `;
+
+  box.innerHTML = html;
+  box.classList.remove('hidden');
+}
+
+function usarTextoDirectoTransporte(tipo) {
+  const inpId = tipo === 'origen' ? 'inputBuscadorOrigen' : 'inputBuscadorDestino';
+  const boxId = tipo === 'origen' ? 'sugerencias-origen-transporte' : 'sugerencias-destino-transporte';
+  const inp = document.getElementById(inpId);
   const texto = inp ? inp.value.trim() : '';
+  ocultarSugerenciasDireccion(boxId);
   if (!texto) return;
-  textoOrigenStr = texto;
+
+  if (tipo === 'origen') {
+    textoOrigenStr = texto;
+    gpsOrigenActivado = true;
+  } else {
+    textoDestinoStr = texto;
+    if (!puntoDestino) {
+      puntoDestino = [...NIRGUA_CENTRO_COORDS];
+    }
+  }
   actualizarRecapTransporte();
-  buscarUbicacionNirguaPrecisa(texto, (lat, lon) => {
-    puntoOrigen = [lat, lon];
+}
+window.usarTextoDirectoTransporte = usarTextoDirectoTransporte;
+
+function manejarInputDireccionTransporte(tipo) {
+  const inpId = tipo === 'origen' ? 'inputBuscadorOrigen' : 'inputBuscadorDestino';
+  const boxId = tipo === 'origen' ? 'sugerencias-origen-transporte' : 'sugerencias-destino-transporte';
+  const inp = document.getElementById(inpId);
+  const texto = inp ? inp.value.trim() : '';
+
+  clearTimeout(timersAutocomplete[tipo]);
+  if (texto.length < 2) {
+    ocultarSugerenciasDireccion(boxId);
+    return;
+  }
+
+  timersAutocomplete[tipo] = setTimeout(async () => {
+    const resultados = await buscarDireccionesReales(texto);
+    const actual = (document.getElementById(inpId) || {}).value?.trim() || '';
+    if (actual !== texto) return;
+    renderizarSugerenciasTransporte(tipo, resultados, texto);
+  }, 320);
+}
+window.manejarInputDireccionTransporte = manejarInputDireccionTransporte;
+
+function seleccionarSugerenciaTransporte(tipo, idx) {
+  const item = ultimosResultadosTransporte[tipo] && ultimosResultadosTransporte[tipo][idx];
+  const boxId = tipo === 'origen' ? 'sugerencias-origen-transporte' : 'sugerencias-destino-transporte';
+  ocultarSugerenciasDireccion(boxId);
+  if (!item) return;
+
+  if (tipo === 'origen') {
+    puntoOrigen = [item.lat, item.lng];
+    gpsOrigenActivado = true;
+    textoOrigenStr = item.nombre;
+    const inp = document.getElementById('inputBuscadorOrigen');
+    if (inp) inp.value = item.nombre;
     actualizarMarcadorOrigen();
     if (mapaRuta) mapaRuta.setView(puntoOrigen, 16);
     if (puntoDestino) {
       trazarLineaRuta();
-      evaluarRutaSalomNirgua(true);
+      evaluarRutaSalomNirgua(false);
     }
-  });
+    actualizarRecapTransporte();
+  } else {
+    puntoDestino = [item.lat, item.lng];
+    textoDestinoStr = item.nombre;
+    const inp = document.getElementById('inputBuscadorDestino');
+    if (inp) inp.value = item.nombre;
+    if (mapaRuta && typeof L !== 'undefined') {
+      fijarMarcadorDestinoMapa(puntoDestino, item.nombre);
+      mapaRuta.setView(puntoDestino, 16);
+      trazarLineaRuta();
+    }
+    actualizarRecapTransporte();
+    evaluarRutaSalomNirgua(false);
+  }
+}
+window.seleccionarSugerenciaTransporte = seleccionarSugerenciaTransporte;
+
+function activarMarcaDirectaDesdeLista(tipo) {
+  ocultarSugerenciasDireccion('sugerencias-origen-transporte');
+  ocultarSugerenciasDireccion('sugerencias-destino-transporte');
+  if (tipo === 'origen') {
+    modoSeleccionMapaTransporte = 'origen';
+    actualizarIndicadorModoMapaOrigen(true);
+  } else {
+    modoSeleccionMapaTransporte = 'destino';
+    actualizarIndicadorModoMapaOrigen(false);
+  }
+}
+window.activarMarcaDirectaDesdeLista = activarMarcaDirectaDesdeLista;
+
+async function buscarPuntoOrigenPorTexto() {
+  const inp = document.getElementById('inputBuscadorOrigen');
+  const texto = inp ? inp.value.trim() : '';
+  if (!texto) return;
+  ocultarSugerenciasDireccion('sugerencias-origen-transporte');
+
+  const resultados = await buscarDireccionesReales(texto);
+  if (resultados.length === 0) {
+    textoOrigenStr = texto;
+    gpsOrigenActivado = true;
+    actualizarRecapTransporte();
+    return;
+  }
+
+  const mejor = resultados[0];
+  puntoOrigen = [mejor.lat, mejor.lng];
+  gpsOrigenActivado = true;
+  textoOrigenStr = mejor.nombre;
+  if (inp) inp.value = mejor.nombre;
+  actualizarMarcadorOrigen();
+  actualizarRecapTransporte();
+  if (mapaRuta) mapaRuta.setView(puntoOrigen, 16);
+  if (puntoDestino) {
+    trazarLineaRuta();
+    evaluarRutaSalomNirgua(false);
+  }
 }
 
-function buscarPuntoDestinoPorTexto() {
+async function buscarPuntoDestinoPorTexto() {
   const inp = document.getElementById('inputBuscadorDestino');
   const texto = inp ? inp.value.trim() : '';
   if (!texto) return;
-  textoDestinoStr = texto;
+  ocultarSugerenciasDireccion('sugerencias-destino-transporte');
+
+  const resultados = await buscarDireccionesReales(texto);
+  if (resultados.length === 0) {
+    textoDestinoStr = texto;
+    if (!puntoDestino) {
+      puntoDestino = [...NIRGUA_CENTRO_COORDS];
+    }
+    actualizarRecapTransporte();
+    return;
+  }
+
+  const mejor = resultados[0];
+  puntoDestino = [mejor.lat, mejor.lng];
+  textoDestinoStr = mejor.nombre;
+  if (inp) inp.value = mejor.nombre;
   actualizarRecapTransporte();
   const instr = document.getElementById('instruccion-mapa');
-  if (instr) instr.innerText = "✨ ¡Destino fijado con éxito!";
-  buscarUbicacionNirguaPrecisa(texto, (lat, lon) => {
-    puntoDestino = [lat, lon];
-    if (mapaRuta && typeof L !== 'undefined') {
-      fijarMarcadorDestinoMapa(puntoDestino, texto);
-      mapaRuta.setView(puntoDestino, 16);
-      trazarLineaRuta();
-      evaluarRutaSalomNirgua(true);
+  if (instr) instr.innerText = "Destino fijado";
+  if (mapaRuta && typeof L !== 'undefined') {
+    fijarMarcadorDestinoMapa(puntoDestino, mejor.nombre);
+    mapaRuta.setView(puntoDestino, 16);
+    trazarLineaRuta();
+  }
+  evaluarRutaSalomNirgua(false);
+}
+
+async function buscarUbicacionNirguaPrecisa(textoBusqueda, callbackExito) {
+  const resultados = await buscarDireccionesReales(textoBusqueda);
+  if (resultados.length > 0 && typeof callbackExito === 'function') {
+    callbackExito(resultados[0].lat, resultados[0].lng, resultados[0].nombre);
+    return true;
+  }
+  return false;
+}
+
+// ================= AUTOCOMPLETE Y MINI-MAPA REAL EN CHECKOUT (#paso-datos) =================
+let mapaCheckoutInstance = null;
+let marcadorCheckoutRef = null;
+let direccionUltimaGeocodificada = '';
+
+function manejarInputDireccionCheckout() {
+  sincronizarResumenEntrega();
+  const inp = document.getElementById('direccion');
+  const texto = inp ? inp.value.trim() : '';
+
+  // Si el usuario modificó el texto a otra dirección distinta a la última geocodificada, invalidar coordenadas previas de texto
+  if (normalizarTextoSeguro(texto) !== normalizarTextoSeguro(direccionUltimaGeocodificada)) {
+    const gpsPill = document.getElementById('checkout-gps-estado-pill');
+    if (gpsPill && !document.getElementById('ubicacionGPS')?.value) {
+      gpsPill.innerText = 'Verificando...';
+      gpsPill.className = 'text-[10px] font-bold text-slate-400';
     }
+  }
+
+  if (texto.length < 3) {
+    ocultarSugerenciasDireccion('sugerencias-direccion-checkout');
+    return;
+  }
+
+  clearTimeout(timersAutocomplete.checkout);
+  timersAutocomplete.checkout = setTimeout(async () => {
+    const resultados = await buscarDireccionesReales(texto);
+    const actual = (document.getElementById('direccion') || {}).value?.trim() || '';
+    if (actual !== texto) return;
+    renderizarSugerenciasCheckout(resultados, texto);
+  }, 340);
+}
+window.manejarInputDireccionCheckout = manejarInputDireccionCheckout;
+
+function renderizarSugerenciasCheckout(resultados, textoBuscado) {
+  const box = document.getElementById('sugerencias-direccion-checkout');
+  if (!box) return;
+  ultimosResultadosCheckout = resultados;
+
+  let html = '';
+  if (resultados.length === 0) {
+    html += `
+      <div class="px-3 py-2 text-[11px] text-slate-600 leading-snug">
+        <span class="font-bold text-slate-800 block">No hallamos "${escaparHtml(textoBuscado)}" en el mapa</span>
+        <span class="text-[10px] text-slate-500">Mantén tu texto y toca "Marcar en Mapa" para fijar el punto exacto.</span>
+      </div>`;
+  } else {
+    html += resultados.map((r, idx) => `
+      <button type="button" onclick="seleccionarSugerenciaCheckout(${idx})" class="w-full text-left px-3 py-2 hover:bg-slate-100 border-b border-slate-100 last:border-b-0 flex items-start gap-2 transition-colors">
+        <span class="material-symbols-outlined text-[16px] text-[#FF4B3A] shrink-0 mt-0.5">location_on</span>
+        <div class="min-w-0 flex-1">
+          <span class="text-xs font-bold text-slate-900 block truncate">${escaparHtml(r.nombre)}</span>
+          <span class="text-[10px] text-slate-500 block truncate">${escaparHtml(r.subtitulo)}</span>
+        </div>
+      </button>
+    `).join('');
+  }
+
+  html += `
+    <button type="button" onclick="ocultarSugerenciasDireccion('sugerencias-direccion-checkout'); toggleMapaCheckoutEntrega(true);" class="w-full text-left px-3 py-2 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-[#0B1E36] flex items-center gap-1.5 border-t border-slate-200">
+      <span class="material-symbols-outlined text-[15px] text-[#FF4B3A]">map</span>
+      <span>Marcar punto exacto en el mapa</span>
+    </button>
+  `;
+
+  box.innerHTML = html;
+  box.classList.remove('hidden');
+}
+
+function seleccionarSugerenciaCheckout(idx) {
+  const item = ultimosResultadosCheckout[idx];
+  ocultarSugerenciasDireccion('sugerencias-direccion-checkout');
+  if (!item) return;
+
+  const inp = document.getElementById('direccion');
+  if (inp) inp.value = item.nombre;
+  direccionUltimaGeocodificada = item.nombre;
+  fijarCoordenadasEntregaCheckout(item.lat, item.lng, item.nombre, false);
+  mostrarToast(`Ubicación fijada: ${item.nombre}`, "Punto Real Listo", "success");
+}
+window.seleccionarSugerenciaCheckout = seleccionarSugerenciaCheckout;
+
+function fijarCoordenadasEntregaCheckout(lat, lng, nombreReal = '', actualizarTextoInput = false) {
+  clienteLatActual = Number(lat);
+  clienteLngActual = Number(lng);
+  const urlMaps = `https://maps.google.com/?q=${clienteLatActual},${clienteLngActual}`;
+
+  const inputGps = document.getElementById('ubicacionGPS');
+  if (inputGps) inputGps.value = urlMaps;
+  const latInput = document.getElementById('latGPS');
+  if (latInput) latInput.value = clienteLatActual;
+  const lngInput = document.getElementById('lngGPS');
+  if (lngInput) lngInput.value = clienteLngActual;
+
+  if (actualizarTextoInput && nombreReal) {
+    const inp = document.getElementById('direccion');
+    if (inp) inp.value = nombreReal;
+    direccionUltimaGeocodificada = nombreReal;
+  }
+
+  const lblPin = document.getElementById('lbl-pin-checkout');
+  if (lblPin && nombreReal) {
+    lblPin.innerText = `📍 ${nombreReal}`;
+  }
+
+  const gpsPill = document.getElementById('checkout-gps-estado-pill');
+  if (gpsPill) {
+    gpsPill.innerText = '✓ Punto exacto listo';
+    gpsPill.className = 'text-[10px] font-bold text-emerald-600';
+  }
+
+  if (mapaCheckoutInstance && typeof L !== 'undefined') {
+    actualizarMarcadorCheckout([clienteLatActual, clienteLngActual], nombreReal || 'Tu punto de entrega');
+    mapaCheckoutInstance.setView([clienteLatActual, clienteLngActual], Math.max(mapaCheckoutInstance.getZoom(), 16));
+  }
+
+  sincronizarResumenEntrega();
+  actualizarTotalesCheckoutSinCerrarEditor();
+}
+
+function actualizarTotalesCheckoutSinCerrarEditor() {
+  if (esPagoTransporteDirecto) return;
+  const { total, cant } = calcularTotal();
+  const esDeliveryGratis = cant > 20;
+  let tarifaBaseZona = 0.70;
+  if (estaEnZonaSalom(clienteLatActual, clienteLngActual)) {
+    tarifaBaseZona = datosSalom.properties.tarifa;
+  } else if (clienteLatActual !== null && clienteLngActual !== null && puntoOrigen) {
+    const mDistModal = calcularDistanciaMetros(puntoOrigen, [clienteLatActual, clienteLngActual]);
+    tarifaBaseZona = mDistModal > 0 ? calcularTarifaNirguaPorKm(mDistModal) : 0.70;
+  }
+  const costoDelivery = esDeliveryGratis ? 0.00 : tarifaBaseZona;
+  const totalFinal = total + costoDelivery;
+
+  const delValEl = document.getElementById('checkout-delivery-val');
+  const bcvRefEl = document.getElementById('checkout-bcv-ref');
+  const totalResumenEl = document.getElementById('total-precio-resumen');
+  const btnTotalEl = document.getElementById('checkout-btn-total');
+
+  if (delValEl) {
+    delValEl.innerText = esDeliveryGratis ? '¡GRATIS! ($0.00)' : `$${tarifaBaseZona.toFixed(2)}`;
+    delValEl.className = esDeliveryGratis ? 'font-black text-emerald-600' : 'font-bold text-slate-800';
+  }
+  if (bcvRefEl) bcvRefEl.innerText = tasaBCVActual > 0 ? `Ref. ${formatearBs(totalFinal)}` : 'Tasa BCV referencial';
+  if (totalResumenEl) totalResumenEl.innerText = `$${totalFinal.toFixed(2)}`;
+  if (btnTotalEl) btnTotalEl.innerText = `$${totalFinal.toFixed(2)}`;
+}
+
+function actualizarMarcadorCheckout(coords, etiqueta) {
+  if (!mapaCheckoutInstance || typeof L === 'undefined') return;
+  if (marcadorCheckoutRef) mapaCheckoutInstance.removeLayer(marcadorCheckoutRef);
+  marcadorCheckoutRef = L.marker(coords, {
+    draggable: true,
+    icon: L.divIcon({
+      className: 'custom-pin',
+      html: '<div style="background:linear-gradient(135deg, #FF4B3A, #d82d1c); width:30px; height:30px; border-radius:50%; border:2px solid white; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 12px rgba(255,75,58,0.6);"><span style="color:#fff;font-size:14px;font-weight:900;">📍</span></div>',
+      iconSize: [30, 30],
+      iconAnchor: [15, 15]
+    })
+  }).addTo(mapaCheckoutInstance).bindPopup(escaparHtml(etiqueta)).openPopup();
+
+  marcadorCheckoutRef.on('dragend', async (ev) => {
+    const pos = ev.target.getLatLng();
+    await seleccionarPuntoMapaCheckout(pos.lat, pos.lng);
   });
 }
 
-function buscarUbicacionNirguaPrecisa(textoBusqueda, callbackExito) {
-  const txtNorm = normalizarTexto(textoBusqueda);
-  const refLocal = LUGARES_BUSQUEDA_NIRGUA.find(p => {
-    const nomNorm = normalizarTexto(p.nombre);
-    return txtNorm.includes(nomNorm) || nomNorm.includes(txtNorm) ||
-      (txtNorm.includes('plaza') && p.id === 'plaza_bolivar') ||
-      (txtNorm.includes('hospital') && p.id === 'hospital_nirgua') ||
-      (txtNorm.includes('terminal') && p.id === 'terminal_nirgua') ||
-      (txtNorm.includes('mercado') && p.id === 'mercado_nirgua') ||
-      (txtNorm.includes('calvario') && p.id === 'el_calvario') ||
-      (txtNorm.includes('tunitas') && p.id === 'las_tunitas') ||
-      (txtNorm.includes('cerritos') && p.id === 'los_cerritos') ||
-      (txtNorm.includes('moravos') && p.id === 'moravos_cafe') ||
-      (txtNorm.includes('chero') && p.id === 'fran_chero') ||
-      (txtNorm.includes('hato viejo') && p.id === 'hato_viejo') ||
-      (txtNorm.includes('temerla') && p.id === 'temerla') ||
-      ((txtNorm.includes('corozo') || txtNorm.includes('chapa')) && p.id === 'el_corozo') ||
-      (txtNorm.includes('salom') && p.id === 'salom_centro');
-  });
-  if (refLocal) {
-    callbackExito(refLocal.lat, refLocal.lng);
+async function seleccionarPuntoMapaCheckout(lat, lng) {
+  const lblPin = document.getElementById('lbl-pin-checkout');
+  if (lblPin) lblPin.innerText = `Resolviendo calle (${lat.toFixed(4)}, ${lng.toFixed(4)})...`;
+  fijarCoordenadasEntregaCheckout(lat, lng, '', false);
+
+  const nombreReal = await resolverNombreLugarPorCoords(lat, lng);
+  if (clienteLatActual !== lat || clienteLngActual !== lng) return;
+
+  fijarCoordenadasEntregaCheckout(lat, lng, nombreReal, true);
+  if (marcadorCheckoutRef) marcadorCheckoutRef.setPopupContent(`📍 ${escaparHtml(nombreReal)}`);
+  mostrarToast(`Punto real: ${nombreReal}`, "Dirección Marcada", "success");
+}
+
+function toggleMapaCheckoutEntrega(forzarAbrir = null) {
+  const cont = document.getElementById('contenedor-mapa-checkout');
+  if (!cont) return;
+
+  const abrir = (forzarAbrir === true) ? true : (forzarAbrir === false ? false : cont.classList.contains('hidden'));
+  if (!abrir) {
+    cont.classList.add('hidden');
     return;
   }
-  const query = `${textoBusqueda}, Nirgua, Yaracuy, Venezuela`;
-  fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`)
-    .then(res => res.json())
-    .then(data => {
-      if (data && data.length > 0) {
-        callbackExito(parseFloat(data[0].lat), parseFloat(data[0].lon));
-      } else {
-        callbackExito(10.1506, -68.5668);
-      }
-    })
-    .catch(() => callbackExito(10.1506, -68.5668));
+
+  cont.classList.remove('hidden');
+  setTimeout(() => {
+    if (typeof L === 'undefined') return;
+    const centro = (clienteLatActual !== null && clienteLngActual !== null)
+      ? [clienteLatActual, clienteLngActual]
+      : [...NIRGUA_CENTRO_COORDS];
+
+    if (!mapaCheckoutInstance) {
+      mapaCheckoutInstance = L.map('mapa-checkout-entrega-box', { zoomControl: true, attributionControl: false }).setView(centro, 16);
+      aplicarCapaConRespaldoEsri(mapaCheckoutInstance, false);
+      dibujarZonaSalomEnMapa(mapaCheckoutInstance, false);
+
+      mapaCheckoutInstance.on('click', async (e) => {
+        await seleccionarPuntoMapaCheckout(e.latlng.lat, e.latlng.lng);
+      });
+    } else {
+      mapaCheckoutInstance.invalidateSize();
+      mapaCheckoutInstance.setView(centro, 16);
+    }
+
+    if (clienteLatActual !== null && clienteLngActual !== null) {
+      const dirTxt = (document.getElementById('direccion') || {}).value?.trim() || 'Tu punto marcado';
+      actualizarMarcadorCheckout([clienteLatActual, clienteLngActual], dirTxt);
+    }
+  }, 150);
 }
+window.toggleMapaCheckoutEntrega = toggleMapaCheckoutEntrega;
 
 function trazarLineaRuta() {
   if (!puntoDestino || !puntoOrigen || !mapaRuta || typeof L === 'undefined') return;
@@ -3096,23 +3964,22 @@ function trazarLineaRuta() {
       if (data.routes && data.routes.length > 0) {
         const latLngs = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
         lineaTrayecto = L.polyline(latLngs, { color: '#FF4B3A', weight: 5, opacity: 0.9 }).addTo(mapaRuta);
-        mapaRuta.fitBounds(lineaTrayecto.getBounds(), { padding: [30, 30] });
+        mapaRuta.fitBounds(lineaTrayecto.getBounds(), { padding: [35, 65] });
 
         const metrosRuta = Math.round(data.routes[0].distance || calcularDistanciaMetros(puntoOrigen, puntoDestino));
         const durMin = Math.max(1, Math.round(data.routes[0].duration / 60));
-        const distEl = document.getElementById('lbl-hud-distancia');
-        const durEl = document.getElementById('lbl-hud-tiempo');
-        if (distEl) distEl.innerText = `${formatearDistanciaMetros(metrosRuta)} • ${textoDestinoStr}`;
-        if (durEl) durEl.innerText = `~${durMin} min`;
 
         const esSalom = puntoEsSalom(puntoOrigen, textoOrigenStr) || puntoEsSalom(puntoDestino, textoDestinoStr);
-        if (!esSalom && transporteModoZona !== 'rural') {
+        if (!esSalom && transporteModoZona !== 'rural' && tipoTransporteSeleccionado === 'moto') {
           const tarifaCalc = calcularTarifaNirguaPorKm(metrosRuta);
           precioTransporte = tarifaCalc;
           tarifasTransporte[claveTarifaSeleccionada] = tarifaCalc;
-          claseCarreraSeleccionada = `Nirgua (${(metrosRuta / 1000).toFixed(2)} km • Máx $0.95)`;
+          claseCarreraSeleccionada = `Nirgua (${formatearDistanciaMetros(metrosRuta)})`;
           actualizarUIPreciosTransporte();
+        } else {
+          evaluarRutaSalomNirgua(false);
         }
+        mostrarBarraCotizacionMapa(metrosRuta, durMin);
       } else {
         trazarLineaDirecta();
       }
@@ -3123,20 +3990,21 @@ function trazarLineaDirecta() {
   if (!mapaRuta || typeof L === 'undefined') return;
   if (lineaTrayecto) mapaRuta.removeLayer(lineaTrayecto);
   lineaTrayecto = L.polyline([puntoOrigen, puntoDestino], { color: '#FF4B3A', weight: 4, dashArray: '6, 8', opacity: 0.85 }).addTo(mapaRuta);
-  mapaRuta.fitBounds(lineaTrayecto.getBounds(), { padding: [30, 30] });
+  mapaRuta.fitBounds(lineaTrayecto.getBounds(), { padding: [35, 65] });
 
   const metrosDirectos = calcularDistanciaMetros(puntoOrigen, puntoDestino);
-  const distEl = document.getElementById('lbl-hud-distancia');
-  if (distEl && metrosDirectos > 0) {
-    distEl.innerText = `${formatearDistanciaMetros(metrosDirectos)} • ${textoDestinoStr}`;
+  if (metrosDirectos > 0) {
     const esSalom = puntoEsSalom(puntoOrigen, textoOrigenStr) || puntoEsSalom(puntoDestino, textoDestinoStr);
-    if (!esSalom && transporteModoZona !== 'rural') {
+    if (!esSalom && transporteModoZona !== 'rural' && tipoTransporteSeleccionado === 'moto') {
       const tarifaCalc = calcularTarifaNirguaPorKm(metrosDirectos);
       precioTransporte = tarifaCalc;
       tarifasTransporte[claveTarifaSeleccionada] = tarifaCalc;
-      claseCarreraSeleccionada = `Nirgua (${(metrosDirectos / 1000).toFixed(2)} km • Máx $0.95)`;
+      claseCarreraSeleccionada = `Nirgua (${formatearDistanciaMetros(metrosDirectos)})`;
       actualizarUIPreciosTransporte();
+    } else {
+      evaluarRutaSalomNirgua(false);
     }
+    mostrarBarraCotizacionMapa(metrosDirectos);
   }
 }
 
@@ -3719,7 +4587,7 @@ function activarAsistenteVoz(inputDestinoId = null) {
     if (lbl) lbl.innerText = "Dictado no disponible aquí — escribe o usa una sugerencia";
     return;
   }
-  
+
   iniciarReconocimientoVoz();
 }
 window.activarAsistenteVoz = activarAsistenteVoz;
@@ -4375,15 +5243,18 @@ function irAPaso2() {
 }
 
 function irAPagarTransporteDirecto() {
+  if (!gpsOrigenActivado || !puntoOrigen) {
+    mostrarToast("Primero activa tu GPS o marca tu punto de salida en el mapa.", "Punto de Salida", "info");
+    usarGpsActualComoOrigen();
+    return;
+  }
   if (transporteModoZona === 'rural' && rutaRuralActual) {
     puntoDestino = [rutaRuralActual.lat, rutaRuralActual.lng];
     textoDestinoStr = rutaRuralActual.name;
     precioTransporte = tipoTransporteSeleccionado === 'carro' ? rutaRuralActual.carroUsd : rutaRuralActual.motoUsd;
   }
   if (!puntoDestino) {
-    const editor = document.getElementById('transporte-editor-ruta');
-    if (editor) editor.classList.remove('hidden');
-    mostrarToast("Toca el mapa o escribe a dónde vas.", "Destino Requerido", "info");
+    mostrarToast("Toca en el mapa el punto exacto a dónde vas.", "Selecciona en el Mapa", "info");
     return;
   }
   evaluarRutaSalomNirgua(false);
@@ -4394,8 +5265,12 @@ function irAPagarTransporteDirecto() {
   const titRes = document.getElementById('titulo-resumen-paso2');
   if (tit2) tit2.innerText = "Solicitud de Transporte";
   if (titRes) titRes.innerText = "Detalle del Viaje";
-  if (textoDestinoStr && textoDestinoStr !== "No seleccionado") {
-    document.getElementById('direccion').value = textoDestinoStr;
+  const inpDir = document.getElementById('direccion');
+  if (inpDir) {
+    inpDir.value = (textoDestinoStr && textoDestinoStr !== "No seleccionado")
+      ? textoDestinoStr
+      : `Punto seleccionado en mapa (${puntoDestino[0].toFixed(5)}, ${puntoDestino[1].toFixed(5)})`;
+    if (inpDir.parentElement) inpDir.parentElement.classList.add('hidden');
   }
   prepararPaso2Datos();
 }
@@ -4443,6 +5318,8 @@ function prepararPaso2Datos() {
     if (totalResumenEl) totalResumenEl.innerText = `$${precioTransporte.toFixed(2)}${txtBsResumen}`;
     if (btnTotalEl) btnTotalEl.innerText = `$${precioTransporte.toFixed(2)}`;
   } else {
+    const inpDirRestore = document.getElementById('direccion');
+    if (inpDirRestore && inpDirRestore.parentElement) inpDirRestore.parentElement.classList.remove('hidden');
     if (promoCard) promoCard.classList.remove('hidden');
     if (btnAgregarMas) btnAgregarMas.classList.remove('hidden');
     if (delRowEl) delRowEl.classList.remove('hidden');
@@ -4450,13 +5327,13 @@ function prepararPaso2Datos() {
     const { total, cant } = calcularTotal();
     const esDeliveryGratis = cant > 20;
     let tarifaBaseZona = 0.70;
-  if (estaEnZonaSalom(clienteLatActual, clienteLngActual)) {
-    tarifaBaseZona = datosSalom.properties.tarifa;
-  } else if (clienteLatActual !== null && clienteLngActual !== null && puntoOrigen) {
-    const mDistModal = calcularDistanciaMetros(puntoOrigen, [clienteLatActual, clienteLngActual]);
-    tarifaBaseZona = mDistModal > 0 ? calcularTarifaNirguaPorKm(mDistModal) : 0.70;
-  }
-  const costoDelivery = esDeliveryGratis ? 0.00 : tarifaBaseZona;
+    if (estaEnZonaSalom(clienteLatActual, clienteLngActual)) {
+      tarifaBaseZona = datosSalom.properties.tarifa;
+    } else if (clienteLatActual !== null && clienteLngActual !== null && puntoOrigen) {
+      const mDistModal = calcularDistanciaMetros(puntoOrigen, [clienteLatActual, clienteLngActual]);
+      tarifaBaseZona = mDistModal > 0 ? calcularTarifaNirguaPorKm(mDistModal) : 0.70;
+    }
+    const costoDelivery = esDeliveryGratis ? 0.00 : tarifaBaseZona;
     const totalFinal = total + costoDelivery;
 
     if (cantUnidadesEl) cantUnidadesEl.innerText = `${cant} ${cant === 1 ? 'unidad' : 'unidades'}`;
@@ -4656,8 +5533,8 @@ let rutaRuralActual = {
   eta: '14 km • ~18 min',
   motoUsd: 4.00,
   carroUsd: 7.50,
-  lat: 10.1765,
-  lng: -68.4882
+  lat: 10.1770,
+  lng: -68.4865
 };
 
 const RURAL_ROUTES_META = {
@@ -4672,9 +5549,16 @@ function formatearBs(montoUsd) {
   return `Bs. ${(montoUsd * tasaBCVActual).toFixed(2).replace('.', ',')}`;
 }
 
-function toggleEditorRutaTransporte() {
+function toggleEditorRutaTransporte(foco = null) {
   const ed = document.getElementById('transporte-editor-ruta');
-  if (ed) ed.classList.toggle('hidden');
+  if (!ed) return;
+  if (foco) {
+    ed.classList.remove('hidden');
+    const target = document.getElementById(foco === 'origen' ? 'inputBuscadorOrigen' : 'inputBuscadorDestino');
+    if (target) setTimeout(() => target.focus(), 60);
+    return;
+  }
+  ed.classList.toggle('hidden');
 }
 window.toggleEditorRutaTransporte = toggleEditorRutaTransporte;
 
@@ -4739,8 +5623,8 @@ function selectRoute(id, mUsd, cUsd, name, eta, lat, lng) {
     eta,
     motoUsd: parseFloat(mUsd) || 4.00,
     carroUsd: parseFloat(cUsd) || 7.50,
-    lat: lat || 10.1489,
-    lng: lng || -68.4775
+    lat: lat || 10.1770,
+    lng: lng || -68.4865
   };
   aplicarRutaRuralEnUI();
 }
@@ -4966,6 +5850,13 @@ function actualizarUIPreciosTransporte() {
       ctaTitle.innerText = isMoto ? 'Solicitar Moto Flash' : 'Solicitar Carro Flash';
     }
   }
+  const barraMapa = document.getElementById('barra-cotizacion-mapa');
+  if (barraMapa && !barraMapa.classList.contains('hidden')) {
+    const elMonto = document.getElementById('barra-mapa-monto');
+    const elBs = document.getElementById('barra-mapa-bs');
+    if (elMonto) elMonto.innerText = `$${Number(precioTransporte || 0.70).toFixed(2)}`;
+    if (elBs) elBs.innerText = formatearBs(precioTransporte) || '';
+  }
 
   const btnViaje = document.getElementById('txt-precio-btn-viaje');
   if (btnViaje) {
@@ -4980,8 +5871,6 @@ function seleccionarCategoriaVehiculo(categoria) {
   const btnCarro = document.getElementById('btn-cat-carro');
   const radioMoto = document.getElementById('radio-moto');
   const radioCarro = document.getElementById('radio-carro');
-  const boxMoto = document.getElementById('opciones-tarifa-moto');
-  const boxCarro = document.getElementById('opciones-tarifa-carro');
 
   const clsCardAct = "btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border-2 border-primary shadow-md bg-gradient-to-b from-primary/5 via-white to-white flex flex-col justify-between transition-all duration-200";
   const clsCardInact = "btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border border-slate-200 shadow-sm hover:border-slate-300 flex flex-col justify-between transition-all duration-200";
@@ -4991,8 +5880,6 @@ function seleccionarCategoriaVehiculo(categoria) {
     if (btnCarro) btnCarro.className = clsCardInact;
     if (radioMoto) { radioMoto.innerText = "check_circle"; radioMoto.className = "material-symbols-outlined text-[20px] text-primary"; }
     if (radioCarro) { radioCarro.innerText = "radio_button_unchecked"; radioCarro.className = "material-symbols-outlined text-[20px] text-slate-300"; }
-    if (boxMoto) boxMoto.classList.remove('hidden');
-    if (boxCarro) boxCarro.classList.add('hidden');
     if (!evaluarRutaSalomNirgua(false)) {
       seleccionarTarifaEspecifica('moto', transporteModoZona === 'interurbano' ? 'moto_media' : 'moto_corta', transporteModoZona === 'interurbano' ? 'Moto Media / Sectores' : 'Moto Corta / Urbana');
     }
@@ -5001,8 +5888,6 @@ function seleccionarCategoriaVehiculo(categoria) {
     if (btnMoto) btnMoto.className = clsCardInact;
     if (radioCarro) { radioCarro.innerText = "check_circle"; radioCarro.className = "material-symbols-outlined text-[20px] text-primary"; }
     if (radioMoto) { radioMoto.innerText = "radio_button_unchecked"; radioMoto.className = "material-symbols-outlined text-[20px] text-slate-300"; }
-    if (boxCarro) boxCarro.classList.remove('hidden');
-    if (boxMoto) boxMoto.classList.add('hidden');
     if (!evaluarRutaSalomNirgua(false)) {
       seleccionarTarifaEspecifica('carro', transporteModoZona === 'interurbano' ? 'carro_salon' : 'carro_corto', transporteModoZona === 'interurbano' ? 'Carro Salón / Extensa' : 'Carro Corto / Estándar');
     }
@@ -5014,6 +5899,25 @@ function seleccionarTarifaEspecifica(vehiculo, clave, etiquetaClase) {
   claveTarifaSeleccionada = clave;
   claseCarreraSeleccionada = etiquetaClase;
   precioTransporte = parseFloat(tarifasTransporte[clave]) || 1.00;
+
+  const btnMoto = document.getElementById('btn-cat-moto');
+  const btnCarro = document.getElementById('btn-cat-carro');
+  const radioMoto = document.getElementById('radio-moto');
+  const radioCarro = document.getElementById('radio-carro');
+  const clsCardAct = "btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border-2 border-primary shadow-md bg-gradient-to-b from-primary/5 via-white to-white flex flex-col justify-between transition-all duration-200";
+  const clsCardInact = "btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border border-slate-200 shadow-sm hover:border-slate-300 flex flex-col justify-between transition-all duration-200";
+
+  if (vehiculo === 'moto') {
+    if (btnMoto) btnMoto.className = clsCardAct;
+    if (btnCarro) btnCarro.className = clsCardInact;
+    if (radioMoto) { radioMoto.innerText = "check_circle"; radioMoto.className = "material-symbols-outlined text-[20px] text-primary"; }
+    if (radioCarro) { radioCarro.innerText = "radio_button_unchecked"; radioCarro.className = "material-symbols-outlined text-[20px] text-slate-300"; }
+  } else {
+    if (btnCarro) btnCarro.className = clsCardAct;
+    if (btnMoto) btnMoto.className = clsCardInact;
+    if (radioCarro) { radioCarro.innerText = "check_circle"; radioCarro.className = "material-symbols-outlined text-[20px] text-primary"; }
+    if (radioMoto) { radioMoto.innerText = "radio_button_unchecked"; radioMoto.className = "material-symbols-outlined text-[20px] text-slate-300"; }
+  }
 
   document.querySelectorAll('.btn-tarifa-unidad').forEach(btn => {
     btn.className = "btn-tarifa-unidad btn-tactil p-2 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5";
@@ -5056,15 +5960,23 @@ function sincronizarTarifasTransporteDesdeFirebase() {
 function reiniciarPuntosRuta() {
   puntoDestino = null;
   textoDestinoStr = "No seleccionado";
+  modoSeleccionMapaTransporte = 'destino';
+  actualizarIndicadorModoMapaOrigen(false);
   const inpOrig = document.getElementById('inputBuscadorOrigen');
   const inpDest = document.getElementById('inputBuscadorDestino');
   const instr = document.getElementById('instruccion-mapa');
   if (inpOrig) inpOrig.value = "";
   if (inpDest) inpDest.value = "";
-  if (instr) instr.innerText = "Toca mapa o escribe";
+  if (instr) instr.innerText = "📍 Activa tu GPS como salida y toca el mapa para fijar tu destino";
+  const barraCot = document.getElementById('barra-cotizacion-mapa');
+  const hudRuta = document.getElementById('hud-ruta-transporte');
+  if (barraCot) barraCot.classList.add('hidden');
+  if (hudRuta) hudRuta.classList.remove('hidden');
+  ocultarSugerenciasDireccion('sugerencias-origen-transporte');
+  ocultarSugerenciasDireccion('sugerencias-destino-transporte');
   const distEl = document.getElementById('lbl-hud-distancia');
   const durEl = document.getElementById('lbl-hud-tiempo');
-  if (distEl) distEl.innerText = "Toca el mapa o elige destino";
+  if (distEl) distEl.innerText = "Activa GPS (Inicio) y toca el mapa (Destino)";
   if (durEl) durEl.innerText = "~3 min";
   if (window.marcadorDestRef && mapaRuta) mapaRuta.removeLayer(window.marcadorDestRef);
   if (lineaTrayecto && mapaRuta) mapaRuta.removeLayer(lineaTrayecto);
@@ -5119,35 +6031,36 @@ function obtenerUbicacionGPS(silencioso = false) {
   if (btnGps) btnGps.disabled = true;
 
   navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      clienteLatActual = pos.coords.latitude;
-      clienteLngActual = pos.coords.longitude;
-      const urlMaps = `https://maps.google.com/?q=${clienteLatActual},${clienteLngActual}`;
+    async (pos) => {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
 
-      const inputGps = document.getElementById('ubicacionGPS');
-      if (inputGps) inputGps.value = urlMaps;
-      const latInput = document.getElementById('latGPS');
-      if (latInput) latInput.value = clienteLatActual;
-      const lngInput = document.getElementById('lngGPS');
-      if (lngInput) lngInput.value = clienteLngActual;
-      if (typeof prepararPaso2Datos === 'function') {
-        prepararPaso2Datos();
-      }
+      const dirInput = document.getElementById('direccion');
+      const dirEstabaVacia = !dirInput || !dirInput.value.trim();
 
-      if (lblGps) lblGps.innerHTML = `📍 Ubicación GPS detectada con éxito`;
-      const gpsPill = document.getElementById('checkout-gps-estado-pill');
-      if (gpsPill) {
-        gpsPill.innerText = '✓ GPS listo';
-        gpsPill.className = 'text-[10px] font-bold text-emerald-600';
-      }
+      fijarCoordenadasEntregaCheckout(lat, lng, '', false);
+
+      if (lblGps) lblGps.innerText = "📍 GPS detectado, buscando calle...";
       if (btnGps) {
         btnGps.disabled = false;
-        btnGps.className = "btn-tactil w-full bg-emerald-50 text-emerald-700 border-2 border-emerald-400 font-extrabold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2";
+        btnGps.className = "btn-tactil w-full bg-emerald-50 text-emerald-700 border-2 border-emerald-400 font-extrabold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5";
       }
-      if (!silencioso) mostrarToast("📍 Ubicación GPS detectada con éxito", "GPS Listo", "success");
+
+      const nombreRealGps = await resolverNombreLugarPorCoords(lat, lng);
+      if (clienteLatActual === lat && clienteLngActual === lng) {
+        if (lblGps) lblGps.innerText = `📍 ${nombreRealGps}`;
+        if (dirEstabaVacia) {
+          fijarCoordenadasEntregaCheckout(lat, lng, nombreRealGps, true);
+        } else {
+          const lblPin = document.getElementById('lbl-pin-checkout');
+          if (lblPin) lblPin.innerText = `📍 GPS: ${nombreRealGps}`;
+        }
+      }
+
+      if (!silencioso) mostrarToast(`📍 Ubicación real: ${nombreRealGps}`, "GPS Listo", "success");
     },
     () => {
-      if (lblGps) lblGps.innerText = "Tocar para adjuntar GPS en vivo";
+      if (lblGps) lblGps.innerText = "GPS en Vivo";
       if (btnGps) btnGps.disabled = false;
       if (!silencioso) mostrarToast("Activa los permisos GPS de tu teléfono", "Aviso GPS", "info");
     },
@@ -5156,13 +6069,13 @@ function obtenerUbicacionGPS(silencioso = false) {
 }
 
 // ================= ENVIAR PEDIDO CON DISPARO DUAL =================
-function enviarPedidoAConductor() {
+async function enviarPedidoAConductor() {
   const nombre = document.getElementById('nombreCliente').value.trim();
   const telefono = document.getElementById('telefonoCliente').value.trim();
   const direccion = document.getElementById('direccion').value.trim();
   const tipoBeneficiario = document.getElementById('tipoBeneficiario').value;
   const nombreTercero = document.getElementById('nombreTercero').value.trim();
-  const ubicacionGPS = document.getElementById('ubicacionGPS').value;
+  let ubicacionGPS = document.getElementById('ubicacionGPS').value;
   const montoPaga = document.getElementById('montoPagaCliente').value.trim();
 
   if (!nombre || !telefono) {
@@ -5174,6 +6087,22 @@ function enviarPedidoAConductor() {
     toggleEditorEntrega(true);
     mostrarToast("Por favor ingresa la dirección de entrega.", "Dirección Requerida", "error");
     return;
+  }
+
+  // Si en Delivery el usuario escribió su dirección manualmente sin usar GPS ni mapa ni elegir sugerencia,
+  // intentar resolver las coordenadas reales de esa calle/sector antes de enviar.
+  if (!esPagoTransporteDirecto && (clienteLatActual === null || clienteLngActual === null) && direccion) {
+    try {
+      const encontrados = await Promise.race([
+        buscarDireccionesReales(direccion),
+        new Promise((res) => setTimeout(() => res([]), 2500))
+      ]);
+      if (encontrados && encontrados[0]) {
+        clienteLatActual = encontrados[0].lat;
+        clienteLngActual = encontrados[0].lng;
+        ubicacionGPS = `https://maps.google.com/?q=${clienteLatActual},${clienteLngActual}`;
+      }
+    } catch (e) {}
   }
 
   const numOrden = `FLASH-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -5250,14 +6179,14 @@ function enviarPedidoAConductor() {
 
   let latDestinoFinal = null;
   let lngDestinoFinal = null;
-  let latOrigenFinal = 10.1506;
-  let lngOrigenFinal = -68.5668;
+  let latOrigenFinal = NIRGUA_CENTRO_COORDS[0];
+  let lngOrigenFinal = NIRGUA_CENTRO_COORDS[1];
 
   if (esPagoTransporteDirecto) {
-    latOrigenFinal = puntoOrigen ? puntoOrigen[0] : 10.1506;
-    lngOrigenFinal = puntoOrigen ? puntoOrigen[1] : -68.5668;
-    latDestinoFinal = puntoDestino ? puntoDestino[0] : 10.1506;
-    lngDestinoFinal = puntoDestino ? puntoDestino[1] : -68.5668;
+    latOrigenFinal = puntoOrigen ? puntoOrigen[0] : NIRGUA_CENTRO_COORDS[0];
+    lngOrigenFinal = puntoOrigen ? puntoOrigen[1] : NIRGUA_CENTRO_COORDS[1];
+    latDestinoFinal = puntoDestino ? puntoDestino[0] : NIRGUA_CENTRO_COORDS[0];
+    lngDestinoFinal = puntoDestino ? puntoDestino[1] : NIRGUA_CENTRO_COORDS[1];
   } else {
     if (clienteLatActual !== null && clienteLngActual !== null) {
       latDestinoFinal = clienteLatActual;
@@ -5270,8 +6199,8 @@ function enviarPedidoAConductor() {
       }
     }
     if (latDestinoFinal === null || isNaN(latDestinoFinal)) {
-      latDestinoFinal = 10.1506;
-      lngDestinoFinal = -68.5668;
+      latDestinoFinal = NIRGUA_CENTRO_COORDS[0];
+      lngDestinoFinal = NIRGUA_CENTRO_COORDS[1];
     }
   }
 
@@ -5514,7 +6443,7 @@ function enviarPedidoAConductor() {
     if (esDeliveryGratis) {
       msj += `\n🛵 *Tarifa Delivery Chofer:* ¡GRATIS! ($0.00 - Promo Flash Nirgua >20 productos)\n`;
     } else {
-      msj += `\n🛵 *Tarifa Delivery Chofer:* $1.00\n`;
+      msj += `\n🛵 *Tarifa Delivery Chofer:* $${costoDelivery.toFixed(2)}\n`;
     }
     msj += `💰 *TOTAL A PAGAR:* $${montoTotalCalculado.toFixed(2)}\n`;
     msj += `💳 *Forma de Pago:* ${metodoPagoActual} (Pago Contra Entrega)\n`;
@@ -5524,7 +6453,7 @@ function enviarPedidoAConductor() {
   const urlWA = `https://wa.me/${NUMERO_WHATSAPP}?text=${encodeURIComponent(msj)}`;
   mostrarModalExitoDinamico({
     numOrden,
-    direccion: direccion || textoDestinoStr || 'Centro, Nirgua',
+    direccion: direccion || textoDestinoStr || 'Nirgua',
     items: listaItemsArray,
     costoDelivery,
     esDeliveryGratis,
@@ -5713,7 +6642,7 @@ function abrirModalRastreoCliente() {
   setTimeout(() => {
     if (typeof L !== 'undefined') {
       if (!mapaRastreoClienteInstance) {
-        mapaRastreoClienteInstance = L.map('mapa-rastreo-cliente-box', { zoomControl: false, attributionControl: false }).setView([10.1506, -68.5668], 15);
+        mapaRastreoClienteInstance = L.map('mapa-rastreo-cliente-box', { zoomControl: false, attributionControl: false }).setView([...NIRGUA_CENTRO_COORDS], 15);
         aplicarCapaConRespaldoEsri(mapaRastreoClienteInstance, false);
         dibujarZonaSalomEnMapa(mapaRastreoClienteInstance, false);
       } else {
@@ -5811,7 +6740,7 @@ function actualizarStepperRastreoCliente(p) {
   } else if (p.estado === 'entregado') {
     if (stepProgress) stepProgress.style.height = '185px';
     if (s2Dot) { s2Dot.className = clsDoneDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
-    if (s2Tit) s2Tit.className = 'text-xs font-bold text-[#111827]';
+    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#111827]'; s2Tit.innerText = 'Retirado del Comercio'; }
     if (s2Bdg) s2Bdg.classList.add('hidden');
     if (s3Dot) { s3Dot.className = clsDoneDot; s3Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
     if (s3Tit) s3Tit.className = 'text-xs font-bold text-[#111827]';
@@ -6013,8 +6942,8 @@ function escucharGpsChoferEnVivo(telefonoChofer) {
       }
 
       if (datosUltimoPedido) {
-        const destLat = datosUltimoPedido.lat || datosUltimoPedido.destinoLat || 10.1506;
-        const destLng = datosUltimoPedido.lng || datosUltimoPedido.destinoLng || -68.5668;
+        const destLat = datosUltimoPedido.lat || datosUltimoPedido.destinoLat || NIRGUA_CENTRO_COORDS[0];
+        const destLng = datosUltimoPedido.lng || datosUltimoPedido.destinoLng || NIRGUA_CENTRO_COORDS[1];
         calcularYRutaChoferOSRM(lat, lng, destLat, destLng);
       }
     }
@@ -6102,10 +7031,10 @@ function verRutaCompleta() {
 
 function actualizarMapaClienteConPuntos(p) {
   if (!mapaRastreoClienteInstance || typeof L === 'undefined') return;
-  const latDest = p.lat ? parseFloat(p.lat) : (p.destinoLat ? parseFloat(p.destinoLat) : 10.1506);
-  const lngDest = p.lng ? parseFloat(p.lng) : (p.destinoLng ? parseFloat(p.destinoLng) : -68.5668);
-  const latOrig = p.origenLat ? parseFloat(p.origenLat) : 10.1506;
-  const lngOrig = p.origenLng ? parseFloat(p.origenLng) : -68.5668;
+  const latDest = p.lat ? parseFloat(p.lat) : (p.destinoLat ? parseFloat(p.destinoLat) : NIRGUA_CENTRO_COORDS[0]);
+  const lngDest = p.lng ? parseFloat(p.lng) : (p.destinoLng ? parseFloat(p.destinoLng) : NIRGUA_CENTRO_COORDS[1]);
+  const latOrig = p.origenLat ? parseFloat(p.origenLat) : NIRGUA_CENTRO_COORDS[0];
+  const lngOrig = p.origenLng ? parseFloat(p.origenLng) : NIRGUA_CENTRO_COORDS[1];
 
   if (marcadorClienteOrigRef) mapaRastreoClienteInstance.removeLayer(marcadorClienteOrigRef);
   if (marcadorClienteDestRef) mapaRastreoClienteInstance.removeLayer(marcadorClienteDestRef);
@@ -6127,7 +7056,7 @@ function actualizarMapaClienteConPuntos(p) {
       iconSize: [38, 38],
       iconAnchor: [19, 19]
     })
-  }).addTo(mapaRastreoClienteInstance).bindPopup("👤 ¡Tu Ubicación Exacta!");
+  }).addTo(mapaRastreoClienteInstance).bindPopup(`👤 ${escaparHtml(p.direccion || 'Tu Ubicación')}`);
 
   const bounds = L.latLngBounds([[latOrig, lngOrig], [latDest, lngDest]]);
   mapaRastreoClienteInstance.fitBounds(bounds, { padding: [25, 25] });
@@ -6234,7 +7163,7 @@ function dispararAlertaChoferAcepto(p) {
   if (modalAlert) {
     const nombreCh = (p.chofer && p.chofer !== 'Sin Asignar') ? p.chofer : 'Chofer Flash';
     const tiendaNom = p.tiendaPublicaCliente || p.tiendaNombre || (p.tipoServicio === 'transporte' ? 'Punto de Origen' : 'Supermercado Flash');
-    const destinoNom = p.direccion || 'Centro, Nirgua';
+    const destinoNom = p.direccion || 'Nirgua';
     const ordenCod = p.orden || '#FLASH';
     const esCarro = (p.vehiculoRequerido || '').toLowerCase().includes('carro');
     const placaTxt = p.placa ? ` • ${p.placa}` : (p.choferTelefono ? ` • ${p.choferTelefono}` : ' • Flash Nirgua');
