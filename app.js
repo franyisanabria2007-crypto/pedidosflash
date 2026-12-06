@@ -35,35 +35,12 @@ function limpiarTelefonoId(tel) {
 }
 window.limpiarTelefonoId = limpiarTelefonoId;
 
-// ================= CONFIGURACIÓN DE FIREBASE & POCKETBASE =================
-const firebaseConfig = {
-  apiKey: "AIzaSyB19B9jLHPpgKxVvMH97D5VafgTp0CfnOc",
-  authDomain: "pedidosflash-c7bb7.firebaseapp.com",
-  databaseURL: "https://pedidosflash-c7bb7-default-rtdb.firebaseio.com",
-  projectId: "pedidosflash-c7bb7",
-  storageBucket: "pedidosflash-c7bb7.firebasestorage.app",
-  messagingSenderId: "191012880689",
-  appId: "1:191012880689:web:a31697074c619b96a83010",
-  measurementId: "G-YHQCDZ6470"
-};
-
-let firebaseActivo = false;
-let db = null;
-try {
-  if (typeof firebase !== 'undefined') {
-    if (!firebase.apps.length) {
-      firebase.initializeApp(firebaseConfig);
-    }
-    db = firebase.database();
-    firebaseActivo = true;
-  }
-} catch (e) {
-  console.warn("Firebase no activo:", e);
-}
-
+// ================= CONFIGURACIÓN EXCLUSIVA DE POCKETBASE =================
 const PB_URL = 'https://suspended-chances-carefully-customize.trycloudflare.com';
 let pb = null;
 let pbActivo = false;
+let firebaseActivo = false;
+let db = null;
 
 try {
   if (typeof PocketBase !== 'undefined') {
@@ -74,6 +51,7 @@ try {
 } catch (e) {
   console.warn("PocketBase SDK no inicializado:", e);
 }
+
 // Helper universal para resolver registros en PocketBase por id o campo alterno
 async function resolverRegistroPB(coleccion, idOClave, campoAlterno = null) {
   if (!pbActivo || !pb || !idOClave) return null;
@@ -765,8 +743,7 @@ const NIRGUA_CENTRO_COORDS = [10.1525, -68.5649];
 
 // Referencia de zonas rurales (para popup GeoJSON Salom u opciones rápidas sin falsear ubicaciones)
 const PUNTOS_RURALES_REALES = {
-  salom_centro: { nombre: 'Salom, Municipio Nirgua', lat: 10.1770, lng: -68.4865 },
-  cabuy_centro: { nombre: 'Cabuy, Nirgua', lat: 10.1385, lng: -68.5890 }
+  salom_centro: { nombre: 'Salom, Municipio Nirgua', lat: 10.1770, lng: -68.4865 }
 };
 
 function normalizarTextoSeguro(txt) {
@@ -1250,24 +1227,32 @@ function formatearDistanciaMetros(metros) {
   return `${m.toLocaleString('es-VE')} m (${(m / 1000).toFixed(2)} km)`;
 }
 
-// ================= TARIFA DINÁMICA POR KM EN NIRGUA (TOPE $0.95) =================
+// ================= TARIFAS AUTOMÁTICAS POR DISTANCIA Y HORARIO (NIRGUA & SALOM) =================
+function esHorarioNocturnoFlash() {
+  const hora = new Date().getHours();
+  return hora >= 22 || hora < 6; // 10:00 PM a 5:59 AM
+}
+
+function obtenerTarifaSalomActual(vehiculo = 'moto') {
+  if (vehiculo === 'carro') return null; // Precio asignado por el chofer
+  return esHorarioNocturnoFlash() ? 8.00 : 4.00;
+}
+
 const TARIFA_NIRGUA_KM = {
-  baseKm: 1.0,
+  baseMetros: 500,
   precioBase: 0.70,
-  incrementoPorKm: 0.15,
+  incrementoCada500m: 0.15,
   topeMaximo: 0.95
 };
 
 function calcularTarifaNirguaPorKm(distanciaMetros) {
   const metros = Math.max(0, Number(distanciaMetros) || 0);
-  const km = metros / 1000;
-  if (km <= TARIFA_NIRGUA_KM.baseKm) {
+  if (metros <= TARIFA_NIRGUA_KM.baseMetros) {
     return TARIFA_NIRGUA_KM.precioBase;
   }
-  const kmExtra = km - TARIFA_NIRGUA_KM.baseKm;
-  const total = TARIFA_NIRGUA_KM.precioBase + (kmExtra * TARIFA_NIRGUA_KM.incrementoPorKm);
-  const redondeado = Math.round(total * 100) / 100;
-  return Math.min(TARIFA_NIRGUA_KM.topeMaximo, redondeado);
+  const tramosExtra = Math.ceil((metros - TARIFA_NIRGUA_KM.baseMetros) / 500);
+  const total = TARIFA_NIRGUA_KM.precioBase + (tramosExtra * TARIFA_NIRGUA_KM.incrementoCada500m);
+  return Math.min(TARIFA_NIRGUA_KM.topeMaximo, Math.round(total * 100) / 100);
 }
 
 
@@ -5745,7 +5730,7 @@ function cotizarRutaRuralEspecial(nombreZona) {
   const ed = document.getElementById('transporte-editor-ruta');
   if (ed) ed.classList.remove('hidden');
   buscarPuntoDestinoPorTexto();
-  mostrarToast(`Destino "${nombreZona}" fijado. Confirma tarifa con el chofer.`, "Cotizar Ruta", "info");
+  mostrarToast(`Destino "${nombreZona}" fijado. Confirma tarifa con el chofer.`, "Asignación de Precio", "info");
 }
 window.cotizarRutaRuralEspecial = cotizarRutaRuralEspecial;
 
@@ -7891,9 +7876,9 @@ function inicializarAppPedidosFlash() {
     sincronizarTiendasDesdePocketBase();
     sincronizarCatalogoFlashDesdePocketBase();
     sincronizarConfigYTarifasDesdePocketBase();
-    sincronizarTiendasDesdeFirebase();
-    sincronizarCatalogoFlashDesdeFirebase();
-    sincronizarTarifasTransporteDesdeFirebase();
+    // Firebase eliminado: solo PocketBase
+    // Firebase eliminado: solo PocketBase
+    // Firebase eliminado: solo PocketBase
     if (firebaseActivo && db) {
       db.ref('configuracion/tasaBCV').on('value', (snap) => {
         const val = parseFloat(snap.val());

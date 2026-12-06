@@ -5,62 +5,14 @@ let infoLocales = {
   moravos: {
     id: 'moravos',
     nombre: 'Moravos Café',
-    sub: 'Café, Postres & Especialidades',
+    sub: 'Café, Postres y Merienda • Nirgua',
     logo: 'img/moravos.jpg',
     portada: 'img/moravos.jpg',
-    direccion: 'Nirgua Centro • Calle Bolívar',
-    rating: '4.9',
     tiempo: '15-20 min',
-    tarifa: '$1.00',
-    horario: 'Hasta 10:00 PM',
-    tag: '☕ Cafetería & Postres',
+    tarifa: '$0.70 - $0.95',
+    horario: 'Abierto',
     categoriaComida: 'cafe',
     porcentajeComision: 8
-  },
-  fran_chero: {
-    id: 'fran_chero',
-    nombre: 'El Sabor de Fran & Chero',
-    sub: 'Hamburguesas, Pepitos y Perros',
-    logo: 'img/fran y chero.jpg',
-    portada: 'img/c1.png',
-    direccion: 'Av. Bolívar c/ Calle 4 • Nirgua',
-    rating: '4.9',
-    tiempo: '15-25 min',
-    tarifa: '$1.00',
-    horario: 'Hasta 11:30 PM',
-    tag: '🍔 Hamburguesería & Grill',
-    categoriaComida: 'hamburguesas',
-    porcentajeComision: 10
-  },
-  antons: {
-    id: 'antons',
-    nombre: "Anton's Burgers",
-    sub: 'Burgers Gourmet y Empanadas',
-    logo: 'img/anto bruger nirgua.jpg',
-    portada: 'img/c1.png',
-    direccion: 'Nirgua Centro • Sector Comercio',
-    rating: '4.8',
-    tiempo: '15-25 min',
-    tarifa: '$1.00',
-    horario: 'Hasta 11:00 PM',
-    tag: '🍔 Burgers & Empanadas',
-    categoriaComida: 'hamburguesas',
-    porcentajeComision: 10
-  },
-  zirus: {
-    id: 'zirus',
-    nombre: 'Zirus Pizza',
-    sub: 'Pizzas Artesanales',
-    logo: 'img/ziruspizza.webp',
-    portada: 'img/c3.png',
-    direccion: 'Plaza Sucre • Nirgua Centro',
-    rating: '4.9',
-    tiempo: '20-30 min',
-    tarifa: '$1.00',
-    horario: 'Hasta 11:00 PM',
-    tag: '🍕 Pizzería Tradicional',
-    categoriaComida: 'pizzas',
-    porcentajeComision: 10
   }
 };
 
@@ -859,12 +811,6 @@ const productos = {
   comida: [
     { id: 'mc_cafe_capuchino', nombre: 'Café Capuchino Especial ☕', precioBase: 2.00, imagen: 'img/b6.png', badge: 'CAFÉ', local: 'moravos', tiendaId: 'moravos' },
     { id: 'mc_postre_chocolate', nombre: 'Torta de Chocolate Moravos 🍰', precioBase: 3.00, imagen: 'img/p_quesillo.png', badge: 'POSTRE', local: 'moravos', tiendaId: 'moravos' },
-    { id: 'fc_hamb_mixta', nombre: 'Hamburguesa Mixta Fran & Chero 🍔', precioBase: 5.00, imagen: 'img/c1.png', badge: 'DESTACADO', local: 'fran_chero', tiendaId: 'fran_chero' },
-    { id: 'fc_perro_caliente', nombre: 'Perro Caliente Especial 🌭', precioBase: 2.00, imagen: 'img/c2.png', local: 'fran_chero', tiendaId: 'fran_chero' },
-    { id: 'fc_pepito_res', nombre: 'Pepito Especial de Res 🥖', precioBase: 6.50, imagen: 'img/c5.png', badge: 'POPULAR', local: 'fran_chero', tiendaId: 'fran_chero' },
-    { id: 'ab_hamb_antons', nombre: "Hamburguesa Anton's Supreme 🍔", precioBase: 6.00, imagen: 'img/c1.png', badge: 'TOP', local: 'antons', tiendaId: 'antons' },
-    { id: 'ab_combo_empanadas', nombre: 'Combo 3 Empanadas 🥟', precioBase: 3.50, imagen: 'img/c4.png', badge: 'FRESCO', local: 'antons', tiendaId: 'antons' },
-    { id: 'zp_pizza_familiar', nombre: 'Pizza Familiar Zirus 🍕', precioBase: 12.00, imagen: 'img/c3.png', badge: 'TOP', local: 'zirus', tiendaId: 'zirus' }
   ],
   limpieza: [
     { id: 'l_vinagre_lavina_150ml', nombre: 'Vinagre La Viña 150ml', precioBase: 0.39, imagen: 'img/l_vinagre_lavina_150ml.png' },
