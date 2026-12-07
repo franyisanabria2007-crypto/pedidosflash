@@ -2608,7 +2608,7 @@ function procesarTextoDesdeModalVoz() {
 }
 window.procesarTextoDesdeModalVoz = procesarTextoDesdeModalVoz;
 
-// ================= TRANSPORTE FLASH & MAPA LEAFLET =================
+// ================= TRANSPORTE FLASH, ESTILO GOOGLE MAPS, ÍCONOS Y RUTAS REALES (OSRM) =================
 const tarifasTransporte = {
   moto_corta: 0.70,
   moto_media: 0.95,
@@ -2634,23 +2634,194 @@ let mapaTransporte = null;
 let marcadorOrigen = null;
 let marcadorDestino = null;
 let lineaRuta = null;
+let sombraRuta = null;
+let capaTilesActual = null;
+let estiloMapaActual = 'gmaps'; // 'gmaps' | 'satelite' | 'osm'
 let modoSeleccionOrigen = false;
+
+// Inyectar estilos CSS tipo Google Maps y marcadores personalizados con íconos bonitos
+(function inyectarEstilosMapaFlash() {
+  if (document.getElementById('estilos-mapa-pedidos-flash')) return;
+  const style = document.createElement('style');
+  style.id = 'estilos-mapa-pedidos-flash';
+  style.textContent = `
+    .pf-gmaps-tiles .leaflet-tile-pane {
+      filter: saturate(1.18) contrast(1.03) brightness(1.02) hue-rotate(-4deg);
+    }
+    .pf-pin-wrapper {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -100%);
+    }
+    .pf-pin-badge {
+      background: #0B1E36;
+      color: #FFFFFF;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(11, 30, 54, 0.35);
+      border: 1.5px solid #FFFFFF;
+      margin-bottom: 3px;
+      letter-spacing: 0.2px;
+    }
+    .pf-pin-badge.destino {
+      background: #FF4B3A;
+    }
+    .pf-pin-bubble {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.35);
+      transition: transform 0.18s ease;
+    }
+    .pf-pin-bubble.origen {
+      background: linear-gradient(135deg, #0B1E36 0%, #1D4ED8 100%);
+    }
+    .pf-pin-bubble.destino {
+      background: linear-gradient(135deg, #FF4B3A 0%, #E11D48 100%);
+    }
+    .pf-pin-tail {
+      width: 0;
+      height: 0;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 9px solid #FFFFFF;
+      margin-top: -1px;
+      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.2));
+    }
+    .pf-pulse-ring {
+      position: absolute;
+      bottom: 4px;
+      width: 26px;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(29, 78, 216, 0.28);
+      animation: pfPulseMap 1.8s infinite;
+      pointer-events: none;
+    }
+    @keyframes pfPulseMap {
+      0% { transform: scale(0.85); opacity: 0.85; }
+      70% { transform: scale(1.75); opacity: 0; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+  `;
+  document.head.appendChild(style);
+})();
+
+function crearIconoMarcadorBonito(tipo) {
+  const esOrigen = tipo === 'origen';
+  const etiqueta = esOrigen ? 'Salida' : 'Destino';
+  const iconoSvg = esOrigen
+    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>`
+    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>`;
+
+  return L.divIcon({
+    className: 'pf-custom-div-icon',
+    html: `
+      <div class="pf-pin-wrapper">
+        <span class="pf-pin-badge ${esOrigen ? '' : 'destino'}">${etiqueta}</span>
+        ${esOrigen ? '<span class="pf-pulse-ring"></span>' : ''}
+        <div class="pf-pin-bubble ${esOrigen ? 'origen' : 'destino'}">${iconoSvg}</div>
+        <div class="pf-pin-tail"></div>
+      </div>
+    `,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+    popupAnchor: [0, -48]
+  });
+}
+
+function aplicarCapaMapaEstilo(estilo = 'gmaps') {
+  if (!mapaTransporte || typeof L === 'undefined') return;
+  estiloMapaActual = estilo;
+  const container = mapaTransporte.getContainer();
+  if (capaTilesActual) {
+    mapaTransporte.removeLayer(capaTilesActual);
+    capaTilesActual = null;
+  }
+  container.classList.remove('pf-gmaps-tiles');
+
+  if (estilo === 'satelite') {
+    capaTilesActual = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: '© Esri'
+    });
+  } else if (estilo === 'osm') {
+    capaTilesActual = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap'
+    });
+  } else {
+    container.classList.add('pf-gmaps-tiles');
+    capaTilesActual = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      subdomains: 'abcd',
+      attribution: '© OpenStreetMap © CARTO'
+    });
+  }
+
+  capaTilesActual.on('tileerror', () => {
+    if (estiloMapaActual !== 'osm' && mapaTransporte && capaTilesActual) {
+      mapaTransporte.removeLayer(capaTilesActual);
+      container.classList.remove('pf-gmaps-tiles');
+      capaTilesActual = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+      }).addTo(mapaTransporte);
+    }
+  });
+
+  capaTilesActual.addTo(mapaTransporte);
+}
 
 function inicializarMapaTransporte() {
   const box = document.getElementById('mapa-interactivo-ruta');
   if (!box || typeof L === 'undefined') return;
   if (mapaTransporte) {
-    mapaTransporte.invalidateSize();
+    setTimeout(() => mapaTransporte.invalidateSize(), 60);
     return;
   }
 
-  mapaTransporte = L.map('mapa-interactivo-ruta').setView([10.1525, -68.5649], 15);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap'
-  }).addTo(mapaTransporte);
+  mapaTransporte = L.map('mapa-interactivo-ruta', {
+    zoomControl: true,
+    attributionControl: true
+  }).setView([viajeActual.origenLat, viajeActual.origenLng], 15);
 
-  marcadorOrigen = L.marker([viajeActual.origenLat, viajeActual.origenLng]).addTo(mapaTransporte).bindPopup('Punto de Salida');
-  marcadorDestino = L.marker([viajeActual.destinoLat, viajeActual.destinoLng]).addTo(mapaTransporte).bindPopup('Destino');
+  aplicarCapaMapaEstilo(estiloMapaActual);
+
+  marcadorOrigen = L.marker([viajeActual.origenLat, viajeActual.origenLng], {
+    icon: crearIconoMarcadorBonito('origen'),
+    draggable: true
+  }).addTo(mapaTransporte).bindPopup('<b>Punto de Salida</b><br>Arrastra o toca el mapa');
+
+  marcadorDestino = L.marker([viajeActual.destinoLat, viajeActual.destinoLng], {
+    icon: crearIconoMarcadorBonito('destino'),
+    draggable: true
+  }).addTo(mapaTransporte).bindPopup('<b>Destino</b><br>Arrastra o toca el mapa');
+
+  marcadorOrigen.on('dragend', (ev) => {
+    const p = ev.target.getLatLng();
+    viajeActual.origenLat = p.lat;
+    viajeActual.origenLng = p.lng;
+    calcularCotizacionDesdeMapa();
+  });
+
+  marcadorDestino.on('dragend', (ev) => {
+    const p = ev.target.getLatLng();
+    viajeActual.destinoLat = p.lat;
+    viajeActual.destinoLng = p.lng;
+    viajeActual.destinoTexto = `Punto mapa (${p.lat.toFixed(4)}, ${p.lng.toFixed(4)})`;
+    calcularCotizacionDesdeMapa();
+  });
 
   mapaTransporte.on('click', (e) => {
     const { lat, lng } = e.latlng;
@@ -2660,6 +2831,9 @@ function inicializarMapaTransporte() {
       marcadorOrigen.setLatLng([lat, lng]);
       modoSeleccionOrigen = false;
       mostrarToast("Punto de salida fijado en el mapa", "Salida GPS", "success");
+      if (viajeActual.destinoTexto) {
+        calcularCotizacionDesdeMapa();
+      }
     } else {
       viajeActual.destinoLat = lat;
       viajeActual.destinoLng = lng;
@@ -2671,19 +2845,52 @@ function inicializarMapaTransporte() {
 }
 window.inicializarMapaTransporte = inicializarMapaTransporte;
 
-function calcularCotizacionDesdeMapa() {
+function dibujarPolilineaRuta(coordsLatLng, esRealCalle = false) {
   if (!mapaTransporte || typeof L === 'undefined') return;
-  const distMetros = mapaTransporte.distance(
-    [viajeActual.origenLat, viajeActual.origenLng],
-    [viajeActual.destinoLat, viajeActual.destinoLng]
-  );
-
+  if (sombraRuta) mapaTransporte.removeLayer(sombraRuta);
   if (lineaRuta) mapaTransporte.removeLayer(lineaRuta);
-  lineaRuta = L.polyline([
-    [viajeActual.origenLat, viajeActual.origenLng],
-    [viajeActual.destinoLat, viajeActual.destinoLng]
-  ], { color: '#FF4B3A', weight: 4 }).addTo(mapaTransporte);
 
+  sombraRuta = L.polyline(coordsLatLng, {
+    color: '#0B1E36',
+    weight: 8,
+    opacity: 0.22,
+    lineCap: 'round',
+    lineJoin: 'round'
+  }).addTo(mapaTransporte);
+
+  lineaRuta = L.polyline(coordsLatLng, {
+    color: '#FF4B3A',
+    weight: 5,
+    opacity: 0.96,
+    dashArray: esRealCalle ? null : '8, 8',
+    lineCap: 'round',
+    lineJoin: 'round'
+  }).addTo(mapaTransporte);
+
+  try {
+    mapaTransporte.fitBounds(lineaRuta.getBounds(), { padding: [45, 45], maxZoom: 17 });
+  } catch (e) {}
+}
+
+async function obtenerRutaRealOSRM(oLat, oLng, dLat, dLng) {
+  const perfil = viajeActual.vehiculo === 'carro' ? 'driving' : 'driving';
+  const url = `https://router.project-osrm.org/route/v1/${perfil}/${oLng},${oLat};${dLng},${dLat}?overview=full&geometries=geojson`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error('OSRM HTTP ' + resp.status);
+  const data = await resp.json();
+  if (!data.routes || !data.routes[0] || !data.routes[0].geometry) {
+    throw new Error('Sin ruta OSRM');
+  }
+  const route = data.routes[0];
+  const coords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+  return {
+    coords,
+    distanciaMetros: Number(route.distance) || 0,
+    duracionSegundos: Number(route.duration) || 0
+  };
+}
+
+function aplicarTarifaYBarraRuta(distMetros, duracionSegundos = 0) {
   const km = distMetros / 1000;
   let precioCalc = tarifasTransporte.moto_corta;
   if (km > 3.5) precioCalc = tarifasTransporte.moto_salon;
@@ -2696,11 +2903,37 @@ function calcularCotizacionDesdeMapa() {
   const lblMonto = document.getElementById('barra-mapa-monto');
   const lblBs = document.getElementById('barra-mapa-bs');
   if (barra) barra.classList.remove('hidden');
-  if (lblDist) lblDist.textContent = distMetros >= 1000 ? `${km.toFixed(1)} km` : `${Math.round(distMetros)} m`;
+
+  const mins = duracionSegundos > 0 ? ` • ~${Math.max(1, Math.round(duracionSegundos / 60))} min` : '';
+  const distTxt = distMetros >= 1000 ? `${km.toFixed(2)} km` : `${Math.round(distMetros)} m`;
+  if (lblDist) lblDist.textContent = `${distTxt}${mins}`;
   if (lblMonto) lblMonto.textContent = viajeActual.precio > 0 ? formatearPrecioUSD(viajeActual.precio) : 'Por chofer';
   if (lblBs) lblBs.textContent = viajeActual.precio > 0 ? formatearPrecioBs(viajeActual.precio) : '';
   actualizarUIPreciosTransporte();
 }
+
+async function calcularCotizacionDesdeMapa() {
+  if (!mapaTransporte || typeof L === 'undefined') return;
+  const oLat = viajeActual.origenLat;
+  const oLng = viajeActual.origenLng;
+  const dLat = viajeActual.destinoLat;
+  const dLng = viajeActual.destinoLng;
+
+  const distLineaRecta = mapaTransporte.distance([oLat, oLng], [dLat, dLng]);
+  dibujarPolilineaRuta([[oLat, oLng], [dLat, dLng]], false);
+  aplicarTarifaYBarraRuta(distLineaRecta, 0);
+
+  try {
+    const rutaReal = await obtenerRutaRealOSRM(oLat, oLng, dLat, dLng);
+    if (rutaReal.coords && rutaReal.coords.length >= 2) {
+      dibujarPolilineaRuta(rutaReal.coords, true);
+      aplicarTarifaYBarraRuta(rutaReal.distanciaMetros || distLineaRecta, rutaReal.duracionSegundos || 0);
+    }
+  } catch (err) {
+    // Si no hay red hacia OSRM, se mantiene la traza limpia y el cálculo por distancia
+  }
+}
+window.calcularCotizacionDesdeMapa = calcularCotizacionDesdeMapa;
 
 function usarGpsActualComoOrigen() {
   if (!navigator.geolocation) {
@@ -2715,6 +2948,9 @@ function usarGpsActualComoOrigen() {
       mapaTransporte.setView([viajeActual.origenLat, viajeActual.origenLng], 16);
     }
     mostrarToast("Tu ubicación GPS actual es el punto de salida", "GPS Activo", "success");
+    if (viajeActual.destinoTexto) {
+      calcularCotizacionDesdeMapa();
+    }
   }, () => {
     mostrarToast("Activa la ubicación de tu teléfono para usar GPS", "GPS", "error");
   });
@@ -2729,14 +2965,30 @@ window.activarSeleccionOrigenEnMapa = activarSeleccionOrigenEnMapa;
 
 function reiniciarPuntosRuta() {
   viajeActual.destinoTexto = '';
-  if (lineaRuta && mapaTransporte) mapaTransporte.removeLayer(lineaRuta);
+  if (lineaRuta && mapaTransporte) {
+    mapaTransporte.removeLayer(lineaRuta);
+    lineaRuta = null;
+  }
+  if (sombraRuta && mapaTransporte) {
+    mapaTransporte.removeLayer(sombraRuta);
+    sombraRuta = null;
+  }
   const barra = document.getElementById('barra-cotizacion-mapa');
   if (barra) barra.classList.add('hidden');
 }
 window.reiniciarPuntosRuta = reiniciarPuntosRuta;
 
 function alternarVistaMapaFlash() {
-  mostrarToast("Vista de mapa actualizada", "Mapa", "info");
+  const ordenEstilos = ['gmaps', 'satelite', 'osm'];
+  const nombresEstilos = {
+    gmaps: 'Estilo Google Maps (Calles y comercios)',
+    satelite: 'Vista Satelital Real',
+    osm: 'Mapa Urbano Estándar'
+  };
+  const idxActual = ordenEstilos.indexOf(estiloMapaActual);
+  const siguiente = ordenEstilos[(idxActual + 1) % ordenEstilos.length];
+  aplicarCapaMapaEstilo(siguiente);
+  mostrarToast(nombresEstilos[siguiente] || 'Vista actualizada', "Mapa", "info");
 }
 window.alternarVistaMapaFlash = alternarVistaMapaFlash;
 
@@ -2800,6 +3052,9 @@ function seleccionarCategoriaVehiculo(veh) {
     viajeActual.clase = 'Carro Corto / Estándar';
   }
   actualizarUIPreciosTransporte();
+  if (viajeActual.destinoTexto) {
+    calcularCotizacionDesdeMapa();
+  }
 }
 window.seleccionarCategoriaVehiculo = seleccionarCategoriaVehiculo;
 
@@ -2843,6 +3098,10 @@ function selectRoute(id, pMoto, pCarro, nombre, desc, lat, lng) {
   viajeActual.destinoLng = lng;
   viajeActual.clase = `Ruta Rural: ${nombre}`;
   viajeActual.precio = viajeActual.vehiculo === 'carro' ? pCarro : pMoto;
+  if (mapaTransporte && marcadorDestino) {
+    marcadorDestino.setLatLng([lat, lng]);
+    calcularCotizacionDesdeMapa();
+  }
   actualizarUIPreciosTransporte();
 }
 window.selectRoute = selectRoute;
