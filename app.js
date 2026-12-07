@@ -201,11 +201,13 @@ let estrellasCalificacionActual = 5;
 let itemPersonalizandoActual = null;
 let fotoCustomBase64 = '';
 
+// Garantizar contenedores globales de catálogo si no existen
 if (typeof window.productos === 'undefined') window.productos = {};
 if (typeof window.mapaProductos === 'undefined') window.mapaProductos = {};
 if (typeof window.infoLocales === 'undefined') window.infoLocales = {};
 if (typeof window.productosDinamicosTiendas === 'undefined') window.productosDinamicosTiendas = {};
 
+// Respaldo de locales base por si PocketBase tarda o no tiene registros
 const LOCALES_DEFAULT = {
   moravos: {
     id: 'moravos',
@@ -367,7 +369,7 @@ async function sincronizarCatalogoFlashDesdePocketBase() {
         categoria: cat,
         sub: itemFB.sub || '',
         badge: itemFB.badge || '',
-        imagen: itemFB.imagen || 'img/logo.jpg',
+        imagen: itemFB.imagen || 'img/logo.jfif',
         esGranel: !!itemFB.esGranel,
         disponible: itemFB.disponible !== false
       };
@@ -1039,13 +1041,13 @@ function crearTarjetaProductoHTML(p, esConsultaPrecio = false) {
   const precio = parseFloat(p.precioBase) || 0;
   const sinPrecioFijo = esConsultaPrecio || precio <= 0;
   const textoBs = !sinPrecioFijo ? formatearPrecioBs(precio) : '';
-  const imgSrc = p.imagen || 'img/logo.jpg';
+  const imgSrc = p.imagen || 'img/logo.jfif';
 
   return `
     <div class="bg-white rounded-2xl p-2.5 shadow-subtle-card border border-[#EEF2F6] flex flex-col justify-between gap-2 relative overflow-hidden">
       ${p.badge ? `<span class="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-full bg-[#0B1E36]/90 text-white text-[9px] font-extrabold">${p.badge}</span>` : ''}
       <div class="w-full h-24 rounded-xl bg-slate-50 overflow-hidden flex items-center justify-center p-1.5">
-        <img src="${imgSrc}" alt="${p.nombre}" loading="lazy" class="w-full h-full object-contain rounded-lg" onerror="this.onerror=null; this.src='img/logo.jpg';">
+        <img src="${imgSrc}" alt="${p.nombre}" loading="lazy" class="w-full h-full object-contain rounded-lg" onerror="this.onerror=null; this.src='img/logo.jfif';">
       </div>
       <div class="flex-1 flex flex-col justify-between gap-1.5">
         <div>
@@ -1143,6 +1145,7 @@ function renderizarCatalogo(resetScroll = false) {
 }
 window.renderizarCatalogo = renderizarCatalogo;
 
+// Filtros por sección
 function seleccionarFiltroViveres(sub) {
   filtroViveresActual = sub;
   document.querySelectorAll('.btn-sub-viveres').forEach(b => {
@@ -1243,6 +1246,7 @@ function filtrarFerreteria() {
 }
 window.filtrarFerreteria = filtrarFerreteria;
 
+// Búsqueda global desde el header principal
 function filtrarProductos() {
   const input = document.getElementById('inputBusqueda');
   const q = input ? input.value.trim().toLowerCase() : '';
@@ -1303,7 +1307,7 @@ function renderizarLocalesComerciales() {
     return `
       <button type="button" onclick="abrirLocalComida('${tid}')" class="btn-tactil ${verTodosLocalesComida ? 'w-full' : 'w-44 shrink-0'} bg-white rounded-2xl p-3 border border-slate-200/80 shadow-subtle-card text-left flex flex-col gap-2 hover:border-[#FF4B3A]/40 transition">
         <div class="relative w-full h-24 rounded-xl overflow-hidden bg-slate-100">
-          <img src="${logo}" alt="${loc.nombre}" class="w-full h-full object-cover" onerror="this.onerror=null; this.src='img/logo.jpg';">
+          <img src="${logo}" alt="${loc.nombre}" class="w-full h-full object-cover" onerror="this.onerror=null; this.src='img/logo.jfif';">
           <span class="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-full text-[9px] font-extrabold ${abierto ? 'bg-emerald-500 text-white' : 'bg-slate-800/85 text-slate-200'}">
             ${abierto ? 'Abierto' : 'Disponible'}
           </span>
@@ -1371,7 +1375,7 @@ function renderizarPlatosComida() {
     const precio = parseFloat(p.precioBase) || 0;
     return `
       <div class="bg-white rounded-2xl p-3 border border-slate-100 shadow-subtle-card flex items-center justify-between gap-3">
-        <img src="${p.imagen || 'img/comidarap.png'}" alt="${p.nombre}" class="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0" onerror="this.onerror=null; this.src='img/logo.jpg';">
+        <img src="${p.imagen || 'img/comidarap.png'}" alt="${p.nombre}" class="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0" onerror="this.onerror=null; this.src='img/logo.jfif';">
         <div class="flex-1 min-w-0">
           <h4 class="text-xs font-extrabold text-[#0B1B3D] truncate">${p.nombre}</h4>
           <p class="text-[10.5px] text-[#505E83] truncate">${p.sub || 'Preparado al momento'}</p>
@@ -1454,7 +1458,7 @@ function renderizarMenuLocalActual() {
     const precio = parseFloat(p.precioBase) || 0;
     return `
       <div class="bg-white rounded-2xl p-3 border border-slate-100 shadow-subtle-card flex items-center justify-between gap-3">
-        <img src="${p.imagen || 'img/moravos.jpg'}" alt="${p.nombre}" class="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0" onerror="this.onerror=null; this.src='img/logo.jpg';">
+        <img src="${p.imagen || 'img/moravos.jpg'}" alt="${p.nombre}" class="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0" onerror="this.onerror=null; this.src='img/logo.jfif';">
         <div class="flex-1 min-w-0">
           <h4 class="text-xs font-extrabold text-[#0B1B3D] truncate">${p.nombre}</h4>
           <p class="text-[10.5px] text-[#505E83] truncate">${p.sub || ''}</p>
@@ -1512,7 +1516,7 @@ function agregarAlCarrito(idProducto, cantidadExtra = 1) {
       nombre: prod.nombre,
       precioBase: parseFloat(prod.precioBase) || 0,
       categoria: prod.categoria || 'viveres',
-      imagen: prod.imagen || 'img/logo.jpg',
+      imagen: prod.imagen || 'img/logo.jfif',
       tiendaId: prod.tiendaId || 'supermercado_flash',
       cantidad: 0
     };
@@ -1610,6 +1614,7 @@ function actualizarBarrasCarritoSeccion() {
 function actualizarTotales() {
   const { cantTotal, subtotal, deliveryGratis, costoDelivery, total } = calcularResumenCarrito();
 
+  // Badges navegación inferior y widget flotante
   const navCant = document.getElementById('badge-nav-cant');
   const navMonto = document.getElementById('badge-nav-monto');
   const widget = document.getElementById('widget-total-flotante');
@@ -1629,6 +1634,7 @@ function actualizarTotales() {
     }
   }
 
+  // Banner Promo 20+
   const faltan = Math.max(0, 20 - cantTotal);
   const pct = Math.min(100, Math.round((cantTotal / 20) * 100));
   const bPromo = document.getElementById('badge-contador-promo-20');
@@ -1638,6 +1644,7 @@ function actualizarTotales() {
   if (tPromo) tPromo.textContent = deliveryGratis ? '¡Envío GRATIS desbloqueado!' : `Faltan ${faltan}`;
   if (barPromo) barPromo.style.width = `${pct}%`;
 
+  // Checkout promo y totales
   const chkBadge = document.getElementById('checkout-promo-badge');
   const chkSub = document.getElementById('checkout-promo-sub');
   const chkCount = document.getElementById('checkout-promo-count');
@@ -1706,7 +1713,7 @@ function renderizarModalCarrito() {
     sub += monto;
     return `
       <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-2.5 flex items-center justify-between gap-2.5">
-        <img src="${it.imagen || 'img/logo.jpg'}" alt="${it.nombre}" class="w-11 h-11 rounded-xl object-cover bg-slate-900 shrink-0" onerror="this.onerror=null; this.src='img/logo.jpg';">
+        <img src="${it.imagen || 'img/logo.jfif'}" alt="${it.nombre}" class="w-11 h-11 rounded-xl object-cover bg-slate-900 shrink-0" onerror="this.onerror=null; this.src='img/logo.jfif';">
         <div class="flex-1 min-w-0">
           <p class="text-xs font-bold text-white truncate">${it.nombre}</p>
           <span class="text-[11px] font-extrabold text-accent-yellow">${monto > 0 ? formatearPrecioUSD(monto) : 'Precio factura'}</span>
@@ -1986,12 +1993,14 @@ async function enviarPedidoAConductor() {
   pedidoActivoClienteId = datosPedido.pbId || datosPedido.orden;
   localStorage.setItem('pedidosflash_pedido_activo', pedidoActivoClienteId);
 
+  // Guardar en historial local
   try {
     const hist = JSON.parse(localStorage.getItem('pedidosflash_historial') || '[]');
     hist.unshift(datosPedido);
     localStorage.setItem('pedidosflash_historial', JSON.stringify(hist.slice(0, 30)));
   } catch (e) {}
 
+  // Limpiar carrito y volver a pantalla base antes de mostrar modal éxito
   carrito = {};
   volverAPaso1();
   mostrarModalExito(datosPedido);
@@ -2145,6 +2154,8 @@ function actualizarVistaRastreoCliente(pedido) {
       </div>
     `).join('');
   }
+
+  actualizarMapaRastreoPedido(pedido);
 }
 window.actualizarVistaRastreoCliente = actualizarVistaRastreoCliente;
 
@@ -2158,6 +2169,7 @@ function verRutaCompleta() {
 }
 window.verRutaCompleta = verRutaCompleta;
 
+// Cancelación de pedido
 function abrirModalCancelarPedido(idPedido) {
   pedidoActivoClienteId = idPedido || pedidoActivoClienteId;
   const modal = document.getElementById('modal-cancelar-pedido');
@@ -2193,6 +2205,7 @@ async function confirmarCancelacionPedido() {
 }
 window.confirmarCancelacionPedido = confirmarCancelacionPedido;
 
+// Alerta chofer aceptó
 function verRastreoDesdeAlerta() {
   const m = document.getElementById('modal-chofer-acepto');
   if (m) m.classList.add('hidden');
@@ -2207,6 +2220,7 @@ function verResumenDesdeAlerta() {
 }
 window.verResumenDesdeAlerta = verResumenDesdeAlerta;
 
+// Calificación
 function fijarEstrellasCalificacion(n) {
   estrellasCalificacionActual = n;
   for (let i = 1; i <= 5; i++) {
@@ -2240,6 +2254,7 @@ async function guardarCalificacionServicio() {
 }
 window.guardarCalificacionServicio = guardarCalificacionServicio;
 
+// Historial
 function abrirModalHistorialPedidos() {
   const modal = document.getElementById('modal-historial-pedidos');
   if (!modal) return;
@@ -2375,7 +2390,7 @@ function guardarProductoPersonalizadoFlotante() {
     nombre: `Encargo: ${desc}`,
     precioBase: 0,
     categoria: 'encargo',
-    imagen: fotoCustomBase64 || 'img/logo.jpg',
+    imagen: fotoCustomBase64 || 'img/logo.jfif',
     disponible: true
   };
   window.mapaProductos[customId] = item;
@@ -2465,7 +2480,7 @@ function procesarLineasTextoALista(texto) {
         nombre: linea,
         precioBase: 0,
         categoria: 'encargo',
-        imagen: 'img/logo.jpg',
+        imagen: 'img/logo.jfif',
         disponible: true
       };
       agregarAlCarrito(cid, 1);
@@ -2595,7 +2610,7 @@ function procesarTextoDesdeModalVoz() {
 }
 window.procesarTextoDesdeModalVoz = procesarTextoDesdeModalVoz;
 
-// ================= TRANSPORTE FLASH, ESTILO URBANO LIMPIO, ÍCONOS Y RUTAS REALES (OSRM) =================
+// ================= TRANSPORTE FLASH, ESTILO GOOGLE MAPS, OSRM Y RASTREO EN VIVO =================
 const tarifasTransporte = {
   moto_corta: 0.70,
   moto_media: 0.95,
@@ -2612,6 +2627,7 @@ const viajeActual = {
   precio: 0.70,
   origenLat: 10.1525,
   origenLng: -68.5649,
+  origenTexto: 'Centro de Nirgua',
   destinoLat: 10.1525,
   destinoLng: -68.5649,
   destinoTexto: ''
@@ -2623,16 +2639,23 @@ let marcadorDestino = null;
 let lineaRuta = null;
 let sombraRuta = null;
 let capaTilesActual = null;
-let estiloMapaActual = 'urbano'; // 'urbano' | 'satelite' | 'osm'
+let estiloMapaActual = 'gmaps'; // 'gmaps' | 'satelite' | 'osm'
 let modoSeleccionOrigen = false;
 
+// Mapa secundario para el modal de Rastreo en Vivo (#mapa-rastreo-cliente-box)
+let mapaRastreoCliente = null;
+let marcadorRastreoDestino = null;
+let marcadorRastreoChofer = null;
+let lineaRastreoRuta = null;
+
+// Inyectar estilos CSS tipo Google Maps y marcadores personalizados
 (function inyectarEstilosMapaFlash() {
   if (document.getElementById('estilos-mapa-pedidos-flash')) return;
   const style = document.createElement('style');
   style.id = 'estilos-mapa-pedidos-flash';
   style.textContent = `
     .pf-gmaps-tiles .leaflet-tile-pane {
-      filter: saturate(1.16) contrast(1.03) brightness(1.02) hue-rotate(-3deg);
+      filter: saturate(1.18) contrast(1.03) brightness(1.02) hue-rotate(-4deg);
     }
     .pf-pin-wrapper {
       position: relative;
@@ -2654,9 +2677,8 @@ let modoSeleccionOrigen = false;
       margin-bottom: 3px;
       letter-spacing: 0.2px;
     }
-    .pf-pin-badge.destino {
-      background: #FF4B3A;
-    }
+    .pf-pin-badge.destino { background: #FF4B3A; }
+    .pf-pin-badge.chofer { background: #10B981; }
     .pf-pin-bubble {
       width: 38px;
       height: 38px;
@@ -2669,12 +2691,9 @@ let modoSeleccionOrigen = false;
       box-shadow: 0 6px 16px rgba(15, 23, 42, 0.35);
       transition: transform 0.18s ease;
     }
-    .pf-pin-bubble.origen {
-      background: linear-gradient(135deg, #0B1E36 0%, #1D4ED8 100%);
-    }
-    .pf-pin-bubble.destino {
-      background: linear-gradient(135deg, #FF4B3A 0%, #E11D48 100%);
-    }
+    .pf-pin-bubble.origen { background: linear-gradient(135deg, #0B1E36 0%, #1D4ED8 100%); }
+    .pf-pin-bubble.destino { background: linear-gradient(135deg, #FF4B3A 0%, #E11D48 100%); }
+    .pf-pin-bubble.chofer { background: linear-gradient(135deg, #059669 0%, #10B981 100%); }
     .pf-pin-tail {
       width: 0;
       height: 0;
@@ -2704,19 +2723,35 @@ let modoSeleccionOrigen = false;
 })();
 
 function crearIconoMarcadorBonito(tipo) {
-  const esOrigen = tipo === 'origen';
-  const etiqueta = esOrigen ? 'Salida' : 'Destino';
-  const iconoSvg = esOrigen
-    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>`
-    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>`;
+  const configs = {
+    origen: {
+      etiqueta: 'Salida',
+      cls: 'origen',
+      pulse: true,
+      svg: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>`
+    },
+    destino: {
+      etiqueta: 'Destino',
+      cls: 'destino',
+      pulse: false,
+      svg: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>`
+    },
+    chofer: {
+      etiqueta: 'Motorizado',
+      cls: 'chofer',
+      pulse: true,
+      svg: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2"/></svg>`
+    }
+  };
+  const cfg = configs[tipo] || configs.destino;
 
   return L.divIcon({
     className: 'pf-custom-div-icon',
     html: `
       <div class="pf-pin-wrapper">
-        <span class="pf-pin-badge ${esOrigen ? '' : 'destino'}">${etiqueta}</span>
-        ${esOrigen ? '<span class="pf-pulse-ring"></span>' : ''}
-        <div class="pf-pin-bubble ${esOrigen ? 'origen' : 'destino'}">${iconoSvg}</div>
+        <span class="pf-pin-badge ${cfg.cls}">${cfg.etiqueta}</span>
+        ${cfg.pulse ? '<span class="pf-pulse-ring"></span>' : ''}
+        <div class="pf-pin-bubble ${cfg.cls}">${cfg.svg}</div>
         <div class="pf-pin-tail"></div>
       </div>
     `,
@@ -2726,47 +2761,52 @@ function crearIconoMarcadorBonito(tipo) {
   });
 }
 
-function aplicarCapaMapaEstilo(estilo = 'urbano') {
-  if (!mapaTransporte || typeof L === 'undefined') return;
-  estiloMapaActual = estilo;
-  const container = mapaTransporte.getContainer();
-  if (capaTilesActual) {
-    mapaTransporte.removeLayer(capaTilesActual);
-    capaTilesActual = null;
+function aplicarCapaMapaEstilo(estilo = 'gmaps', mapaObjetivo = mapaTransporte) {
+  if (!mapaObjetivo || typeof L === 'undefined') return;
+  if (mapaObjetivo === mapaTransporte) {
+    estiloMapaActual = estilo;
+    if (capaTilesActual) {
+      mapaTransporte.removeLayer(capaTilesActual);
+      capaTilesActual = null;
+    }
   }
+  const container = mapaObjetivo.getContainer();
   container.classList.remove('pf-gmaps-tiles');
 
+  let nuevaCapa = null;
   if (estilo === 'satelite') {
-    capaTilesActual = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    nuevaCapa = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 19,
       attribution: '© Esri'
     });
   } else if (estilo === 'osm') {
-    capaTilesActual = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    nuevaCapa = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap'
     });
   } else {
+    // Estilo urbano claro tipo Google Maps usando OpenStreetMap + realce cromático sin marca "API KEY REQUIRED" de Carto
     container.classList.add('pf-gmaps-tiles');
-    capaTilesActual = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 20,
-      subdomains: 'abcd',
-      attribution: '© OpenStreetMap © CARTO'
+    nuevaCapa = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      subdomains: ['a', 'b', 'c'],
+      attribution: '© OpenStreetMap'
     });
   }
 
-  capaTilesActual.on('tileerror', () => {
-    if (estiloMapaActual !== 'osm' && mapaTransporte && capaTilesActual) {
-      mapaTransporte.removeLayer(capaTilesActual);
+  nuevaCapa.on('tileerror', () => {
+    if (mapaObjetivo && nuevaCapa) {
+      try { mapaObjetivo.removeLayer(nuevaCapa); } catch (e) {}
       container.classList.remove('pf-gmaps-tiles');
-      capaTilesActual = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '© OpenStreetMap'
-      }).addTo(mapaTransporte);
+      }).addTo(mapaObjetivo);
     }
   });
 
-  capaTilesActual.addTo(mapaTransporte);
+  nuevaCapa.addTo(mapaObjetivo);
+  if (mapaObjetivo === mapaTransporte) capaTilesActual = nuevaCapa;
 }
 
 function inicializarMapaTransporte() {
@@ -2782,7 +2822,7 @@ function inicializarMapaTransporte() {
     attributionControl: true
   }).setView([viajeActual.origenLat, viajeActual.origenLng], 15);
 
-  aplicarCapaMapaEstilo(estiloMapaActual);
+  aplicarCapaMapaEstilo(estiloMapaActual, mapaTransporte);
 
   marcadorOrigen = L.marker([viajeActual.origenLat, viajeActual.origenLng], {
     icon: crearIconoMarcadorBonito('origen'),
@@ -2798,6 +2838,7 @@ function inicializarMapaTransporte() {
     const p = ev.target.getLatLng();
     viajeActual.origenLat = p.lat;
     viajeActual.origenLng = p.lng;
+    viajeActual.origenTexto = `Salida (${p.lat.toFixed(4)}, ${p.lng.toFixed(4)})`;
     calcularCotizacionDesdeMapa();
   });
 
@@ -2814,6 +2855,7 @@ function inicializarMapaTransporte() {
     if (modoSeleccionOrigen) {
       viajeActual.origenLat = lat;
       viajeActual.origenLng = lng;
+      viajeActual.origenTexto = `Salida (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
       marcadorOrigen.setLatLng([lat, lng]);
       modoSeleccionOrigen = false;
       mostrarToast("Punto de salida fijado en el mapa", "Salida GPS", "success");
@@ -2859,8 +2901,7 @@ function dibujarPolilineaRuta(coordsLatLng, esRealCalle = false) {
 }
 
 async function obtenerRutaRealOSRM(oLat, oLng, dLat, dLng) {
-  const perfil = 'driving';
-  const url = `https://router.project-osrm.org/route/v1/${perfil}/${oLng},${oLat};${dLng},${dLat}?overview=full&geometries=geojson`;
+  const url = `https://router.project-osrm.org/route/v1/driving/${oLng},${oLat};${dLng},${dLat}?overview=full&geometries=geojson`;
   const resp = await fetch(url);
   if (!resp.ok) throw new Error('OSRM HTTP ' + resp.status);
   const data = await resp.json();
@@ -2882,17 +2923,22 @@ function aplicarTarifaYBarraRuta(distMetros, duracionSegundos = 0) {
   if (km > 3.5) precioCalc = tarifasTransporte.moto_salon;
   else if (km > 1.5) precioCalc = tarifasTransporte.moto_media;
 
-  viajeActual.precio = viajeActual.vehiculo === 'moto' ? precioCalc : 0;
+  viajeActual.precio = viajeActual.vehiculo === 'moto' ? precioCalc : (tarifasTransporte.carro_corto || 0);
 
+  const hud = document.getElementById('hud-ruta-transporte');
   const barra = document.getElementById('barra-cotizacion-mapa');
   const lblDist = document.getElementById('barra-mapa-distancia');
+  const lblTiempo = document.getElementById('barra-mapa-tiempo');
   const lblMonto = document.getElementById('barra-mapa-monto');
   const lblBs = document.getElementById('barra-mapa-bs');
+
+  if (hud) hud.classList.add('hidden');
   if (barra) barra.classList.remove('hidden');
 
-  const mins = duracionSegundos > 0 ? ` • ~${Math.max(1, Math.round(duracionSegundos / 60))} min` : '';
+  const mins = Math.max(2, Math.round(duracionSegundos > 0 ? duracionSegundos / 60 : km * 2.5));
   const distTxt = distMetros >= 1000 ? `${km.toFixed(2)} km` : `${Math.round(distMetros)} m`;
-  if (lblDist) lblDist.textContent = `${distTxt}${mins}`;
+  if (lblDist) lblDist.textContent = distTxt;
+  if (lblTiempo) lblTiempo.textContent = `• ~${mins} min`;
   if (lblMonto) lblMonto.textContent = viajeActual.precio > 0 ? formatearPrecioUSD(viajeActual.precio) : 'Por chofer';
   if (lblBs) lblBs.textContent = viajeActual.precio > 0 ? formatearPrecioBs(viajeActual.precio) : '';
   actualizarUIPreciosTransporte();
@@ -2927,6 +2973,7 @@ function usarGpsActualComoOrigen() {
   navigator.geolocation.getCurrentPosition((pos) => {
     viajeActual.origenLat = pos.coords.latitude;
     viajeActual.origenLng = pos.coords.longitude;
+    viajeActual.origenTexto = 'Mi ubicación GPS';
     if (mapaTransporte && marcadorOrigen) {
       marcadorOrigen.setLatLng([viajeActual.origenLat, viajeActual.origenLng]);
       mapaTransporte.setView([viajeActual.origenLat, viajeActual.origenLng], 16);
@@ -2937,7 +2984,7 @@ function usarGpsActualComoOrigen() {
     }
   }, () => {
     mostrarToast("Activa la ubicación de tu teléfono para usar GPS", "GPS", "error");
-  });
+  }, { enableHighAccuracy: true, timeout: 10000 });
 }
 window.usarGpsActualComoOrigen = usarGpsActualComoOrigen;
 
@@ -2958,23 +3005,79 @@ function reiniciarPuntosRuta() {
     sombraRuta = null;
   }
   const barra = document.getElementById('barra-cotizacion-mapa');
+  const hud = document.getElementById('hud-ruta-transporte');
   if (barra) barra.classList.add('hidden');
+  if (hud) hud.classList.remove('hidden');
 }
 window.reiniciarPuntosRuta = reiniciarPuntosRuta;
 
 function alternarVistaMapaFlash() {
-  const ordenEstilos = ['urbano', 'satelite', 'osm'];
+  const ordenEstilos = ['gmaps', 'satelite', 'osm'];
   const nombresEstilos = {
-    urbano: 'Mapa Urbano Limpio (Calles y comercios)',
+    gmaps: 'Estilo Google Maps (Calles)',
     satelite: 'Vista Satelital Real',
-    osm: 'Mapa OpenStreetMap Estándar'
+    osm: 'Mapa Urbano Estándar'
   };
   const idxActual = ordenEstilos.indexOf(estiloMapaActual);
   const siguiente = ordenEstilos[(idxActual + 1) % ordenEstilos.length];
-  aplicarCapaMapaEstilo(siguiente);
+  aplicarCapaMapaEstilo(siguiente, mapaTransporte);
   mostrarToast(nombresEstilos[siguiente] || 'Vista actualizada', "Mapa", "info");
 }
 window.alternarVistaMapaFlash = alternarVistaMapaFlash;
+
+// ================= MAPA EN VIVO DENTRO DEL MODAL DE RASTREO DE PEDIDO =================
+function actualizarMapaRastreoPedido(pedido) {
+  const box = document.getElementById('mapa-rastreo-cliente-box');
+  if (!box || typeof L === 'undefined') return;
+
+  const destLat = Number(pedido && (pedido.destinoLat || pedido.lat)) || 10.1525;
+  const destLng = Number(pedido && (pedido.destinoLng || pedido.lng)) || -68.5649;
+  const choferLat = Number(pedido && (pedido.choferLat || pedido.origenLat)) || 10.1540;
+  const choferLng = Number(pedido && (pedido.choferLng || pedido.origenLng)) || -68.5665;
+
+  if (!mapaRastreoCliente) {
+    mapaRastreoCliente = L.map('mapa-rastreo-cliente-box', {
+      zoomControl: false,
+      attributionControl: false
+    }).setView([destLat, destLng], 15);
+    aplicarCapaMapaEstilo('gmaps', mapaRastreoCliente);
+  }
+
+  setTimeout(() => {
+    if (!mapaRastreoCliente) return;
+    mapaRastreoCliente.invalidateSize();
+
+    if (!marcadorRastreoDestino) {
+      marcadorRastreoDestino = L.marker([destLat, destLng], {
+        icon: crearIconoMarcadorBonito('destino')
+      }).addTo(mapaRastreoCliente);
+    } else {
+      marcadorRastreoDestino.setLatLng([destLat, destLng]);
+    }
+
+    if (pedido && pedido.chofer && pedido.chofer !== 'Sin Asignar') {
+      if (!marcadorRastreoChofer) {
+        marcadorRastreoChofer = L.marker([choferLat, choferLng], {
+          icon: crearIconoMarcadorBonito('chofer')
+        }).addTo(mapaRastreoCliente);
+      } else {
+        marcadorRastreoChofer.setLatLng([choferLat, choferLng]);
+      }
+
+      if (lineaRastreoRuta) mapaRastreoCliente.removeLayer(lineaRastreoRuta);
+      lineaRastreoRuta = L.polyline([[choferLat, choferLng], [destLat, destLng]], {
+        color: '#FF4B3A',
+        weight: 4,
+        dashArray: '6, 6'
+      }).addTo(mapaRastreoCliente);
+
+      mapaRastreoCliente.fitBounds(lineaRastreoRuta.getBounds(), { padding: [35, 35], maxZoom: 16 });
+    } else {
+      mapaRastreoCliente.setView([destLat, destLng], 15);
+    }
+  }, 150);
+}
+window.actualizarMapaRastreoPedido = actualizarMapaRastreoPedido;
 
 function toggleEditorRutaTransporte() {
   activarSeleccionOrigenEnMapa();
