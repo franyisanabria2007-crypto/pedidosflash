@@ -201,11 +201,40 @@ let estrellasCalificacionActual = 5;
 let itemPersonalizandoActual = null;
 let fotoCustomBase64 = '';
 
-// Garantizar contenedores globales de catálogo si no existen
-if (typeof window.productos === 'undefined') window.productos = {};
-if (typeof window.mapaProductos === 'undefined') window.mapaProductos = {};
-if (typeof window.infoLocales === 'undefined') window.infoLocales = {};
-if (typeof window.productosDinamicosTiendas === 'undefined') window.productosDinamicosTiendas = {};
+// Vincular y garantizar contenedores globales de catálogo desde catalogo.js
+if (typeof productos !== 'undefined') window.productos = productos;
+else if (typeof window.productos === 'undefined') window.productos = {};
+
+if (typeof mapaProductos !== 'undefined') window.mapaProductos = mapaProductos;
+else if (typeof window.mapaProductos === 'undefined') window.mapaProductos = {};
+
+if (typeof infoLocales !== 'undefined') window.infoLocales = infoLocales;
+else if (typeof window.infoLocales === 'undefined') window.infoLocales = {};
+
+if (typeof productosDinamicosTiendas !== 'undefined') window.productosDinamicosTiendas = productosDinamicosTiendas;
+else if (typeof window.productosDinamicosTiendas === 'undefined') window.productosDinamicosTiendas = {};
+
+// Tarifas base y estado del viaje inicializados globalmente antes de cualquier renderizado
+const tarifasTransporte = {
+  moto_corta: 0.70,
+  moto_media: 0.95,
+  moto_salon: 4.00,
+  carro_corto: 0,
+  carro_salon: 0
+};
+
+const viajeActual = {
+  categoria: 'urbano',
+  vehiculo: 'moto',
+  tarifaKey: 'moto_corta',
+  clase: 'Moto Corta / Urbana',
+  precio: 0.70,
+  origenLat: 10.1525,
+  origenLng: -68.5649,
+  destinoLat: 10.1525,
+  destinoLng: -68.5649,
+  destinoTexto: ''
+};
 
 // Respaldo de locales base por si PocketBase tarda o no tiene registros
 const LOCALES_DEFAULT = {
@@ -2609,26 +2638,7 @@ function procesarTextoDesdeModalVoz() {
 window.procesarTextoDesdeModalVoz = procesarTextoDesdeModalVoz;
 
 // ================= TRANSPORTE FLASH, ESTILO GOOGLE MAPS, ÍCONOS Y RUTAS REALES (OSRM) =================
-const tarifasTransporte = {
-  moto_corta: 0.70,
-  moto_media: 0.95,
-  moto_salon: 4.00,
-  carro_corto: 0,
-  carro_salon: 0
-};
 
-const viajeActual = {
-  categoria: 'urbano',
-  vehiculo: 'moto',
-  tarifaKey: 'moto_corta',
-  clase: 'Moto Corta / Urbana',
-  precio: 0.70,
-  origenLat: 10.1525,
-  origenLng: -68.5649,
-  destinoLat: 10.1525,
-  destinoLng: -68.5649,
-  destinoTexto: ''
-};
 
 let mapaTransporte = null;
 let marcadorOrigen = null;

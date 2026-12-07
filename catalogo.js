@@ -1490,3 +1490,19 @@ function obtenerMetadataPanaderia(item) {
 }
 
 reconstruirMapaProductos();
+
+// Exponer catálogo y mapas globalmente para sincronización sin errores con app.js
+window.infoLocales = infoLocales;
+window.productosDinamicosTiendas = productosDinamicosTiendas;
+window.productos = productos;
+window.mapaProductos = mapaProductos;
+window.reconstruirMapaProductos = reconstruirMapaProductos;
+window.normalizarTexto = normalizarTexto;
+window.obtenerMetadataBebida = obtenerMetadataBebida;
+window.obtenerMetadataViveres = obtenerMetadataViveres;
+window.obtenerMetadataCarnes = obtenerMetadataCarnes;
+window.obtenerMetadataLocalComida = obtenerMetadataLocalComida;
+window.obtenerMetadataPlatoComida = obtenerMetadataPlatoComida;
+window.obtenerMetadataFarmacia = obtenerMetadataFarmacia;
+window.obtenerMetadataFerreteria = obtenerMetadataFerreteria;
+window.obtenerMetadataPanaderia = obtenerMetadataPanaderia;
