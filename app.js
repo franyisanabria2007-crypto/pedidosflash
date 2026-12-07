@@ -201,40 +201,11 @@ let estrellasCalificacionActual = 5;
 let itemPersonalizandoActual = null;
 let fotoCustomBase64 = '';
 
-// Vincular y garantizar contenedores globales de catálogo desde catalogo.js
-if (typeof productos !== 'undefined') window.productos = productos;
-else if (typeof window.productos === 'undefined') window.productos = {};
-
-if (typeof mapaProductos !== 'undefined') window.mapaProductos = mapaProductos;
-else if (typeof window.mapaProductos === 'undefined') window.mapaProductos = {};
-
-if (typeof infoLocales !== 'undefined') window.infoLocales = infoLocales;
-else if (typeof window.infoLocales === 'undefined') window.infoLocales = {};
-
-if (typeof productosDinamicosTiendas !== 'undefined') window.productosDinamicosTiendas = productosDinamicosTiendas;
-else if (typeof window.productosDinamicosTiendas === 'undefined') window.productosDinamicosTiendas = {};
-
-// Tarifas base y estado del viaje inicializados globalmente antes de cualquier renderizado
-const tarifasTransporte = {
-  moto_corta: 0.70,
-  moto_media: 0.95,
-  moto_salon: 4.00,
-  carro_corto: 0,
-  carro_salon: 0
-};
-
-const viajeActual = {
-  categoria: 'urbano',
-  vehiculo: 'moto',
-  tarifaKey: 'moto_corta',
-  clase: 'Moto Corta / Urbana',
-  precio: 0.70,
-  origenLat: 10.1525,
-  origenLng: -68.5649,
-  destinoLat: 10.1525,
-  destinoLng: -68.5649,
-  destinoTexto: ''
-};
+// Garantizar contenedores globales de catálogo si no existen
+if (typeof window.productos === 'undefined') window.productos = {};
+if (typeof window.mapaProductos === 'undefined') window.mapaProductos = {};
+if (typeof window.infoLocales === 'undefined') window.infoLocales = {};
+if (typeof window.productosDinamicosTiendas === 'undefined') window.productosDinamicosTiendas = {};
 
 // Respaldo de locales base por si PocketBase tarda o no tiene registros
 const LOCALES_DEFAULT = {
@@ -2637,27 +2608,55 @@ function procesarTextoDesdeModalVoz() {
 }
 window.procesarTextoDesdeModalVoz = procesarTextoDesdeModalVoz;
 
-// ================= TRANSPORTE FLASH, ESTILO GOOGLE MAPS, ÍCONOS Y RUTAS REALES (OSRM) =================
+// ================= TRANSPORTE FLASH, ESTILO GOOGLE MAPS REAL, ÍCONOS Y RUTAS REALES (OSRM) =================
+const CAPAS_MAPA_FLASH = {
+  googleCalles: 'https://mt1.google.com/vt/lyrs=m&hl=es&x={x}&y={y}&z={z}',
+  googleHibrido: 'https://mt1.google.com/vt/lyrs=y&hl=es&x={x}&y={y}&z={z}',
+  osmRespaldo: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+};
 
+const NIRGUA_CENTRO_COORDS = [10.1525, -68.5649];
+
+const PUNTOS_RURALES_REALES = {
+  salom_centro: { nombre: 'Salom, Municipio Nirgua', lat: 10.1770, lng: -68.4865 },
+  cabuy_centro: { nombre: 'Cabuy, Nirgua', lat: 10.1385, lng: -68.5890 }
+};
+
+const tarifasTransporte = {
+  moto_corta: 0.70,
+  moto_media: 0.95,
+  moto_salon: 4.00,
+  carro_corto: 0,
+  carro_salon: 0
+};
+
+const viajeActual = {
+  categoria: 'urbano',
+  vehiculo: 'moto',
+  tarifaKey: 'moto_corta',
+  clase: 'Moto Corta / Urbana',
+  precio: 0.70,
+  origenLat: NIRGUA_CENTRO_COORDS[0],
+  origenLng: NIRGUA_CENTRO_COORDS[1],
+  destinoLat: NIRGUA_CENTRO_COORDS[0],
+  destinoLng: NIRGUA_CENTRO_COORDS[1],
+  destinoTexto: ''
+};
 
 let mapaTransporte = null;
 let marcadorOrigen = null;
 let marcadorDestino = null;
 let lineaRuta = null;
 let sombraRuta = null;
-let capaTilesActual = null;
-let estiloMapaActual = 'gmaps'; // 'gmaps' | 'satelite' | 'osm'
+let modoVistaMapaActual = 'calles'; // 'calles' | 'satelite'
 let modoSeleccionOrigen = false;
 
-// Inyectar estilos CSS tipo Google Maps y marcadores personalizados con íconos bonitos
+// Inyectar estilos CSS tipo Google Maps y marcadores personalizados con íconos
 (function inyectarEstilosMapaFlash() {
   if (document.getElementById('estilos-mapa-pedidos-flash')) return;
   const style = document.createElement('style');
   style.id = 'estilos-mapa-pedidos-flash';
   style.textContent = `
-    .pf-gmaps-tiles .leaflet-tile-pane {
-      filter: saturate(1.18) contrast(1.03) brightness(1.02) hue-rotate(-4deg);
-    }
     .pf-pin-wrapper {
       position: relative;
       display: flex;
@@ -2750,48 +2749,85 @@ function crearIconoMarcadorBonito(tipo) {
   });
 }
 
-function aplicarCapaMapaEstilo(estilo = 'gmaps') {
-  if (!mapaTransporte || typeof L === 'undefined') return;
-  estiloMapaActual = estilo;
-  const container = mapaTransporte.getContainer();
-  if (capaTilesActual) {
-    mapaTransporte.removeLayer(capaTilesActual);
-    capaTilesActual = null;
-  }
-  container.classList.remove('pf-gmaps-tiles');
+function aplicarCapaConRespaldoEsri(mapInstance, usarSateliteInicial = false) {
+  if (!mapInstance || typeof L === 'undefined') return null;
 
-  if (estilo === 'satelite') {
-    capaTilesActual = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      attribution: '© Esri'
-    });
-  } else if (estilo === 'osm') {
-    capaTilesActual = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '© OpenStreetMap'
-    });
-  } else {
-    container.classList.add('pf-gmaps-tiles');
-    capaTilesActual = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '© OpenStreetMap © CARTO'
-    });
-  }
+  let fallosTiles = 0;
 
-  capaTilesActual.on('tileerror', () => {
-    if (estiloMapaActual !== 'osm' && mapaTransporte && capaTilesActual) {
-      mapaTransporte.removeLayer(capaTilesActual);
-      container.classList.remove('pf-gmaps-tiles');
-      capaTilesActual = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap'
-      }).addTo(mapaTransporte);
+  const limpiarCapasBase = () => {
+    ['_capaPrincipalFlash', '_capaOsmRespaldo', '_capaSateliteFlash'].forEach(prop => {
+      if (mapInstance[prop] && mapInstance.hasLayer(mapInstance[prop])) {
+        mapInstance.removeLayer(mapInstance[prop]);
+      }
+      mapInstance[prop] = null;
+    });
+  };
+
+  const activarGoogleSatelite = (notificar = true) => {
+    modoVistaMapaActual = 'satelite';
+    limpiarCapasBase();
+
+    const gSat = L.tileLayer(CAPAS_MAPA_FLASH.googleHibrido, {
+      maxZoom: 20
+    }).addTo(mapInstance);
+
+    mapInstance._capaSateliteFlash = gSat;
+
+    const btnVista = document.getElementById('btn-alternar-vista-mapa');
+    if (btnVista) btnVista.innerHTML = '<span class="material-symbols-outlined text-[18px]">map</span>';
+
+    if (notificar && typeof mostrarToast === 'function') {
+      mostrarToast("Vista Satélite Google Maps activa", "Mapa Satelital", "info");
     }
-  });
+  };
 
-  capaTilesActual.addTo(mapaTransporte);
+  const activarGoogleCalles = () => {
+    modoVistaMapaActual = 'calles';
+    limpiarCapasBase();
+
+    const gCalles = L.tileLayer(CAPAS_MAPA_FLASH.googleCalles, {
+      maxZoom: 20
+    });
+
+    gCalles.on('tileerror', () => {
+      fallosTiles++;
+      if (fallosTiles >= 4 && !mapInstance._capaOsmRespaldo) {
+        const capaOsm = L.tileLayer(CAPAS_MAPA_FLASH.osmRespaldo, {
+          maxZoom: 19
+        }).addTo(mapInstance);
+        mapInstance._capaOsmRespaldo = capaOsm;
+      }
+    });
+
+    gCalles.addTo(mapInstance);
+    mapInstance._capaPrincipalFlash = gCalles;
+
+    const btnVista = document.getElementById('btn-alternar-vista-mapa');
+    if (btnVista) btnVista.innerHTML = '<span class="material-symbols-outlined text-[18px]">satellite_alt</span>';
+    return gCalles;
+  };
+
+  mapInstance._activarCallesFlash = activarGoogleCalles;
+  mapInstance._activarSateliteFlash = activarGoogleSatelite;
+
+  if (usarSateliteInicial) {
+    activarGoogleSatelite(false);
+    return mapInstance._capaSateliteFlash;
+  }
+
+  return activarGoogleCalles();
 }
+
+function alternarVistaMapaFlash() {
+  if (!mapaTransporte || typeof L === 'undefined') return;
+  if (modoVistaMapaActual === 'calles') {
+    if (mapaTransporte._activarSateliteFlash) mapaTransporte._activarSateliteFlash(true);
+  } else {
+    if (mapaTransporte._activarCallesFlash) mapaTransporte._activarCallesFlash();
+    mostrarToast("Vista de calles Google Maps activa", "Mapa Urbano", "info");
+  }
+}
+window.alternarVistaMapaFlash = alternarVistaMapaFlash;
 
 function inicializarMapaTransporte() {
   const box = document.getElementById('mapa-interactivo-ruta');
@@ -2806,7 +2842,7 @@ function inicializarMapaTransporte() {
     attributionControl: true
   }).setView([viajeActual.origenLat, viajeActual.origenLng], 15);
 
-  aplicarCapaMapaEstilo(estiloMapaActual);
+  aplicarCapaConRespaldoEsri(mapaTransporte, modoVistaMapaActual === 'satelite');
 
   marcadorOrigen = L.marker([viajeActual.origenLat, viajeActual.origenLng], {
     icon: crearIconoMarcadorBonito('origen'),
@@ -2987,20 +3023,6 @@ function reiniciarPuntosRuta() {
   if (barra) barra.classList.add('hidden');
 }
 window.reiniciarPuntosRuta = reiniciarPuntosRuta;
-
-function alternarVistaMapaFlash() {
-  const ordenEstilos = ['gmaps', 'satelite', 'osm'];
-  const nombresEstilos = {
-    gmaps: 'Estilo Google Maps (Calles y comercios)',
-    satelite: 'Vista Satelital Real',
-    osm: 'Mapa Urbano Estándar'
-  };
-  const idxActual = ordenEstilos.indexOf(estiloMapaActual);
-  const siguiente = ordenEstilos[(idxActual + 1) % ordenEstilos.length];
-  aplicarCapaMapaEstilo(siguiente);
-  mostrarToast(nombresEstilos[siguiente] || 'Vista actualizada', "Mapa", "info");
-}
-window.alternarVistaMapaFlash = alternarVistaMapaFlash;
 
 function toggleEditorRutaTransporte() {
   activarSeleccionOrigenEnMapa();
