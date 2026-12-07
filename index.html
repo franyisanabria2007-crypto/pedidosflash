@@ -15,10 +15,6 @@
   <!-- Phosphor Icons -->
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
-  <!-- Preconexión rápida a Firebase -->
-  <link rel="preconnect" href="https://pedidosflash-c7bb7-default-rtdb.firebaseio.com" crossorigin>
-  <link rel="dns-prefetch" href="https://pedidosflash-c7bb7-default-rtdb.firebaseio.com">
-
   <!-- Leaflet CSS y JS (Diferido para no bloquear el Login) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
@@ -30,12 +26,8 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 
   <!-- Preconexión y SDK Oficial de PocketBase -->
-  <link rel="preconnect" href="http://5.83.145.241:20421" crossorigin>
+  <link rel="preconnect" href="https://tiny-math-29ef.27nirgua.workers.dev" crossorigin>
   <script src="https://cdn.jsdelivr.net/npm/pocketbase@0.25.2/dist/pocketbase.umd.js"></script>
-
-  <!-- Firebase SDKs -->
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 
   <!-- Google Fonts: Plus Jakarta Sans & Material Symbols Outlined -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -818,7 +810,7 @@
                 <img src="img/comidarap.png" decoding="async" alt="Comida Rápida" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
               </div>
               <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Comida Rápida</h2>
+                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Comida Rápida, Almuerzos y Más</h2>
               </div>
             </button>
 
@@ -994,6 +986,16 @@
                 </button>
               </div>
               <div id="grid-locales-comerciales" class="w-full overflow-x-auto no-scrollbar -mx-4 px-4 flex gap-3 py-1"></div>
+              <div class="mt-2 bg-amber-50 border border-amber-200/80 rounded-2xl p-3 flex items-center justify-between gap-2.5">
+                <div class="text-[11px] leading-snug text-slate-700">
+                  <p class="font-extrabold text-[#0B1B3D]">¿Quieres pedir de otro restaurante?</p>
+                  <p class="text-slate-600">Indica qué deseas comer y tu presupuesto para que un chofer te asigne el precio.</p>
+                </div>
+                <button type="button" onclick="abrirModalPersonalizado()" class="btn-tactil shrink-0 px-3 py-1.5 rounded-xl bg-[#FF4B3A] text-white text-[11px] font-extrabold shadow-xs">
+                  Pedir ahora
+                </button>
+              </div>
+
             </div>
 
             <!-- Platos Populares / Resultados en Comida Rápida -->
@@ -1361,54 +1363,25 @@
 
             <!-- PANEL A: MODO URBANO / INTERURBANO -->
             <div id="transporte-panel-urbano" class="flex flex-col gap-3">
-              <!-- 1. Tarjeta de Ruta: Origen (GPS / Texto) y Destino (Texto directo / Mapa) -->
-              <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-[16px] text-primary">route</span>
-                    <span>Ruta de Viaje</span>
-                  </span>
-                  <div class="flex items-center gap-2">
+              <!-- 1. Selección Directa en el Mapa (Sin escribir dirección) -->
+              <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-primary shrink-0">pin_drop</span>
+                    <span id="instruccion-mapa" class="text-xs font-bold text-on-surface truncate">Activa tu GPS y toca en el mapa a dónde vas</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" onclick="usarGpsActualComoOrigen()" class="btn-tactil px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-extrabold flex items-center gap-1 shadow-xs">
                       <span class="material-symbols-outlined text-[13px]">my_location</span>
-                      <span id="lbl-transporte-gps-rapido">Activar GPS</span>
+                      <span id="lbl-transporte-gps-rapido">GPS</span>
                     </button>
-                    <button type="button" onclick="reiniciarPuntosRuta()" class="text-[11px] text-secondary hover:text-primary font-bold">Limpiar</button>
+                    <button type="button" id="btn-tocar-origen-mapa" onclick="activarSeleccionOrigenEnMapa()" class="btn-tactil text-[10px] text-emerald-700 font-bold bg-emerald-500/10 px-2 py-1 rounded-lg border border-emerald-500/20">📍 Salida</button>
+                    <button type="button" onclick="reiniciarPuntosRuta()" class="text-[11px] text-secondary hover:text-primary font-bold px-1">Limpiar</button>
                   </div>
                 </div>
-
-                <div class="flex items-stretch gap-2.5">
-                  <div class="flex flex-col items-center justify-between py-2.5 shrink-0">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100"></span>
-                    <span class="w-0.5 flex-1 bg-slate-200 my-1"></span>
-                    <span class="w-2.5 h-2.5 rounded-full bg-primary ring-2 ring-red-100"></span>
-                  </div>
-
-                  <div class="flex-1 space-y-2 min-w-0">
-                    <!-- Origen -->
-                    <div class="relative">
-                      <div class="flex items-center bg-surface-container-low rounded-xl px-2.5 py-1.5 border border-slate-200/80 focus-within:border-emerald-500">
-                        <input id="inputBuscadorOrigen" type="text" oninput="manejarInputDireccionTransporte('origen')" onblur="setTimeout(() => ocultarSugerenciasDireccion('sugerencias-origen-transporte'), 200)" placeholder="Salida (activa GPS o escribe)" class="w-full bg-transparent border-0 p-0 text-xs font-bold text-on-surface placeholder:text-secondary/60 focus:ring-0 focus:outline-none">
-                        <button type="button" id="btn-tocar-origen-mapa" onclick="activarSeleccionOrigenEnMapa()" class="btn-tactil text-[10px] text-emerald-700 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-lg shrink-0 ml-1">📍 Mapa</button>
-                      </div>
-                      <div id="sugerencias-origen-transporte" class="hidden absolute left-0 right-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-slate-200 z-50 max-h-44 overflow-y-auto"></div>
-                    </div>
-
-                    <!-- Destino -->
-                    <div class="relative">
-                      <div class="flex items-center bg-surface-container-low rounded-xl px-2.5 py-1.5 border border-slate-200/80 focus-within:border-primary">
-                        <input id="inputBuscadorDestino" type="text" oninput="manejarInputDireccionTransporte('destino')" onblur="setTimeout(() => { ocultarSugerenciasDireccion('sugerencias-destino-transporte'); usarTextoDirectoTransporte('destino'); }, 200)" placeholder="Destino (ej. Cabuy, Nirgua)" class="w-full bg-transparent border-0 p-0 text-xs font-bold text-on-surface placeholder:text-secondary/60 focus:ring-0 focus:outline-none">
-                        <button type="button" onclick="buscarPuntoDestinoPorTexto()" class="btn-tactil text-[10px] text-primary font-bold bg-primary/10 px-2 py-0.5 rounded-lg shrink-0 ml-1">Fijar</button>
-                      </div>
-                      <div id="sugerencias-destino-transporte" class="hidden absolute left-0 right-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-slate-200 z-50 max-h-44 overflow-y-auto"></div>
-                    </div>
-                  </div>
-                </div>
-
                 <div class="hidden">
                   <span id="transporte-recap-origen"></span>
                   <span id="transporte-recap-destino"></span>
-                  <span id="instruccion-mapa"></span>
                 </div>
               </div>
 
@@ -1471,7 +1444,7 @@
                   </div>
                   <div class="pt-2 border-t border-slate-100 mt-2">
                     <div class="flex items-baseline justify-between gap-1">
-                      <span id="lbl-precio-base-carro" class="text-base font-black text-on-surface">$4.00</span>
+                      <span id="lbl-precio-base-carro" class="text-xs font-black text-primary">Precio por chofer</span>
                       <span id="bs-base-carro" class="text-[11px] font-bold text-secondary">Bs. 152,00</span>
                     </div>
                     <p id="sub-desc-carro" class="text-[9.5px] text-secondary mt-0.5 truncate">Confort urbano / sectores</p>
@@ -1507,12 +1480,12 @@
                   <div id="opciones-tarifa-carro" class="grid grid-cols-2 gap-2">
                     <button type="button" onclick="seleccionarTarifaEspecifica('carro', 'carro_corto', 'Carro Corto / Estándar')" id="btn-tarifa-carro_corto" class="btn-tarifa-unidad btn-tactil p-2.5 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
                       <span class="text-[10px] font-bold leading-tight">Carro Corto / Estándar</span>
-                      <span id="val-carro_corto" class="text-xs font-black text-on-surface">$4.00</span>
+                      <span id="val-carro_corto" class="text-[11px] font-black text-primary">Por chofer</span>
                       <span id="bs-carro_corto" class="text-[9px] text-secondary font-medium"></span>
                     </button>
                     <button type="button" onclick="seleccionarTarifaEspecifica('carro', 'carro_salon', 'Carro Salón / Extensa')" id="btn-tarifa-carro_salon" class="btn-tarifa-unidad btn-tactil p-2.5 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
                       <span class="text-[10px] font-bold leading-tight">Carro Salón / Extensa</span>
-                      <span id="val-carro_salon" class="text-xs font-black text-on-surface">$8.00</span>
+                      <span id="val-carro_salon" class="text-[11px] font-black text-primary">Por chofer</span>
                       <span id="bs-carro_salon" class="text-[9px] text-secondary font-medium"></span>
                     </button>
                   </div>
@@ -1596,125 +1569,8 @@
                         <span class="text-[9px] text-secondary">Hasta 4 p.</span>
                       </div>
                       <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$7.50</span>
+                        <span class="text-xs font-black text-primary">Por chofer</span>
                         <span id="bs-salom-carro" class="text-[11px] font-semibold text-secondary">Bs. 285,00</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- RUTA 2: HATO VIEJO -->
-                <div id="route-card-hatoviejo" onclick="selectRoute('hatoviejo', 3.50, 6.00, 'Hato Viejo', '9 km • ~14 min', 10.1190, -68.5220)" class="route-card rounded-2xl p-3.5 bg-white border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all cursor-pointer relative">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-10 h-10 rounded-xl bg-slate-100 text-secondary flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-[22px]">holiday_village</span>
-                      </div>
-                      <div>
-                        <h3 class="text-sm font-extrabold text-on-surface">Ruta Hato Viejo</h3>
-                        <p class="text-[11px] text-secondary flex items-center gap-1 mt-0.5">
-                          <span class="material-symbols-outlined text-[13px] text-slate-400">distance</span>
-                          <span>9 km • ~14 min desde Nirgua</span>
-                        </p>
-                      </div>
-                    </div>
-                    <span id="check-hatoviejo" class="material-symbols-outlined text-[22px] text-slate-300">radio_button_unchecked</span>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
-                    <div id="box-hatoviejo-moto" onclick="event.stopPropagation(); setModeAndSelect('moto', 'hatoviejo', 3.50, 6.00, 'Hato Viejo', '9 km • ~14 min', 10.1190, -68.5220)" class="moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">two_wheeler</span> Moto Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$3.50</span>
-                        <span id="bs-hatoviejo-moto" class="text-[11px] font-bold text-secondary">Bs. 133,00</span>
-                      </div>
-                    </div>
-                    <div id="box-hatoviejo-carro" onclick="event.stopPropagation(); setModeAndSelect('carro', 'hatoviejo', 3.50, 6.00, 'Hato Viejo', '9 km • ~14 min', 10.1190, -68.5220)" class="carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">directions_car</span> Carro Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$6.00</span>
-                        <span id="bs-hatoviejo-carro" class="text-[11px] font-semibold text-secondary">Bs. 228,00</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- RUTA 3: TEMERLA -->
-                <div id="route-card-temerla" onclick="selectRoute('temerla', 2.50, 4.50, 'Temerla', '6.5 km • ~10 min', 10.1650, -68.5150)" class="route-card rounded-2xl p-3.5 bg-white border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all cursor-pointer relative">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-10 h-10 rounded-xl bg-slate-100 text-secondary flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-[22px]">cabin</span>
-                      </div>
-                      <div>
-                        <h3 class="text-sm font-extrabold text-on-surface">Ruta Temerla</h3>
-                        <p class="text-[11px] text-secondary flex items-center gap-1 mt-0.5">
-                          <span class="material-symbols-outlined text-[13px] text-slate-400">distance</span>
-                          <span>6.5 km • ~10 min desde Nirgua</span>
-                        </p>
-                      </div>
-                    </div>
-                    <span id="check-temerla" class="material-symbols-outlined text-[22px] text-slate-300">radio_button_unchecked</span>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
-                    <div id="box-temerla-moto" onclick="event.stopPropagation(); setModeAndSelect('moto', 'temerla', 2.50, 4.50, 'Temerla', '6.5 km • ~10 min', 10.1650, -68.5150)" class="moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">two_wheeler</span> Moto Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$2.50</span>
-                        <span id="bs-temerla-moto" class="text-[11px] font-bold text-secondary">Bs. 95,00</span>
-                      </div>
-                    </div>
-                    <div id="box-temerla-carro" onclick="event.stopPropagation(); setModeAndSelect('carro', 'temerla', 2.50, 4.50, 'Temerla', '6.5 km • ~10 min', 10.1650, -68.5150)" class="carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">directions_car</span> Carro Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$4.50</span>
-                        <span id="bs-temerla-carro" class="text-[11px] font-semibold text-secondary">Bs. 171,00</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- RUTA 4: EL COROZO / LA CHAPA -->
-                <div id="route-card-corozo" onclick="selectRoute('corozo', 2.00, 3.50, 'El Corozo / La Chapa', '4.5 km • ~8 min', 10.1320, -68.5450)" class="route-card rounded-2xl p-3.5 bg-white border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all cursor-pointer relative">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-10 h-10 rounded-xl bg-slate-100 text-secondary flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-[22px]">nature_people</span>
-                      </div>
-                      <div>
-                        <h3 class="text-sm font-extrabold text-on-surface">El Corozo / La Chapa</h3>
-                        <p class="text-[11px] text-secondary flex items-center gap-1 mt-0.5">
-                          <span class="material-symbols-outlined text-[13px] text-slate-400">distance</span>
-                          <span>4.5 km • ~8 min</span>
-                        </p>
-                      </div>
-                    </div>
-                    <span id="check-corozo" class="material-symbols-outlined text-[22px] text-slate-300">radio_button_unchecked</span>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
-                    <div id="box-corozo-moto" onclick="event.stopPropagation(); setModeAndSelect('moto', 'corozo', 2.00, 3.50, 'El Corozo / La Chapa', '4.5 km • ~8 min', 10.1320, -68.5450)" class="moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">two_wheeler</span> Moto Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$2.00</span>
-                        <span id="bs-corozo-moto" class="text-[11px] font-bold text-secondary">Bs. 76,00</span>
-                      </div>
-                    </div>
-                    <div id="box-corozo-carro" onclick="event.stopPropagation(); setModeAndSelect('carro', 'corozo', 2.00, 3.50, 'El Corozo / La Chapa', '4.5 km • ~8 min', 10.1320, -68.5450)" class="carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">directions_car</span> Carro Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$3.50</span>
-                        <span id="bs-corozo-carro" class="text-[11px] font-semibold text-secondary">Bs. 133,00</span>
                       </div>
                     </div>
                   </div>
@@ -1727,8 +1583,8 @@
                       <span class="material-symbols-outlined text-[19px]">help</span>
                     </div>
                     <div>
-                      <h3 class="text-xs font-extrabold text-on-surface">La Lagunita / San Vicente / Otros</h3>
-                      <p class="text-[10.5px] text-secondary">Buscar más caseríos o cotizar otra zona</p>
+                      <h3 class="text-xs font-extrabold text-on-surface">Otros destinos fuera de Nirgua</h3>
+                      <p class="text-[10.5px] text-secondary">El chofer asigna el precio según distancia y vehículo</p>
                     </div>
                   </div>
                   <span class="px-2.5 py-1 bg-surface-container-low text-primary font-bold text-xs rounded-lg flex items-center gap-0.5 shrink-0">
@@ -3723,7 +3579,7 @@
               </div>
             </div>
             <button onclick="cotizarRutaRuralEspecial('La Lagunita / San Vicente')" class="btn-tactil px-3 py-1.5 bg-primary/10 text-primary font-bold text-xs rounded-lg hover:bg-primary hover:text-white transition-colors shrink-0" type="button">
-              Cotizar
+              Consultar
             </button>
           </div>
         </div>
