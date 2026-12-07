@@ -403,9 +403,34 @@ async function sincronizarConfigYTarifasDesdePocketBase() {
     if (!cfg) return;
     if (cfg.moto_corta !== undefined) tarifasTransporte.moto_corta = parseFloat(cfg.moto_corta) || 0.70;
     if (cfg.moto_media !== undefined) tarifasTransporte.moto_media = parseFloat(cfg.moto_media) || 0.95;
-    if (cfg.moto_salon !== undefined) tarifasTransporte.moto_salon = parseFloat(cfg.moto_salon) || 4.00;
+    if (cfg.moto_salon_dia !== undefined) tarifasTransporte.moto_salon_dia = parseFloat(cfg.moto_salon_dia) || 4.00;
+    if (cfg.moto_salon_noche !== undefined) tarifasTransporte.moto_salon_noche = parseFloat(cfg.moto_salon_noche) || 8.00;
+    if (cfg.moto_salon !== undefined) tarifasTransporte.moto_salon_dia = parseFloat(cfg.moto_salon) || tarifasTransporte.moto_salon_dia;
+    if (cfg.comision_carrera !== undefined) tarifasTransporte.comision_carrera = parseFloat(cfg.comision_carrera) || 0.05;
+    if (cfg.hora_nocturna_inicio !== undefined) tarifasTransporte.hora_nocturna_inicio = parseInt(cfg.hora_nocturna_inicio, 10) || 22;
+    if (cfg.carro_activo !== undefined) tarifasTransporte.carro_activo = !!cfg.carro_activo;
+    if (cfg.carro_mensaje !== undefined) tarifasTransporte.carro_mensaje = cfg.carro_mensaje;
     if (cfg.carro_corto !== undefined) tarifasTransporte.carro_corto = parseFloat(cfg.carro_corto) || 0;
     if (cfg.carro_salon !== undefined) tarifasTransporte.carro_salon = parseFloat(cfg.carro_salon) || 0;
+
+    if (cfg.tarifa_nirgua_metros) {
+      let tMetros = cfg.tarifa_nirgua_metros;
+      if (typeof tMetros === 'string') {
+        try { tMetros = JSON.parse(tMetros); } catch (e) { tMetros = null; }
+      }
+      if (tMetros && typeof tMetros === 'object') {
+        tarifasTransporte.tarifa_nirgua_metros = {
+          baseMetros: Number(tMetros.baseMetros) || 500,
+          pasoMetros: Number(tMetros.pasoMetros) || 500,
+          precioBase: Number(tMetros.precioBase) || 0.70,
+          incrementoPorPaso: Number(tMetros.incrementoPorPaso) || 0.15,
+          topeMaximo: Number(tMetros.topeMaximo) || 0.95
+        };
+        tarifasTransporte.moto_corta = tarifasTransporte.tarifa_nirgua_metros.precioBase;
+        tarifasTransporte.moto_media = tarifasTransporte.tarifa_nirgua_metros.topeMaximo;
+      }
+    }
+
     if (cfg.tasaBCV !== undefined) {
       const valBcv = parseFloat(cfg.tasaBCV);
       if (!isNaN(valBcv) && valBcv > 0) {
@@ -413,15 +438,25 @@ async function sincronizarConfigYTarifasDesdePocketBase() {
         localStorage.setItem('pedidosflash_tasa_bcv', valBcv.toString());
       }
     }
+
+    if (viajeActual.vehiculo === 'moto' && !viajeActual.destinoTexto) {
+      viajeActual.precio = tarifasTransporte.moto_corta;
+    }
+
     actualizarUIPreciosTransporte();
     actualizarTotales();
   };
 
   try {
     const configs = await pb.collection('configuracion').getFullList();
-    if (configs && configs[0]) aplicarConfigPB(configs[0]);
+    if (configs && configs.length > 0) {
+      const regGeneral = configs.find(c => c.key === 'general') || configs[0];
+      aplicarConfigPB(regGeneral);
+    }
     pb.collection('configuracion').subscribe('*', (e) => {
-      if (e.action !== 'delete') aplicarConfigPB(e.record);
+      if (e.action !== 'delete' && (!e.record.key || e.record.key === 'general')) {
+        aplicarConfigPB(e.record);
+      }
     });
   } catch (err) {
     console.warn("PocketBase configuracion sync:", err.message);
@@ -1662,7 +1697,7 @@ function actualizarTotales() {
   const chkBtnTotal = document.getElementById('checkout-btn-total');
   const chkBcv = document.getElementById('checkout-bcv-ref');
 
-  const totalFinal = esPagoTransporteDirecto ? (viajeActual.precio || 0.70) : total;
+  const totalFinal = esPagoTransporteDirecto ? (viajeActual.vehiculo === 'carro' ? 0 : (viajeActual.precio || 0.70)) : total;
 
   if (chkUnits) chkUnits.textContent = `${cantTotal} unidad${cantTotal === 1 ? '' : 'es'}`;
   if (chkSubLbl) chkSubLbl.textContent = `Subtotal Productos (${cantTotal})`;
@@ -1778,6 +1813,7 @@ function renderizarResumenPaso2() {
         </div>
         <span class="text-sm font-black text-[#FF4B3A]">${viajeActual.precio > 0 ? formatearPrecioUSD(viajeActual.precio) : 'Por chofer'}</span>
       </div>
+      ${viajeActual.vehiculo === 'carro' && tarifasTransporte.carro_mensaje ? `<p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5 mt-2 font-medium">${tarifasTransporte.carro_mensaje}</p>` : ''}
     `;
     return;
   }
@@ -1948,7 +1984,7 @@ async function enviarPedidoAConductor() {
     ? [{ nombre: `${viajeActual.vehiculo === 'carro' ? 'Carro Flash' : 'Moto Flash'} (${viajeActual.clase})`, cantidad: 1, precio: viajeActual.precio || 0 }]
     : Object.values(carrito).map(i => ({ id: i.id, nombre: i.nombre, cantidad: i.cantidad, precio: i.precioBase }));
 
-  const totalOrden = esPagoTransporteDirecto ? (viajeActual.precio || 0.70) : total;
+  const totalOrden = esPagoTransporteDirecto ? (viajeActual.vehiculo === 'carro' ? 0 : (viajeActual.precio || 0.70)) : total;
 
   const datosPedido = {
     orden: numOrden,
@@ -1979,6 +2015,7 @@ async function enviarPedidoAConductor() {
     tiendaNombre: 'Pedidos Flash Nirgua',
     tiendaPublicaCliente: 'Pedidos Flash Nirgua',
     esSupermercadoFlash: true,
+    comisionFlash: Number(tarifasTransporte.comision_carrera) || 0.05,
     items: itemsArray,
     fecha: new Date().toISOString()
   };
@@ -2623,12 +2660,53 @@ const PUNTOS_RURALES_REALES = {
 };
 
 const tarifasTransporte = {
+  comision_carrera: 0.05,
+  hora_nocturna_inicio: 22,
   moto_corta: 0.70,
   moto_media: 0.95,
-  moto_salon: 4.00,
+  moto_salon_dia: 4.00,
+  moto_salon_noche: 8.00,
+  carro_activo: false,
+  carro_mensaje: "El chofer te dirá el precio del traslado en carro (consulta al 04141596653).",
   carro_corto: 0,
-  carro_salon: 0
+  carro_salon: 0,
+  tarifa_nirgua_metros: {
+    baseMetros: 500,
+    pasoMetros: 500,
+    precioBase: 0.70,
+    incrementoPorPaso: 0.15,
+    topeMaximo: 0.95
+  }
 };
+
+function esHorarioNocturnoFlash() {
+  const horaActual = new Date().getHours();
+  const inicioNoche = Number(tarifasTransporte.hora_nocturna_inicio) || 22;
+  return horaActual >= inicioNoche || horaActual < 5;
+}
+
+function obtenerTarifaSalomActual() {
+  return esHorarioNocturnoFlash()
+    ? (Number(tarifasTransporte.moto_salon_noche) || 8.00)
+    : (Number(tarifasTransporte.moto_salon_dia) || 4.00);
+}
+
+function calcularTarifaNirguaPorMetros(distMetros) {
+  const cfg = tarifasTransporte.tarifa_nirgua_metros || {
+    baseMetros: 500,
+    pasoMetros: 500,
+    precioBase: 0.70,
+    incrementoPorPaso: 0.15,
+    topeMaximo: 0.95
+  };
+  const d = Math.max(0, Number(distMetros) || 0);
+  if (d <= cfg.baseMetros) {
+    return Number(cfg.precioBase.toFixed(2));
+  }
+  const pasosExtra = Math.ceil((d - cfg.baseMetros) / cfg.pasoMetros);
+  const calculado = cfg.precioBase + (pasosExtra * cfg.incrementoPorPaso);
+  return Number(Math.min(cfg.topeMaximo, calculado).toFixed(2));
+}
 
 const viajeActual = {
   categoria: 'urbano',
@@ -2938,9 +3016,16 @@ async function obtenerRutaRealOSRM(oLat, oLng, dLat, dLng) {
 
 function aplicarTarifaYBarraRuta(distMetros, duracionSegundos = 0) {
   const km = distMetros / 1000;
-  let precioCalc = tarifasTransporte.moto_corta;
-  if (km > 3.5) precioCalc = tarifasTransporte.moto_salon;
-  else if (km > 1.5) precioCalc = tarifasTransporte.moto_media;
+  const esDestinoSalom = (viajeActual.destinoTexto || '').toLowerCase().includes('salom') ||
+    (Math.abs(viajeActual.destinoLat - PUNTOS_RURALES_REALES.salom_centro.lat) < 0.025 &&
+     Math.abs(viajeActual.destinoLng - PUNTOS_RURALES_REALES.salom_centro.lng) < 0.025);
+
+  let precioCalc = 0;
+  if (esDestinoSalom || distMetros >= 4500) {
+    precioCalc = obtenerTarifaSalomActual();
+  } else {
+    precioCalc = calcularTarifaNirguaPorMetros(distMetros);
+  }
 
   viajeActual.precio = viajeActual.vehiculo === 'moto' ? precioCalc : 0;
 
@@ -2954,7 +3039,7 @@ function aplicarTarifaYBarraRuta(distMetros, duracionSegundos = 0) {
   const distTxt = distMetros >= 1000 ? `${km.toFixed(2)} km` : `${Math.round(distMetros)} m`;
   if (lblDist) lblDist.textContent = `${distTxt}${mins}`;
   if (lblMonto) lblMonto.textContent = viajeActual.precio > 0 ? formatearPrecioUSD(viajeActual.precio) : 'Por chofer';
-  if (lblBs) lblBs.textContent = viajeActual.precio > 0 ? formatearPrecioBs(viajeActual.precio) : '';
+  if (lblBs) lblBs.textContent = viajeActual.precio > 0 ? formatearPrecioBs(viajeActual.precio) : (tarifasTransporte.carro_mensaje || '');
   actualizarUIPreciosTransporte();
 }
 
@@ -3080,8 +3165,11 @@ function seleccionarCategoriaVehiculo(veh) {
     if (cMoto) cMoto.className = 'btn-tactil cursor-pointer relative rounded-2xl p-3 bg-white border border-slate-200 shadow-sm hover:border-slate-300 flex flex-col justify-between transition-all duration-200';
     if (rCarro) { rCarro.textContent = 'check_circle'; rCarro.className = 'material-symbols-outlined text-[20px] text-primary'; }
     if (rMoto) { rMoto.textContent = 'radio_button_unchecked'; rMoto.className = 'material-symbols-outlined text-[20px] text-slate-300'; }
-    viajeActual.precio = tarifasTransporte.carro_corto || 0;
-    viajeActual.clase = 'Carro Corto / Estándar';
+    viajeActual.precio = tarifasTransporte.carro_activo ? (tarifasTransporte.carro_corto || 0) : 0;
+    viajeActual.clase = 'Carro Flash';
+    if (!tarifasTransporte.carro_activo && tarifasTransporte.carro_mensaje) {
+      mostrarToast(tarifasTransporte.carro_mensaje, "Traslado en Carro", "info");
+    }
   }
   actualizarUIPreciosTransporte();
   if (viajeActual.destinoTexto) {
@@ -3094,7 +3182,13 @@ function seleccionarTarifaEspecifica(veh, key, nombreClase) {
   seleccionarCategoriaVehiculo(veh);
   viajeActual.tarifaKey = key;
   viajeActual.clase = nombreClase;
-  viajeActual.precio = tarifasTransporte[key] || 0;
+  if (veh === 'carro') {
+    viajeActual.precio = 0;
+  } else if (key === 'moto_salon' || key === 'moto_salon_dia' || key === 'moto_salon_noche') {
+    viajeActual.precio = obtenerTarifaSalomActual();
+  } else {
+    viajeActual.precio = tarifasTransporte[key] !== undefined ? Number(tarifasTransporte[key]) : tarifasTransporte.moto_corta;
+  }
   actualizarUIPreciosTransporte();
 }
 window.seleccionarTarifaEspecifica = seleccionarTarifaEspecifica;
@@ -3104,14 +3198,17 @@ function actualizarUIPreciosTransporte() {
   const ctaIcon = document.getElementById('cta-vehicle-icon');
   const ctaPrecio = document.getElementById('txt-precio-btn-viaje');
   const baseMoto = document.getElementById('lbl-precio-base-moto');
+  const baseCarro = document.getElementById('lbl-precio-base-carro');
   const valMC = document.getElementById('val-moto_corta');
   const valMM = document.getElementById('val-moto_media');
   const valMS = document.getElementById('val-moto_salon');
+  const tarifaSalomHoy = obtenerTarifaSalomActual();
 
   if (baseMoto) baseMoto.textContent = formatearPrecioUSD(tarifasTransporte.moto_corta);
+  if (baseCarro) baseCarro.textContent = 'Por chofer';
   if (valMC) valMC.textContent = formatearPrecioUSD(tarifasTransporte.moto_corta);
   if (valMM) valMM.textContent = formatearPrecioUSD(tarifasTransporte.moto_media);
-  if (valMS) valMS.textContent = formatearPrecioUSD(tarifasTransporte.moto_salon);
+  if (valMS) valMS.textContent = formatearPrecioUSD(tarifaSalomHoy);
 
   if (ctaTxt) ctaTxt.textContent = viajeActual.vehiculo === 'carro' ? 'Solicitar Carro Flash' : 'Solicitar Moto Flash';
   if (ctaIcon) ctaIcon.textContent = viajeActual.vehiculo === 'carro' ? 'directions_car' : 'two_wheeler';
@@ -3129,7 +3226,14 @@ function selectRoute(id, pMoto, pCarro, nombre, desc, lat, lng) {
   viajeActual.destinoLat = lat;
   viajeActual.destinoLng = lng;
   viajeActual.clase = `Ruta Rural: ${nombre}`;
-  viajeActual.precio = viajeActual.vehiculo === 'carro' ? pCarro : pMoto;
+  const esSalom = (id || '').toLowerCase().includes('salom') || (nombre || '').toLowerCase().includes('salom');
+  if (viajeActual.vehiculo === 'carro') {
+    viajeActual.precio = 0;
+  } else if (esSalom) {
+    viajeActual.precio = obtenerTarifaSalomActual();
+  } else {
+    viajeActual.precio = Number(pMoto) || tarifasTransporte.moto_corta;
+  }
   if (mapaTransporte && marcadorDestino) {
     marcadorDestino.setLatLng([lat, lng]);
     calcularCotizacionDesdeMapa();
