@@ -1699,8 +1699,8 @@ function actualizarTotales() {
 
   const totalFinal = esPagoTransporteDirecto ? (viajeActual.vehiculo === 'carro' ? 0 : (viajeActual.precio || 0.70)) : total;
 
-  if (chkUnits) chkUnits.textContent = `${cantTotal} unidad${cantTotal === 1 ? '' : 'es'}`;
-  if (chkSubLbl) chkSubLbl.textContent = `Subtotal Productos (${cantTotal})`;
+  if (chkUnits) chkUnits.textContent = `${cantTotal} artículo${cantTotal === 1 ? '' : 's'}`;
+  if (chkSubLbl) chkSubLbl.textContent = `Subtotal (${cantTotal} producto${cantTotal === 1 ? '' : 's'})`;
   if (chkSubVal) chkSubVal.textContent = formatearPrecioUSD(subtotal);
   if (chkDelVal) chkDelVal.textContent = deliveryGratis ? 'GRATIS ($0.00)' : formatearPrecioUSD(costoDelivery);
   if (chkTotal) chkTotal.textContent = formatearPrecioUSD(totalFinal);
@@ -1802,16 +1802,21 @@ window.volverAPaso1 = volverAPaso1;
 
 function renderizarResumenPaso2() {
   const cont = document.getElementById('resumen-lista-paso2');
+  const subTitulo = document.getElementById('subtitulo-paso-2');
   if (!cont) return;
 
   if (esPagoTransporteDirecto) {
+    if (subTitulo) subTitulo.textContent = 'Transporte • Nirgua';
     cont.innerHTML = `
-      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex items-center justify-between gap-2">
-        <div>
-          <p class="text-xs font-extrabold text-[#0B1E36]">${viajeActual.vehiculo === 'carro' ? 'Carro Flash' : 'Moto Flash'} • ${viajeActual.clase}</p>
-          <p class="text-[11px] text-slate-500 mt-0.5">Destino: ${viajeActual.destinoTexto || 'Nirgua'}</p>
+      <div class="flex items-center gap-3 py-2">
+        <div class="w-14 h-14 rounded-xl bg-[#F8F9FD] border border-[#EAEFF7] flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-2xl text-[#FF4B3A]">${viajeActual.vehiculo === 'carro' ? 'directions_car' : 'two_wheeler'}</span>
         </div>
-        <span class="text-sm font-black text-[#FF4B3A]">${viajeActual.precio > 0 ? formatearPrecioUSD(viajeActual.precio) : 'Por chofer'}</span>
+        <div class="flex-1 min-w-0">
+          <h3 class="text-sm font-bold text-[#111827] truncate">${viajeActual.vehiculo === 'carro' ? 'Carro Flash' : 'Moto Flash'} • ${viajeActual.clase}</h3>
+          <p class="text-[11px] font-medium text-[#64748B] truncate">Destino: ${viajeActual.destinoTexto || 'Nirgua'}</p>
+          <span class="text-sm font-extrabold text-[#0B1B3D] mt-1 inline-block">${viajeActual.precio > 0 ? formatearPrecioUSD(viajeActual.precio) : 'Por chofer'}</span>
+        </div>
       </div>
       ${viajeActual.vehiculo === 'carro' && tarifasTransporte.carro_mensaje ? `<p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5 mt-2 font-medium">${tarifasTransporte.carro_mensaje}</p>` : ''}
     `;
@@ -1819,15 +1824,40 @@ function renderizarResumenPaso2() {
   }
 
   const items = Object.values(carrito);
+  if (subTitulo) {
+    const catMap = { viveres: 'Víveres', bebidas: 'Bebidas', comida: 'Comida Rápida', farmacia: 'Farmacia', carnes: 'Carnicería', charcuteria: 'Charcutería', panaderia: 'Panadería', verduras: 'Verduras', limpieza: 'Limpieza', ferreteria: 'Ferretería' };
+    const catNombre = items.length ? (catMap[items[0].categoria] || 'Pedidos Flash') : 'Pedidos Flash';
+    subTitulo.textContent = `${catNombre} • Nirgua`;
+  }
+
+  if (!items.length) {
+    cont.innerHTML = `<div class="py-6 text-center text-xs font-medium text-[#64748B]">No hay productos en tu carrito todavía.</div>`;
+    return;
+  }
+
   cont.innerHTML = items.map(it => {
-    const monto = (parseFloat(it.precioBase) || 0) * it.cantidad;
+    const unit = parseFloat(it.precioBase) || 0;
+    const monto = unit * it.cantidad;
+    const catEtiqueta = (it.categoria || 'Producto').toUpperCase();
     return `
-      <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="text-xs font-black text-[#FF4B3A] bg-[#FF4B3A]/10 px-2 py-0.5 rounded-lg">${it.cantidad}x</span>
-          <span class="text-xs font-bold text-slate-800 truncate">${it.nombre}</span>
+      <div class="flex items-center gap-3 py-3 first:pt-1 last:pb-1">
+        <img alt="${it.nombre}" class="w-16 h-16 rounded-xl object-cover bg-[#F8F9FD] border border-[#EAEFF7] shrink-0" src="${it.imagen || 'img/logo.jfif'}" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        <div class="flex-1 min-w-0">
+          <h3 class="text-sm font-bold text-[#111827] truncate">${it.nombre}</h3>
+          <p class="text-[11px] font-medium text-[#64748B] truncate">${catEtiqueta} • ${unit > 0 ? formatearPrecioUSD(unit) + ' c/u' : 'Precio factura'}</p>
+          <div class="flex items-baseline gap-1.5 mt-1">
+            <span class="text-sm font-extrabold text-[#0B1B3D]">${monto > 0 ? formatearPrecioUSD(monto) : 'Factura'}</span>
+          </div>
         </div>
-        <span class="text-xs font-extrabold text-[#0B1E36] shrink-0">${monto > 0 ? formatearPrecioUSD(monto) : 'Factura'}</span>
+        <div class="flex items-center bg-[#F8F9FD] border border-[#EAEFF7] rounded-xl p-0.5 shrink-0">
+          <button onclick="cambiarCantidadCarrito('${it.id}', -1)" aria-label="Disminuir" class="btn-tactil w-8 h-8 flex items-center justify-center rounded-lg text-[#64748B] hover:text-[#FF4B3A] hover:bg-white active:scale-90 transition-all" type="button">
+            <span class="material-symbols-outlined text-[18px]">remove</span>
+          </button>
+          <span class="w-6 text-center text-xs font-extrabold text-[#111827]">${it.cantidad}</span>
+          <button onclick="cambiarCantidadCarrito('${it.id}', 1)" aria-label="Aumentar" class="btn-tactil w-8 h-8 flex items-center justify-center rounded-lg text-[#FF4B3A] hover:bg-white active:scale-90 transition-all" type="button">
+            <span class="material-symbols-outlined text-[18px]">add</span>
+          </button>
+        </div>
       </div>
     `;
   }).join('');
@@ -1884,11 +1914,15 @@ function seleccionarMetodoPago(metodo) {
   };
 
   Object.keys(btns).forEach(k => {
-    if (btns[k]) btns[k].className = 'btn-tactil bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center justify-center gap-1 text-center';
+    if (btns[k]) {
+      btns[k].className = 'payment-option btn-tactil flex items-center gap-2.5 p-3 rounded-xl border border-[#EAEFF7] bg-[#F8F9FD] text-left transition-all active:scale-[0.98]';
+    }
     if (cajas[k]) cajas[k].classList.add('hidden');
   });
 
-  if (btns[metodo]) btns[metodo].className = 'btn-tactil bg-white p-2 rounded-xl border-2 border-[#0B1E36] flex flex-col items-center justify-center gap-1 text-center shadow-sm';
+  if (btns[metodo]) {
+    btns[metodo].className = 'payment-option btn-tactil flex items-center gap-2.5 p-3 rounded-xl border-2 border-[#0B1B3D] bg-[#0B1B3D]/[0.03] text-left transition-all active:scale-[0.98]';
+  }
   if (cajas[metodo]) cajas[metodo].classList.remove('hidden');
 
   const nombres = {
@@ -1913,6 +1947,19 @@ function copiarDatosPagoMovil(banco) {
     : '0102 04262566854 12286636';
   if (navigator.clipboard) {
     navigator.clipboard.writeText(texto).catch(() => {});
+  }
+  const btn = document.getElementById(banco === 'provincial' ? 'btn-copy-provincial' : 'btn-copy-venezuela');
+  if (btn) {
+    const label = btn.querySelector('span:last-child');
+    if (label && label.textContent !== 'Copiado') {
+      const orig = label.textContent;
+      label.textContent = 'Copiado';
+      btn.classList.add('text-emerald-700', 'border-emerald-200', 'bg-emerald-50');
+      setTimeout(() => {
+        label.textContent = orig;
+        btn.classList.remove('text-emerald-700', 'border-emerald-200', 'bg-emerald-50');
+      }, 1500);
+    }
   }
   mostrarToast(`Datos de ${banco === 'provincial' ? 'Provincial' : 'Venezuela'} copiados`, "Copiado", "success");
 }

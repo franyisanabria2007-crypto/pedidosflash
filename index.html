@@ -15,10 +15,6 @@
   <!-- Phosphor Icons -->
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
-  <!-- Preconexión rápida a Firebase -->
-  <link rel="preconnect" href="https://pedidosflash-c7bb7-default-rtdb.firebaseio.com" crossorigin>
-  <link rel="dns-prefetch" href="https://pedidosflash-c7bb7-default-rtdb.firebaseio.com">
-
   <!-- Leaflet CSS y JS (Diferido para no bloquear el Login) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
@@ -30,12 +26,8 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 
   <!-- Preconexión y SDK Oficial de PocketBase -->
-  <link rel="preconnect" href="http://5.83.145.241:20421" crossorigin>
+  <link rel="preconnect" href="https://tiny-math-29ef.27nirgua.workers.dev" crossorigin>
   <script src="https://cdn.jsdelivr.net/npm/pocketbase@0.25.2/dist/pocketbase.umd.js"></script>
-
-  <!-- Firebase SDKs -->
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 
   <!-- Google Fonts: Plus Jakarta Sans & Material Symbols Outlined -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -818,7 +810,7 @@
                 <img src="img/comidarap.png" decoding="async" alt="Comida Rápida" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
               </div>
               <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Comida Rápida</h2>
+                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Comida Rápida, Almuerzos y Más</h2>
               </div>
             </button>
 
@@ -994,6 +986,16 @@
                 </button>
               </div>
               <div id="grid-locales-comerciales" class="w-full overflow-x-auto no-scrollbar -mx-4 px-4 flex gap-3 py-1"></div>
+              <div class="mt-2 bg-amber-50 border border-amber-200/80 rounded-2xl p-3 flex items-center justify-between gap-2.5">
+                <div class="text-[11px] leading-snug text-slate-700">
+                  <p class="font-extrabold text-[#0B1B3D]">¿Quieres pedir de otro restaurante?</p>
+                  <p class="text-slate-600">Indica qué deseas comer y tu presupuesto para que un chofer te asigne el precio.</p>
+                </div>
+                <button type="button" onclick="abrirModalPersonalizado()" class="btn-tactil shrink-0 px-3 py-1.5 rounded-xl bg-[#FF4B3A] text-white text-[11px] font-extrabold shadow-xs">
+                  Pedir ahora
+                </button>
+              </div>
+
             </div>
 
             <!-- Platos Populares / Resultados en Comida Rápida -->
@@ -1361,54 +1363,25 @@
 
             <!-- PANEL A: MODO URBANO / INTERURBANO -->
             <div id="transporte-panel-urbano" class="flex flex-col gap-3">
-              <!-- 1. Tarjeta de Ruta: Origen (GPS / Texto) y Destino (Texto directo / Mapa) -->
-              <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-extrabold uppercase tracking-wider text-on-surface flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-[16px] text-primary">route</span>
-                    <span>Ruta de Viaje</span>
-                  </span>
-                  <div class="flex items-center gap-2">
+              <!-- 1. Selección Directa en el Mapa (Sin escribir dirección) -->
+              <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-primary shrink-0">pin_drop</span>
+                    <span id="instruccion-mapa" class="text-xs font-bold text-on-surface truncate">Activa tu GPS y toca en el mapa a dónde vas</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" onclick="usarGpsActualComoOrigen()" class="btn-tactil px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-extrabold flex items-center gap-1 shadow-xs">
                       <span class="material-symbols-outlined text-[13px]">my_location</span>
-                      <span id="lbl-transporte-gps-rapido">Activar GPS</span>
+                      <span id="lbl-transporte-gps-rapido">GPS</span>
                     </button>
-                    <button type="button" onclick="reiniciarPuntosRuta()" class="text-[11px] text-secondary hover:text-primary font-bold">Limpiar</button>
+                    <button type="button" id="btn-tocar-origen-mapa" onclick="activarSeleccionOrigenEnMapa()" class="btn-tactil text-[10px] text-emerald-700 font-bold bg-emerald-500/10 px-2 py-1 rounded-lg border border-emerald-500/20">📍 Salida</button>
+                    <button type="button" onclick="reiniciarPuntosRuta()" class="text-[11px] text-secondary hover:text-primary font-bold px-1">Limpiar</button>
                   </div>
                 </div>
-
-                <div class="flex items-stretch gap-2.5">
-                  <div class="flex flex-col items-center justify-between py-2.5 shrink-0">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100"></span>
-                    <span class="w-0.5 flex-1 bg-slate-200 my-1"></span>
-                    <span class="w-2.5 h-2.5 rounded-full bg-primary ring-2 ring-red-100"></span>
-                  </div>
-
-                  <div class="flex-1 space-y-2 min-w-0">
-                    <!-- Origen -->
-                    <div class="relative">
-                      <div class="flex items-center bg-surface-container-low rounded-xl px-2.5 py-1.5 border border-slate-200/80 focus-within:border-emerald-500">
-                        <input id="inputBuscadorOrigen" type="text" oninput="manejarInputDireccionTransporte('origen')" onblur="setTimeout(() => ocultarSugerenciasDireccion('sugerencias-origen-transporte'), 200)" placeholder="Salida (activa GPS o escribe)" class="w-full bg-transparent border-0 p-0 text-xs font-bold text-on-surface placeholder:text-secondary/60 focus:ring-0 focus:outline-none">
-                        <button type="button" id="btn-tocar-origen-mapa" onclick="activarSeleccionOrigenEnMapa()" class="btn-tactil text-[10px] text-emerald-700 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-lg shrink-0 ml-1">📍 Mapa</button>
-                      </div>
-                      <div id="sugerencias-origen-transporte" class="hidden absolute left-0 right-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-slate-200 z-50 max-h-44 overflow-y-auto"></div>
-                    </div>
-
-                    <!-- Destino -->
-                    <div class="relative">
-                      <div class="flex items-center bg-surface-container-low rounded-xl px-2.5 py-1.5 border border-slate-200/80 focus-within:border-primary">
-                        <input id="inputBuscadorDestino" type="text" oninput="manejarInputDireccionTransporte('destino')" onblur="setTimeout(() => { ocultarSugerenciasDireccion('sugerencias-destino-transporte'); usarTextoDirectoTransporte('destino'); }, 200)" placeholder="Destino (ej. Cabuy, Nirgua)" class="w-full bg-transparent border-0 p-0 text-xs font-bold text-on-surface placeholder:text-secondary/60 focus:ring-0 focus:outline-none">
-                        <button type="button" onclick="buscarPuntoDestinoPorTexto()" class="btn-tactil text-[10px] text-primary font-bold bg-primary/10 px-2 py-0.5 rounded-lg shrink-0 ml-1">Fijar</button>
-                      </div>
-                      <div id="sugerencias-destino-transporte" class="hidden absolute left-0 right-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-slate-200 z-50 max-h-44 overflow-y-auto"></div>
-                    </div>
-                  </div>
-                </div>
-
                 <div class="hidden">
                   <span id="transporte-recap-origen"></span>
                   <span id="transporte-recap-destino"></span>
-                  <span id="instruccion-mapa"></span>
                 </div>
               </div>
 
@@ -1471,7 +1444,7 @@
                   </div>
                   <div class="pt-2 border-t border-slate-100 mt-2">
                     <div class="flex items-baseline justify-between gap-1">
-                      <span id="lbl-precio-base-carro" class="text-base font-black text-on-surface">$4.00</span>
+                      <span id="lbl-precio-base-carro" class="text-xs font-black text-primary">Precio por chofer</span>
                       <span id="bs-base-carro" class="text-[11px] font-bold text-secondary">Bs. 152,00</span>
                     </div>
                     <p id="sub-desc-carro" class="text-[9.5px] text-secondary mt-0.5 truncate">Confort urbano / sectores</p>
@@ -1507,12 +1480,12 @@
                   <div id="opciones-tarifa-carro" class="grid grid-cols-2 gap-2">
                     <button type="button" onclick="seleccionarTarifaEspecifica('carro', 'carro_corto', 'Carro Corto / Estándar')" id="btn-tarifa-carro_corto" class="btn-tarifa-unidad btn-tactil p-2.5 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
                       <span class="text-[10px] font-bold leading-tight">Carro Corto / Estándar</span>
-                      <span id="val-carro_corto" class="text-xs font-black text-on-surface">$4.00</span>
+                      <span id="val-carro_corto" class="text-[11px] font-black text-primary">Por chofer</span>
                       <span id="bs-carro_corto" class="text-[9px] text-secondary font-medium"></span>
                     </button>
                     <button type="button" onclick="seleccionarTarifaEspecifica('carro', 'carro_salon', 'Carro Salón / Extensa')" id="btn-tarifa-carro_salon" class="btn-tarifa-unidad btn-tactil p-2.5 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
                       <span class="text-[10px] font-bold leading-tight">Carro Salón / Extensa</span>
-                      <span id="val-carro_salon" class="text-xs font-black text-on-surface">$8.00</span>
+                      <span id="val-carro_salon" class="text-[11px] font-black text-primary">Por chofer</span>
                       <span id="bs-carro_salon" class="text-[9px] text-secondary font-medium"></span>
                     </button>
                   </div>
@@ -1596,125 +1569,8 @@
                         <span class="text-[9px] text-secondary">Hasta 4 p.</span>
                       </div>
                       <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$7.50</span>
+                        <span class="text-xs font-black text-primary">Por chofer</span>
                         <span id="bs-salom-carro" class="text-[11px] font-semibold text-secondary">Bs. 285,00</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- RUTA 2: HATO VIEJO -->
-                <div id="route-card-hatoviejo" onclick="selectRoute('hatoviejo', 3.50, 6.00, 'Hato Viejo', '9 km • ~14 min', 10.1190, -68.5220)" class="route-card rounded-2xl p-3.5 bg-white border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all cursor-pointer relative">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-10 h-10 rounded-xl bg-slate-100 text-secondary flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-[22px]">holiday_village</span>
-                      </div>
-                      <div>
-                        <h3 class="text-sm font-extrabold text-on-surface">Ruta Hato Viejo</h3>
-                        <p class="text-[11px] text-secondary flex items-center gap-1 mt-0.5">
-                          <span class="material-symbols-outlined text-[13px] text-slate-400">distance</span>
-                          <span>9 km • ~14 min desde Nirgua</span>
-                        </p>
-                      </div>
-                    </div>
-                    <span id="check-hatoviejo" class="material-symbols-outlined text-[22px] text-slate-300">radio_button_unchecked</span>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
-                    <div id="box-hatoviejo-moto" onclick="event.stopPropagation(); setModeAndSelect('moto', 'hatoviejo', 3.50, 6.00, 'Hato Viejo', '9 km • ~14 min', 10.1190, -68.5220)" class="moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">two_wheeler</span> Moto Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$3.50</span>
-                        <span id="bs-hatoviejo-moto" class="text-[11px] font-bold text-secondary">Bs. 133,00</span>
-                      </div>
-                    </div>
-                    <div id="box-hatoviejo-carro" onclick="event.stopPropagation(); setModeAndSelect('carro', 'hatoviejo', 3.50, 6.00, 'Hato Viejo', '9 km • ~14 min', 10.1190, -68.5220)" class="carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">directions_car</span> Carro Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$6.00</span>
-                        <span id="bs-hatoviejo-carro" class="text-[11px] font-semibold text-secondary">Bs. 228,00</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- RUTA 3: TEMERLA -->
-                <div id="route-card-temerla" onclick="selectRoute('temerla', 2.50, 4.50, 'Temerla', '6.5 km • ~10 min', 10.1650, -68.5150)" class="route-card rounded-2xl p-3.5 bg-white border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all cursor-pointer relative">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-10 h-10 rounded-xl bg-slate-100 text-secondary flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-[22px]">cabin</span>
-                      </div>
-                      <div>
-                        <h3 class="text-sm font-extrabold text-on-surface">Ruta Temerla</h3>
-                        <p class="text-[11px] text-secondary flex items-center gap-1 mt-0.5">
-                          <span class="material-symbols-outlined text-[13px] text-slate-400">distance</span>
-                          <span>6.5 km • ~10 min desde Nirgua</span>
-                        </p>
-                      </div>
-                    </div>
-                    <span id="check-temerla" class="material-symbols-outlined text-[22px] text-slate-300">radio_button_unchecked</span>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
-                    <div id="box-temerla-moto" onclick="event.stopPropagation(); setModeAndSelect('moto', 'temerla', 2.50, 4.50, 'Temerla', '6.5 km • ~10 min', 10.1650, -68.5150)" class="moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">two_wheeler</span> Moto Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$2.50</span>
-                        <span id="bs-temerla-moto" class="text-[11px] font-bold text-secondary">Bs. 95,00</span>
-                      </div>
-                    </div>
-                    <div id="box-temerla-carro" onclick="event.stopPropagation(); setModeAndSelect('carro', 'temerla', 2.50, 4.50, 'Temerla', '6.5 km • ~10 min', 10.1650, -68.5150)" class="carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">directions_car</span> Carro Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$4.50</span>
-                        <span id="bs-temerla-carro" class="text-[11px] font-semibold text-secondary">Bs. 171,00</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- RUTA 4: EL COROZO / LA CHAPA -->
-                <div id="route-card-corozo" onclick="selectRoute('corozo', 2.00, 3.50, 'El Corozo / La Chapa', '4.5 km • ~8 min', 10.1320, -68.5450)" class="route-card rounded-2xl p-3.5 bg-white border border-slate-200/90 shadow-sm hover:border-slate-300 transition-all cursor-pointer relative">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2.5">
-                      <div class="w-10 h-10 rounded-xl bg-slate-100 text-secondary flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-[22px]">nature_people</span>
-                      </div>
-                      <div>
-                        <h3 class="text-sm font-extrabold text-on-surface">El Corozo / La Chapa</h3>
-                        <p class="text-[11px] text-secondary flex items-center gap-1 mt-0.5">
-                          <span class="material-symbols-outlined text-[13px] text-slate-400">distance</span>
-                          <span>4.5 km • ~8 min</span>
-                        </p>
-                      </div>
-                    </div>
-                    <span id="check-corozo" class="material-symbols-outlined text-[22px] text-slate-300">radio_button_unchecked</span>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
-                    <div id="box-corozo-moto" onclick="event.stopPropagation(); setModeAndSelect('moto', 'corozo', 2.00, 3.50, 'El Corozo / La Chapa', '4.5 km • ~8 min', 10.1320, -68.5450)" class="moto-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">two_wheeler</span> Moto Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$2.00</span>
-                        <span id="bs-corozo-moto" class="text-[11px] font-bold text-secondary">Bs. 76,00</span>
-                      </div>
-                    </div>
-                    <div id="box-corozo-carro" onclick="event.stopPropagation(); setModeAndSelect('carro', 'corozo', 2.00, 3.50, 'El Corozo / La Chapa', '4.5 km • ~8 min', 10.1320, -68.5450)" class="carro-box p-2 rounded-xl border border-slate-200 bg-surface-container-low flex flex-col justify-between transition-all">
-                      <span class="text-[11px] font-semibold text-secondary flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[14px]">directions_car</span> Carro Flash
-                      </span>
-                      <div class="mt-1 flex items-baseline justify-between">
-                        <span class="text-base font-black text-on-surface">$3.50</span>
-                        <span id="bs-corozo-carro" class="text-[11px] font-semibold text-secondary">Bs. 133,00</span>
                       </div>
                     </div>
                   </div>
@@ -1727,8 +1583,8 @@
                       <span class="material-symbols-outlined text-[19px]">help</span>
                     </div>
                     <div>
-                      <h3 class="text-xs font-extrabold text-on-surface">La Lagunita / San Vicente / Otros</h3>
-                      <p class="text-[10.5px] text-secondary">Buscar más caseríos o cotizar otra zona</p>
+                      <h3 class="text-xs font-extrabold text-on-surface">Otros destinos fuera de Nirgua</h3>
+                      <p class="text-[10.5px] text-secondary">El chofer asigna el precio según distancia y vehículo</p>
                     </div>
                   </div>
                   <span class="px-2.5 py-1 bg-surface-container-low text-primary font-bold text-xs rounded-lg flex items-center gap-0.5 shrink-0">
@@ -2207,37 +2063,38 @@
       </div>
     </div>
 
-    <!-- ================= PASO 2: MI CARRITO & CHECKOUT (VIBRANT SPEED) ================= -->
-    <div id="paso-datos" class="flex-1 flex flex-col overflow-hidden bg-[#F8F9FD] text-[#111827] hidden z-20">
-      <!-- Header Curvo Navy -->
-      <header class="relative bg-[#0B1E36] text-white pt-2.5 overflow-hidden pb-12 shrink-0 safe-top" data-purpose="curved-navy-header">
-        <div class="absolute -top-16 -right-16 w-56 h-56 bg-[#FF4B3A]/20 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute top-20 -left-12 w-48 h-48 bg-blue-500/15 rounded-full blur-2xl pointer-events-none"></div>
-
-        <div class="relative z-10 flex items-center justify-between px-4 py-2">
-          <div class="flex items-center justify-between w-full">
-            <div class="flex items-center gap-3">
-              <button onclick="volverAPaso1()" aria-label="Volver atrás" class="btn-tactil w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-all" type="button">
-                <span class="material-symbols-outlined text-xl">arrow_back_ios_new</span>
-              </button>
-              <h1 id="titulo-paso-2" class="text-lg font-bold text-white tracking-tight leading-none">Mi Carrito</h1>
+    <!-- ================= PASO 2: MI CARRITO & CHECKOUT (DISEÑO CURVO EN S + CONTRA ENTREGA) ================= -->
+    <div id="paso-datos" class="flex-1 flex flex-col overflow-hidden bg-[#F8F9FD] text-[#111827] hidden z-20 relative">
+      <!-- Cabecera Azul Marino (#0B1B3D) -->
+      <header class="relative bg-[#0B1B3D] text-white pt-4 pb-12 overflow-hidden shrink-0 safe-top" data-purpose="curved-navy-header">
+        <div class="relative z-10 flex items-center justify-between px-4 py-1 gap-2" data-purpose="top-navigation-bar">
+          <div class="flex items-center gap-3 min-w-0">
+            <button id="back-btn" onclick="volverAPaso1()" aria-label="Volver atrás" class="btn-tactil w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white active:scale-95 transition-all shrink-0" type="button">
+              <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+            </button>
+            <div class="min-w-0">
+              <h1 id="titulo-paso-2" class="text-lg font-extrabold text-white tracking-tight leading-snug truncate">Mi Carrito</h1>
+              <p id="subtitulo-paso-2" class="text-[11px] font-medium text-white/75 leading-snug truncate">Pedidos Flash • Nirgua</p>
             </div>
-            <button id="btn-vaciar-carrito" onclick="vaciarCarrito()" class="btn-tactil text-xs font-bold text-white/85 hover:text-white transition-colors py-1.5 px-3 rounded-lg bg-white/10 hover:bg-white/20" type="button">Vaciar</button>
           </div>
+          <button id="btn-vaciar-carrito" onclick="vaciarCarrito()" class="btn-tactil text-xs font-bold text-white/90 hover:text-white bg-white/10 hover:bg-white/20 px-3.5 py-1.5 rounded-full active:scale-95 transition-all shrink-0" type="button">
+            Vaciar
+          </button>
         </div>
 
-        <div class="absolute -bottom-1 left-0 right-0 w-full overflow-hidden leading-none pointer-events-none z-0">
-          <svg aria-hidden="true" class="relative block w-full h-11 text-[#F8F9FD]" fill="currentColor" preserveAspectRatio="none" viewBox="0 0 375 48">
-            <path d="M0,0 C120,40 240,-15 375,25 L375,48 L0,48 Z"></path>
+        <!-- Silueta curva en 'S' limpia -->
+        <div class="absolute bottom-0 left-0 right-0 w-full overflow-hidden leading-none pointer-events-none" data-purpose="s-curve-divider">
+          <svg aria-hidden="true" class="block w-full h-9 text-[#F8F9FD]" fill="currentColor" preserveAspectRatio="none" viewBox="0 0 375 36">
+            <path d="M0,12 C110,36 250,-6 375,18 L375,36 L0,36 Z"></path>
           </svg>
         </div>
       </header>
 
-      <!-- Contenido Scrolleable -->
-      <main class="flex-1 px-4 space-y-4 relative z-20 -mt-5 overflow-y-auto no-scrollbar pb-10">
+      <!-- Contenido Principal Scrolleable -->
+      <main class="flex-1 px-4 space-y-4 relative z-20 -mt-3 overflow-y-auto no-scrollbar pb-32">
 
-        <!-- Tarjeta Progreso Envío Gratis -->
-        <div id="checkout-promo-envio" class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 text-white p-4 shadow-subtle-card">
+        <!-- 1. Tarjeta Progreso Envío Gratis -->
+        <div id="checkout-promo-envio" class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 text-white p-4 shadow-[0_2px_12px_rgba(11,27,61,0.06)]">
           <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
           <div class="relative z-10 space-y-3">
             <div class="flex items-center justify-between gap-2.5">
@@ -2248,7 +2105,7 @@
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="text-sm font-black tracking-tight leading-snug">Envío GRATIS</span>
-                    <span id="checkout-promo-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-300 text-slate-900 leading-tight shadow-sm">Faltan 21</span>
+                    <span id="checkout-promo-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-300 text-slate-900 leading-tight shadow-sm">Faltan 20</span>
                   </div>
                   <p id="checkout-promo-sub" class="text-[11px] text-emerald-50 font-medium truncate mt-0.5">Agrega productos para envío gratis</p>
                 </div>
@@ -2265,7 +2122,7 @@
               <div class="flex items-center justify-between gap-2 pt-1 border-t border-white/10 text-[10px] text-emerald-100 font-medium">
                 <div class="flex items-center gap-1">
                   <span class="material-symbols-outlined text-xs text-amber-300">savings</span>
-                  <span>Desbloquea con más de 20 productos</span>
+                  <span>Desbloquea con 20 o más productos</span>
                 </div>
                 <span class="bg-white/20 text-white font-extrabold px-2 py-0.5 rounded-full text-[10px] shadow-sm shrink-0">Ahorras $1.00</span>
               </div>
@@ -2273,61 +2130,61 @@
           </div>
         </div>
 
-        <!-- Lista de Productos en Carrito -->
-        <section class="bg-white rounded-2xl p-4 shadow-subtle-card space-y-3 border border-[#EEF2F6]">
-          <div class="flex items-center justify-between pb-1">
-            <span id="titulo-resumen-paso2" class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Tus Productos</span>
-            <span id="checkout-cant-unidades" class="text-xs font-bold text-slate-500">0 unidades</span>
+        <!-- 2. Lista de Productos -->
+        <section class="bg-white rounded-2xl p-4 border border-[#EAEFF7] shadow-[0_2px_12px_rgba(11,27,61,0.04)] space-y-3.5" data-purpose="cart-items-list">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="titulo-resumen-paso2" class="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">Tus Productos</h2>
+            <span id="checkout-cant-unidades" class="text-xs font-bold text-[#0B1B3D] bg-[#F8F9FD] px-3 py-1 rounded-full border border-[#EAEFF7] whitespace-nowrap">0 artículos</span>
           </div>
 
-          <div id="resumen-lista-paso2" class="space-y-2.5"></div>
+          <div id="resumen-lista-paso2" class="divide-y divide-[#EAEFF7]"></div>
 
-          <button id="btn-agregar-mas-super" onclick="volverAPaso1()" class="btn-tactil w-full py-2.5 bg-slate-100/80 hover:bg-slate-100 text-[#0B1E36] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all" type="button">
-            <span class="material-symbols-outlined text-base text-[#FF4B3A]">add_circle</span>
-            Agregar más productos del Súper
+          <button id="btn-agregar-mas-super" onclick="volverAPaso1()" class="btn-tactil w-full py-2.5 bg-[#F8F9FD] hover:bg-[#EAEFF7]/60 border border-[#EAEFF7] text-[#0B1B3D] font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 active:scale-[0.99] transition-all" type="button">
+            <span class="material-symbols-outlined text-[18px] text-[#FF4B3A]">add_circle</span>
+            <span>Agregar más productos del Súper</span>
           </button>
         </section>
 
-        <!-- Tarjeta Entregar En / Datos de Entrega -->
-        <section class="bg-white rounded-2xl p-4 shadow-subtle-card space-y-3 border border-[#EEF2F6]">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2 min-w-0">
-              <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">location_on</span>
+        <!-- 3. Dirección de Entrega -->
+        <section class="bg-white rounded-2xl p-4 border border-[#EAEFF7] shadow-[0_2px_12px_rgba(11,27,61,0.04)] space-y-3" data-purpose="delivery-address-section">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-[#0B1B3D]/5 text-[#0B1B3D] flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">location_on</span>
               </div>
               <div class="min-w-0">
-                <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400 block">Entregar en</span>
-                <p id="checkout-resumen-direccion" class="text-xs font-black text-slate-900 truncate max-w-[200px]">Ingresa tu dirección de entrega</p>
+                <span class="text-[10px] font-extrabold tracking-wider uppercase text-[#64748B] block">Entregar en</span>
+                <p id="checkout-resumen-direccion" class="text-xs font-extrabold text-[#111827] truncate max-w-[195px]">Ingresa tu dirección de entrega</p>
               </div>
             </div>
-            <button onclick="toggleEditorEntrega()" class="btn-tactil text-xs font-extrabold text-[#FF4B3A] bg-[#FF4B3A]/10 px-2.5 py-1.5 rounded-lg shrink-0" type="button">
+            <button onclick="toggleEditorEntrega()" class="btn-tactil text-xs font-extrabold text-[#FF4B3A] bg-[#FF4B3A]/10 hover:bg-[#FF4B3A]/15 px-3 py-1.5 rounded-xl shrink-0 transition-all" type="button">
               Cambiar
             </button>
           </div>
 
-          <div class="bg-slate-50 rounded-xl p-3 space-y-1.5 text-xs">
-            <div class="flex items-center gap-2 text-slate-600">
-              <span class="material-symbols-outlined text-sm text-slate-400">person</span>
-              <span id="checkout-resumen-cliente" class="font-medium text-slate-700 truncate">Completa tu nombre y teléfono</span>
+          <div class="bg-[#F8F9FD] border border-[#EAEFF7] rounded-xl p-3 space-y-1.5 text-xs">
+            <div class="flex items-center gap-2 text-[#64748B]">
+              <span class="material-symbols-outlined text-[16px] text-[#0B1B3D]">person</span>
+              <span id="checkout-resumen-cliente" class="font-semibold text-[#111827] truncate">Completa tu nombre y teléfono</span>
             </div>
             <div class="flex items-center justify-between pt-0.5">
-              <div class="flex items-center gap-1.5 text-slate-600">
-                <span class="material-symbols-outlined text-sm text-[#FF4B3A]">schedule</span>
-                <span class="font-semibold text-slate-700">Entrega Flash en moto</span>
+              <div class="flex items-center gap-1.5 text-[#64748B]">
+                <span class="material-symbols-outlined text-[16px] text-[#FF4B3A]">two_wheeler</span>
+                <span class="font-semibold text-[#111827]">Entrega Flash en moto</span>
               </div>
-              <span id="checkout-gps-estado-pill" class="text-[10px] font-bold text-slate-400">GPS opcional</span>
+              <span id="checkout-gps-estado-pill" class="text-[10px] font-bold text-[#64748B]">GPS opcional</span>
             </div>
           </div>
 
           <!-- Formulario editable de datos de entrega -->
-          <div id="editor-entrega-checkout" class="space-y-2.5 pt-2 border-t border-slate-100 hidden">
+          <div id="editor-entrega-checkout" class="space-y-2.5 pt-2 border-t border-[#EAEFF7] hidden">
             <div>
-              <label class="block text-[10px] text-slate-500 font-extrabold uppercase mb-1">¿Para quién es el pedido?</label>
+              <label class="block text-[10px] text-[#64748B] font-extrabold uppercase mb-1">¿Para quién es el pedido?</label>
               <div class="grid grid-cols-2 gap-2">
-                <button type="button" onclick="seleccionarBeneficiario('mio')" id="btn-beneficiario-mio" class="btn-tactil p-2 rounded-xl border-2 border-[#0B1E36] bg-[#0B1E36] text-white text-xs font-bold">
+                <button type="button" onclick="seleccionarBeneficiario('mio')" id="btn-beneficiario-mio" class="btn-tactil p-2 rounded-xl border-2 border-[#0B1B3D] bg-[#0B1B3D] text-white text-xs font-bold">
                   🙋 Es para mí
                 </button>
-                <button type="button" onclick="seleccionarBeneficiario('tercero')" id="btn-beneficiario-tercero" class="btn-tactil p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold">
+                <button type="button" onclick="seleccionarBeneficiario('tercero')" id="btn-beneficiario-tercero" class="btn-tactil p-2 rounded-xl border border-[#EAEFF7] bg-[#F8F9FD] text-[#64748B] text-xs font-bold">
                   👥 Otra persona
                 </button>
               </div>
@@ -2336,27 +2193,27 @@
 
             <div id="contenedor-tercero" class="hidden">
               <label class="block text-[10px] text-[#FF4B3A] font-extrabold uppercase mb-1">Nombre y Teléfono de quien recibe</label>
-              <input type="text" id="nombreTercero" placeholder="Ej: María Pérez (0412-1234567)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#FF4B3A]">
+              <input type="text" id="nombreTercero" placeholder="Ej: María Pérez (0412-1234567)" class="w-full p-2.5 bg-[#F8F9FD] border border-[#EAEFF7] rounded-xl text-xs text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#FF4B3A]">
             </div>
 
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-[10px] text-slate-500 font-extrabold uppercase mb-1">Tu Nombre</label>
-                <input type="text" id="nombreCliente" oninput="sincronizarResumenEntrega()" placeholder="Ej: Carlos" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#FF4B3A]">
+                <label class="block text-[10px] text-[#64748B] font-extrabold uppercase mb-1">Tu Nombre</label>
+                <input type="text" id="nombreCliente" oninput="sincronizarResumenEntrega()" placeholder="Ej: Carlos" class="w-full p-2.5 bg-[#F8F9FD] border border-[#EAEFF7] rounded-xl text-xs font-semibold text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#FF4B3A]">
               </div>
               <div>
-                <label class="block text-[10px] text-slate-500 font-extrabold uppercase mb-1">Tu Teléfono</label>
-                <input type="tel" id="telefonoCliente" oninput="sincronizarResumenEntrega()" placeholder="Ej: 04121234567" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#FF4B3A]">
+                <label class="block text-[10px] text-[#64748B] font-extrabold uppercase mb-1">Tu Teléfono</label>
+                <input type="tel" id="telefonoCliente" oninput="sincronizarResumenEntrega()" placeholder="Ej: 04121234567" class="w-full p-2.5 bg-[#F8F9FD] border border-[#EAEFF7] rounded-xl text-xs font-semibold text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#FF4B3A]">
               </div>
             </div>
 
             <div>
-              <label class="block text-[10px] text-slate-500 font-extrabold uppercase mb-1">Dirección de Entrega / Referencia</label>
-              <input type="text" id="direccion" oninput="sincronizarResumenEntrega()" placeholder="Ej: Calle Bolívar c/c Av. 5, Nirgua" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#FF4B3A]">
+              <label class="block text-[10px] text-[#64748B] font-extrabold uppercase mb-1">Dirección de Entrega / Referencia</label>
+              <input type="text" id="direccion" oninput="sincronizarResumenEntrega()" placeholder="Ej: Calle Bolívar c/c Av. 5, Nirgua" class="w-full p-2.5 bg-[#F8F9FD] border border-[#EAEFF7] rounded-xl text-xs font-semibold text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#FF4B3A]">
             </div>
 
             <div>
-              <button type="button" onclick="obtenerUbicacionGPS()" id="btn-gps" class="btn-tactil w-full bg-slate-100 hover:bg-slate-200 text-[#0B1E36] border border-slate-200 font-extrabold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2">
+              <button type="button" onclick="obtenerUbicacionGPS()" id="btn-gps" class="btn-tactil w-full bg-[#F8F9FD] hover:bg-[#EAEFF7]/60 text-[#0B1B3D] border border-[#EAEFF7] font-extrabold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2">
                 <i data-lucide="navigation" class="w-4 h-4 text-[#FF4B3A]"></i> <span id="lbl-gps">Adjuntar Ubicación GPS en Vivo</span>
               </button>
               <input type="hidden" id="ubicacionGPS" value="">
@@ -2366,179 +2223,138 @@
           </div>
         </section>
 
-        <!-- Método de Pago -->
-        <section class="bg-white rounded-2xl p-4 shadow-subtle-card space-y-3 border border-[#EEF2F6]">
-          <div class="flex items-center justify-between pb-1">
-            <div class="flex items-center gap-1.5">
-              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Método de Pago</span>
-              <span class="text-[9px] font-black uppercase text-emerald-800 bg-emerald-500/10 px-1.5 py-0.5 rounded">100% Contra Entrega</span>
-            </div>
-            <span class="text-[11px] font-bold text-slate-400">Moneda dual</span>
+        <!-- 4. Método de Pago: Pago al recibir (Contra entrega) -->
+        <section class="bg-white rounded-2xl p-4 border border-[#EAEFF7] shadow-[0_2px_12px_rgba(11,27,61,0.04)] space-y-3.5" data-purpose="payment-method-section">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">Método de Pago</h2>
+            <span class="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+              <span class="material-symbols-outlined text-[13px]">verified</span>
+              <span>Pago al recibir (Contra entrega)</span>
+            </span>
           </div>
 
-          <div class="p-3 rounded-xl bg-emerald-500/10 border-2 border-emerald-500/20 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-sm shrink-0">
-                  <span class="material-symbols-outlined text-lg">handshake</span>
-                </div>
-                <div>
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-xs font-extrabold text-slate-900">Pago Contra Entrega</span>
-                    <span class="text-[9px] font-bold text-emerald-700 bg-white px-1.5 py-0.5 rounded shadow-sm">Recomendado</span>
-                  </div>
-                  <span class="text-[11px] text-slate-600 font-medium block mt-0.5">Pagas cuando recibas tus productos en tu puerta</span>
-                </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="seleccionarMetodoPago('efectivo')" id="btn-pago-efectivo" class="payment-option btn-tactil flex items-center gap-2.5 p-3 rounded-xl border border-[#EAEFF7] bg-[#F8F9FD] text-left transition-all active:scale-[0.98]">
+              <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[19px]">payments</span>
               </div>
-              <div class="w-5 h-5 rounded-full bg-emerald-600 flex items-center justify-center text-white shadow-sm shrink-0">
-                <span class="material-symbols-outlined text-xs font-black">check</span>
+              <div class="min-w-0">
+                <span class="text-xs font-extrabold text-[#111827] block leading-snug">Efectivo ($)</span>
+                <span class="text-[10px] font-medium text-[#64748B] block leading-snug mt-0.5">Al repartidor</span>
               </div>
-            </div>
+            </button>
 
-            <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-emerald-500/10 text-[10px]">
-              <button type="button" onclick="seleccionarMetodoPago('pago_movil')" id="btn-pago-movil" class="btn-tactil bg-white p-2 rounded-xl border-2 border-[#0B1E36] flex flex-col items-center justify-center gap-1 text-center shadow-sm">
-                <span class="material-symbols-outlined text-blue-600 text-base">phone_android</span>
-                <span class="font-black text-slate-900 block leading-tight">Pago Móvil</span>
-              </button>
-              <button type="button" onclick="seleccionarMetodoPago('efectivo')" id="btn-pago-efectivo" class="btn-tactil bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center justify-center gap-1 text-center">
-                <span class="material-symbols-outlined text-emerald-600 text-base">payments</span>
-                <span class="font-bold text-slate-700 block leading-tight">Efectivo</span>
-              </button>
-              <button type="button" onclick="seleccionarMetodoPago('divisas')" id="btn-pago-divisas" class="btn-tactil bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center justify-center gap-1 text-center">
-                <span class="material-symbols-outlined text-amber-600 text-base">attach_money</span>
-                <span class="font-bold text-slate-700 block leading-tight">Divisa / Zelle</span>
-              </button>
-            </div>
-            <input type="hidden" id="metodoPagoElegido" value="Pago Móvil (Al Recibir)">
+            <button type="button" onclick="seleccionarMetodoPago('pago_movil')" id="btn-pago-movil" class="payment-option btn-tactil flex items-center gap-2.5 p-3 rounded-xl border-2 border-[#0B1B3D] bg-[#0B1B3D]/[0.03] text-left transition-all active:scale-[0.98]">
+              <div class="w-9 h-9 rounded-lg bg-[#0B1B3D] text-white flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[19px]">phone_android</span>
+              </div>
+              <div class="min-w-0">
+                <span class="text-xs font-extrabold text-[#0B1B3D] block leading-snug">Pago Móvil</span>
+                <span class="text-[10px] font-medium text-[#64748B] block leading-snug mt-0.5">Al recibir</span>
+              </div>
+            </button>
           </div>
+          <input type="hidden" id="metodoPagoElegido" value="Pago Móvil (Al Recibir)">
 
           <!-- Cuentas Pago Móvil -->
-          <div id="caja-pago-movil" class="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-2.5 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="font-extrabold text-[11px] uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-sm text-[#FF4B3A]">info</span> Cuentas para Pago Móvil al Recibir
-              </span>
+          <div class="bg-[#F8F9FD] border border-[#EAEFF7] rounded-xl p-3 space-y-2.5" id="caja-pago-movil">
+            <div class="flex items-center gap-1.5 text-[11px] font-bold text-[#0B1B3D] leading-snug">
+              <span class="material-symbols-outlined text-[15px] text-[#FF4B3A] shrink-0">account_balance</span>
+              <span>Cuentas disponibles para Pago Móvil al recibir</span>
             </div>
-            <p class="text-[10px] text-slate-500 leading-tight">Pagas al recibir: Transfiere o muestra el capture al repartidor frente a tu puerta.</p>
 
-            <div class="space-y-2">
-              <div class="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm">
-                <div class="flex items-center justify-between mb-1.5">
-                  <div class="flex items-center gap-1.5">
-                    <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-                    <span class="font-black text-slate-800 text-[11px]">BBVA Provincial</span>
-                    <span class="text-[10px] text-slate-400 font-semibold">(0108)</span>
-                  </div>
-                  <button type="button" onclick="copiarDatosPagoMovil('provincial')" class="btn-tactil text-[9px] font-black uppercase text-blue-600 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded flex items-center gap-1">
-                    <i data-lucide="copy" class="w-3 h-3"></i> Copiar
-                  </button>
+            <!-- Banco Provincial -->
+            <div class="bg-white border border-[#EAEFF7] rounded-xl p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
+                  <span class="text-xs font-extrabold text-[#111827] leading-snug">Banco Provincial</span>
+                  <span class="text-[10px] font-semibold text-[#64748B] leading-snug">(0108)</span>
                 </div>
-                <div class="grid grid-cols-2 gap-2 text-[11px]">
-                  <div class="bg-slate-50 p-1.5 rounded">
-                    <span class="text-[9px] text-slate-400 font-bold block uppercase">Teléfono</span>
-                    <span class="font-black text-slate-800">0414-4205169</span>
-                  </div>
-                  <div class="bg-slate-50 p-1.5 rounded">
-                    <span class="text-[9px] text-slate-400 font-bold block uppercase">Cédula</span>
-                    <span class="font-black text-slate-800">V-31.060.250</span>
-                  </div>
-                </div>
+                <p class="text-xs font-bold text-[#0B1B3D] leading-snug mt-1 break-words">
+                  0414-4205169 <span class="text-[#94A3B8] font-normal">•</span> C.I. 31.060.250
+                </p>
               </div>
+              <button id="btn-copy-provincial" onclick="copiarDatosPagoMovil('provincial')" class="copy-btn btn-tactil inline-flex items-center gap-1 text-[11px] font-bold text-[#0B1B3D] bg-[#F8F9FD] hover:bg-[#EAEFF7] border border-[#EAEFF7] px-2.5 py-1.5 rounded-lg active:scale-95 transition-all shrink-0" data-copy="0108 04144205169 31060250" type="button">
+                <span class="material-symbols-outlined text-[14px]">content_copy</span>
+                <span>Copiar</span>
+              </button>
+            </div>
 
-              <div class="bg-white p-2.5 rounded-lg border border-slate-100 shadow-sm">
-                <div class="flex items-center justify-between mb-1.5">
-                  <div class="flex items-center gap-1.5">
-                    <span class="w-2 h-2 rounded-full bg-rose-600"></span>
-                    <span class="font-black text-slate-800 text-[11px]">Banco de Venezuela</span>
-                    <span class="text-[10px] text-slate-400 font-semibold">(0102)</span>
-                  </div>
-                  <button type="button" onclick="copiarDatosPagoMovil('venezuela')" class="btn-tactil text-[9px] font-black uppercase text-rose-600 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded flex items-center gap-1">
-                    <i data-lucide="copy" class="w-3 h-3"></i> Copiar
-                  </button>
+            <!-- Banco de Venezuela -->
+            <div class="bg-white border border-[#EAEFF7] rounded-xl p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="w-2 h-2 rounded-full bg-red-600 shrink-0"></span>
+                  <span class="text-xs font-extrabold text-[#111827] leading-snug">Banco de Venezuela</span>
+                  <span class="text-[10px] font-semibold text-[#64748B] leading-snug">(0102)</span>
                 </div>
-                <div class="grid grid-cols-2 gap-2 text-[11px]">
-                  <div class="bg-slate-50 p-1.5 rounded">
-                    <span class="text-[9px] text-slate-400 font-bold block uppercase">Teléfono</span>
-                    <span class="font-black text-slate-800">0426-2566854</span>
-                  </div>
-                  <div class="bg-slate-50 p-1.5 rounded">
-                    <span class="text-[9px] text-slate-400 font-bold block uppercase">Cédula</span>
-                    <span class="font-black text-slate-800">V-12.286.636</span>
-                  </div>
-                </div>
+                <p class="text-xs font-bold text-[#0B1B3D] leading-snug mt-1 break-words">
+                  0426-2566854 <span class="text-[#94A3B8] font-normal">•</span> C.I. 12.286.636
+                </p>
               </div>
+              <button id="btn-copy-venezuela" onclick="copiarDatosPagoMovil('venezuela')" class="copy-btn btn-tactil inline-flex items-center gap-1 text-[11px] font-bold text-[#0B1B3D] bg-[#F8F9FD] hover:bg-[#EAEFF7] border border-[#EAEFF7] px-2.5 py-1.5 rounded-lg active:scale-95 transition-all shrink-0" data-copy="0102 04262566854 12286636" type="button">
+                <span class="material-symbols-outlined text-[14px]">content_copy</span>
+                <span>Copiar</span>
+              </button>
             </div>
           </div>
 
           <!-- Efectivo -->
-          <div id="caja-pago-efectivo" class="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-100 hidden">
-            <label class="block text-[11px] text-slate-700 font-bold">¿Con cuánto vas a pagar? (Llevamos el vuelto exacto):</label>
+          <div id="caja-pago-efectivo" class="space-y-2 bg-[#F8F9FD] p-3 rounded-xl border border-[#EAEFF7] hidden">
+            <label class="block text-[11px] text-[#111827] font-bold">¿Con cuánto vas a pagar? (Llevamos el vuelto exacto):</label>
             <div class="grid grid-cols-4 gap-1.5">
-              <button type="button" onclick="fijarMontoPaga('Exacto')" class="btn-tactil p-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-[11px] font-bold">Exacto</button>
-              <button type="button" onclick="fijarMontoPaga('$5')" class="btn-tactil p-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-[11px] font-bold">$5</button>
-              <button type="button" onclick="fijarMontoPaga('$10')" class="btn-tactil p-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-[11px] font-bold">$10</button>
-              <button type="button" onclick="fijarMontoPaga('$20')" class="btn-tactil p-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-[11px] font-bold">$20</button>
+              <button type="button" onclick="fijarMontoPaga('Exacto')" class="btn-tactil p-2 bg-white border border-[#EAEFF7] text-[#111827] rounded-lg text-[11px] font-bold">Exacto</button>
+              <button type="button" onclick="fijarMontoPaga('$5')" class="btn-tactil p-2 bg-white border border-[#EAEFF7] text-[#111827] rounded-lg text-[11px] font-bold">$5</button>
+              <button type="button" onclick="fijarMontoPaga('$10')" class="btn-tactil p-2 bg-white border border-[#EAEFF7] text-[#111827] rounded-lg text-[11px] font-bold">$10</button>
+              <button type="button" onclick="fijarMontoPaga('$20')" class="btn-tactil p-2 bg-white border border-[#EAEFF7] text-[#111827] rounded-lg text-[11px] font-bold">$20</button>
             </div>
-            <input type="text" id="montoPagaCliente" placeholder="O escribe el monto (ej: $50 o 500 Bs)..." class="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#FF4B3A]">
-          </div>
-
-          <!-- Divisas / Zelle -->
-          <div id="caja-pago-divisas" class="space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-100 hidden">
-            <p class="text-[11px] text-slate-800 font-bold">Pago en Dólares Físicos o Zelle:</p>
-            <p class="text-[10px] text-slate-500 leading-tight">Aceptamos billetes en buen estado al momento de la entrega o transferencia Zelle.</p>
+            <input type="text" id="montoPagaCliente" placeholder="O escribe el monto (ej: $50 o 500 Bs)..." class="w-full p-2.5 bg-white border border-[#EAEFF7] rounded-xl text-xs text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#FF4B3A]">
           </div>
         </section>
 
-        <!-- Resumen Financiero -->
-        <section class="bg-white rounded-2xl p-4 shadow-subtle-card space-y-2.5 border border-[#EEF2F6]">
-          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400 block pb-1">Resumen del Pedido</span>
-          <div class="flex items-center justify-between text-xs text-slate-600">
-            <span id="checkout-subtotal-label">Subtotal Productos (0)</span>
-            <span id="checkout-subtotal-val" class="font-bold text-slate-800">$0.00</span>
+        <!-- 5. Resumen de Costos -->
+        <section class="bg-white rounded-2xl p-4 border border-[#EAEFF7] shadow-[0_2px_12px_rgba(11,27,61,0.04)] space-y-2.5" data-purpose="order-summary">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#64748B] pb-0.5">Resumen de Costos</h2>
+          <div class="flex items-center justify-between text-xs">
+            <span id="checkout-subtotal-label" class="font-medium text-[#64748B]">Subtotal (0 productos)</span>
+            <span id="checkout-subtotal-val" class="font-bold text-[#111827]">$0.00</span>
           </div>
 
-          <div id="checkout-delivery-row" class="flex items-center justify-between text-xs text-slate-600">
-            <div class="flex items-center gap-1">
-              <span>Delivery Nirgua Centro</span>
-              <span class="text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Moto</span>
+          <div id="checkout-delivery-row" class="flex items-center justify-between text-xs">
+            <div class="flex items-center gap-1.5">
+              <span class="font-medium text-[#64748B]">Delivery Nirgua Centro</span>
+              <span class="text-[10px] text-[#64748B] bg-[#F8F9FD] border border-[#EAEFF7] px-1.5 py-0.5 rounded font-bold">Moto</span>
             </div>
-            <span id="checkout-delivery-val" class="font-bold text-slate-800">$0.70</span>
+            <span id="checkout-delivery-val" class="font-bold text-[#111827]">$0.70</span>
           </div>
 
-          <div class="w-full bg-slate-100 h-px my-1"></div>
+          <div class="w-full h-px bg-[#EAEFF7] my-1"></div>
 
-          <div class="flex items-baseline justify-between pt-1">
-            <div>
-              <span class="text-xs font-black uppercase text-slate-400 block">Total a Pagar</span>
-              <span id="checkout-bcv-ref" class="text-[11px] font-bold text-slate-500">Tasa BCV referencial</span>
+          <div class="flex items-end justify-between gap-3 pt-0.5">
+            <div class="min-w-0">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-[#0B1B3D] block leading-snug">Total a Pagar</span>
+              <span id="checkout-bcv-ref" class="text-[11px] font-medium text-[#64748B] block leading-snug">Tasa BCV referencial</span>
             </div>
-            <div class="text-right">
-              <span id="total-precio-resumen" class="text-2xl font-black text-[#0B1E36] tracking-tight leading-none block">$0.00</span>
+            <div class="text-right shrink-0">
+              <span id="total-precio-resumen" class="text-2xl font-extrabold text-[#0B1B3D] tracking-tight leading-none block">$0.00</span>
             </div>
           </div>
         </section>
-
-        <!-- Botón Confirmar y Pagar -->
-        <div class="pt-1 space-y-2.5">
-          <button onclick="enviarPedidoAConductor()" class="btn-tactil w-full h-14 bg-[#FF4B3A] hover:bg-[#E53E2F] transition-all shadow-glow-coral rounded-2xl flex items-center justify-between px-5 text-white cursor-pointer select-none" type="button">
-            <div class="flex items-center gap-2.5">
-              <div class="text-left leading-tight">
-                <span class="text-sm font-extrabold tracking-tight block">Confirmar y Pagar</span>
-                <span class="text-[10px] text-white/80 font-medium block">Entrega inmediata</span>
-              </div>
-            </div>
-            <div class="flex items-center gap-2 bg-black/10 px-3 py-1.5 rounded-xl border border-white/10">
-              <span id="checkout-btn-total" class="text-base font-black tracking-tight">$0.00</span>
-              <span class="material-symbols-outlined text-base">arrow_forward</span>
-            </div>
-          </button>
-          <div class="flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-slate-500 py-0.5">
-            <span class="material-symbols-outlined text-sm text-emerald-600" style="font-variation-settings: 'FILL' 1;">verified_user</span>
-            <span>Pago 100% seguro • Garantía Flash Nirgua</span>
-          </div>
-        </div>
 
       </main>
+
+      <!-- Barra Inferior Fija -->
+      <div class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-md border-t border-[#EAEFF7] shadow-[0_-4px_24px_rgba(11,27,61,0.07)] px-4 pt-3 pb-4 z-40" data-purpose="sticky-checkout-bar">
+        <button id="confirm-order-btn" onclick="enviarPedidoAConductor()" class="btn-tactil w-full py-3.5 bg-[#FF4B3A] hover:bg-[#E53E2F] active:scale-[0.98] transition-all shadow-[0_8px_20px_-4px_rgba(255,75,58,0.42)] rounded-2xl flex items-center justify-center gap-2 text-white font-extrabold text-sm tracking-tight cursor-pointer select-none" type="button">
+          <span>Confirmar Pedido • <span id="checkout-btn-total">$0.00</span></span>
+          <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+        </button>
+        <div class="flex items-center justify-center gap-1.5 mt-2 text-[11px] font-semibold text-[#64748B] text-center">
+          <span class="material-symbols-outlined text-[14px] text-emerald-600 shrink-0" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+          <span>Pago seguro al recibir • Garantía Pedido Flash</span>
+        </div>
+      </div>
     </div>
 
     <!-- MODAL DE CAPTURA DE LISTA -->
@@ -3723,7 +3539,7 @@
               </div>
             </div>
             <button onclick="cotizarRutaRuralEspecial('La Lagunita / San Vicente')" class="btn-tactil px-3 py-1.5 bg-primary/10 text-primary font-bold text-xs rounded-lg hover:bg-primary hover:text-white transition-colors shrink-0" type="button">
-              Cotizar
+              Consultar
             </button>
           </div>
         </div>
