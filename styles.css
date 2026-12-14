@@ -1,0 +1,270 @@
+/* Pedidos Flash — Cargador con ritmo pausado, tipografia limpia y transicion curva */
+:root {
+  --pf-navy: #162A56;
+  --pf-navy-deep: #0E1B38;
+  --pf-coral: #FF4B3A;
+  --pf-white: #FFFFFF;
+  --pf-surface: #F5F7FB;
+  --pf-ink: #162A56;
+  --pf-muted: #5A6986;
+  --pf-border: #E1E7F2;
+  --pf-font-display: ui-rounded, "SF Pro Rounded", "Avenir Next", "Nunito Sans", system-ui, -apple-system, sans-serif;
+  --pf-font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  font-family: var(--pf-font-ui);
+  font-variant-numeric: tabular-nums;
+  background-color: var(--pf-surface);
+  color: var(--pf-ink);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Pantalla de carga */
+.pf-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--pf-navy);
+  overflow: hidden;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+
+.pf-preloader.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.pf-preloader-center {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 24px;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+}
+
+.pf-preloader.is-lifting .pf-preloader-center {
+  opacity: 0;
+  transform: translateY(-34px);
+}
+
+.pf-wordmark-box {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  font-family: var(--pf-font-display);
+  font-size: clamp(2.1rem, 8.8vw, 3.15rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--pf-white);
+}
+
+/* 1. Entra primero la P con calma */
+.pf-letter-p {
+  display: inline-block;
+  color: var(--pf-white);
+  transform: translateX(30px);
+  opacity: 0;
+  animation: pfShowP 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+}
+
+/* 2. Despliegue pausado de "edido Flash" desde la P */
+.pf-letter-rest {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transform: translateX(-10px);
+  animation: pfOpenRest 1.35s cubic-bezier(0.22, 1, 0.36, 1) 0.78s forwards;
+}
+
+.pf-letter-flash {
+  color: var(--pf-coral);
+  font-weight: 900;
+}
+
+.pf-preloader-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.78);
+  opacity: 0;
+  transform: translateY(6px);
+  animation: pfSubIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) 1.25s forwards;
+}
+
+.pf-sub-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--pf-coral);
+  flex-shrink: 0;
+}
+
+/* Barrido inferior curvo mas pausado */
+.pf-wave-transition {
+  position: absolute;
+  left: -14%;
+  right: -14%;
+  bottom: -110%;
+  height: 120%;
+  background-color: var(--pf-surface);
+  border-top-left-radius: 50% 96px;
+  border-top-right-radius: 50% 96px;
+  z-index: 2;
+  transform: translateY(0);
+  transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pf-preloader.is-lifting .pf-wave-transition {
+  transform: translateY(-92%);
+}
+
+/* Pantalla principal */
+.pf-main-screen {
+  min-height: 100vh;
+  padding: 20px 16px 40px;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.pf-app-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--pf-navy);
+  color: var(--pf-white);
+  padding: 14px 16px;
+  border-radius: 16px;
+  margin-bottom: 16px;
+}
+
+.pf-header-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--pf-white);
+  flex-shrink: 0;
+}
+
+.pf-header-title {
+  font-family: var(--pf-font-display);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.pf-accent {
+  color: var(--pf-coral);
+}
+
+.pf-header-sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+  margin-top: 2px;
+}
+
+.pf-demo-card {
+  background: var(--pf-white);
+  border: 1px solid var(--pf-border);
+  border-radius: 18px;
+  padding: 20px;
+}
+
+.pf-demo-card h1 {
+  margin: 0 0 8px;
+  font-family: var(--pf-font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.pf-demo-card p {
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--pf-muted);
+}
+
+.pf-btn {
+  border: none;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-family: var(--pf-font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  background: var(--pf-coral);
+  color: var(--pf-white);
+  cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+.pf-btn:active {
+  transform: scale(0.98);
+}
+
+@keyframes pfShowP {
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pfOpenRest {
+  to {
+    max-width: 18ch;
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pfSubIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-preloader,
+  .pf-preloader-center,
+  .pf-letter-p,
+  .pf-letter-rest,
+  .pf-preloader-sub,
+  .pf-wave-transition {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    max-width: none !important;
+    transform: none !important;
+  }
+}

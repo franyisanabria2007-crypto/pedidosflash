@@ -8313,3 +8313,86 @@ function toggleDetalleOrdenExito() {
   }
 }
 window.toggleDetalleOrdenExito = toggleDetalleOrdenExito;
+
+
+// ================= EFECTOS INTEGRADOS: CARGADOR + PULL-TO-REFRESH =================
+(function iniciarEfectosPedidosFlash() {
+  const loader = document.getElementById('pf-preloader');
+  if (loader) {
+    setTimeout(() => loader.classList.add('is-lifting'), 2400);
+    setTimeout(() => loader.classList.add('is-done'), 3650);
+  }
+
+  const mainCat = document.getElementById('main-catalogo');
+  const indicator = document.getElementById('pf-ptr-indicator');
+  const ptrHand = document.getElementById('pf-ptr-hand');
+  const ptrText = document.getElementById('pf-ptr-text');
+  if (!mainCat || !indicator || !ptrText) return;
+
+  let startY = 0;
+  let currentPull = 0;
+  let isPulling = false;
+  let isRefreshing = false;
+  const MAX_PULL = 105;
+  const TRIGGER_THRESHOLD = 68;
+
+  mainCat.addEventListener('touchstart', (e) => {
+    if (isRefreshing || (typeof seccionActual !== 'undefined' && seccionActual === 'transporte')) return;
+    if (e.target.closest('.leaflet-container, input[type="range"], [id^="modal-"]')) return;
+    if (mainCat.scrollTop <= 0) {
+      startY = e.touches[0].clientY;
+      isPulling = true;
+      mainCat.style.transition = 'none';
+    }
+  }, { passive: true });
+
+  mainCat.addEventListener('touchmove', (e) => {
+    if (!isPulling || isRefreshing) return;
+    const diff = e.touches[0].clientY - startY;
+    if (diff > 0 && mainCat.scrollTop <= 0) {
+      currentPull = Math.min(MAX_PULL, diff * 0.45);
+      const progress = Math.min(1, currentPull / TRIGGER_THRESHOLD);
+      const ready = currentPull >= TRIGGER_THRESHOLD;
+
+      mainCat.style.transform = `translateY(${currentPull}px)`;
+      indicator.style.opacity = progress;
+      indicator.style.transform = `translateY(${currentPull * 0.18}px) scale(${0.85 + progress * 0.15})`;
+      indicator.classList.toggle('is-ready', ready);
+      if (ptrHand) ptrHand.style.transform = `translateY(${Math.round(progress * 6)}px) scale(${ready ? 1.2 : 1})`;
+      ptrText.textContent = ready ? 'Suelta para recargar ⚡' : 'Desliza para actualizar';
+    }
+  }, { passive: true });
+
+  mainCat.addEventListener('touchend', async () => {
+    if (!isPulling || isRefreshing) return;
+    isPulling = false;
+    indicator.classList.remove('is-ready');
+    if (ptrHand) ptrHand.style.transform = '';
+    mainCat.style.transition = 'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)';
+
+    if (currentPull >= TRIGGER_THRESHOLD) {
+      isRefreshing = true;
+      if (navigator.vibrate) navigator.vibrate(25);
+      mainCat.style.transform = 'translateY(62px)';
+      indicator.classList.add('is-refreshing');
+      ptrText.textContent = 'Actualizando Nirgua...';
+
+      try {
+        await Promise.allSettled([
+          typeof sincronizarCatalogoFlashDesdePocketBase === 'function' ? sincronizarCatalogoFlashDesdePocketBase() : Promise.resolve(),
+          typeof sincronizarTiendasDesdePocketBase === 'function' ? sincronizarTiendasDesdePocketBase() : Promise.resolve(),
+          typeof sincronizarConfigYTarifasDesdePocketBase === 'function' ? sincronizarConfigYTarifasDesdePocketBase() : Promise.resolve(),
+          new Promise((r) => setTimeout(r, 600))
+        ]);
+        if (typeof mostrarToast === 'function') mostrarToast('Catálogo y tarifas al día', 'Actualizado ⚡', 'success');
+      } finally {
+        indicator.classList.remove('is-refreshing');
+        isRefreshing = false;
+      }
+    }
+
+    mainCat.style.transform = 'translateY(0px)';
+    indicator.style.opacity = '0';
+    currentPull = 0;
+  });
+})();

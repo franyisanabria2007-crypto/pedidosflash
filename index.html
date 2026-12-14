@@ -107,6 +107,27 @@
   <!-- DISPOSITIVO MÓVIL ANDROID (360–412px x 100dvh / 880px) -->
   <div id="android-phone-shell" class="w-full h-[100dvh] sm:h-[880px] sm:max-h-[94dvh] sm:max-w-[412px] bg-[#F8F9FD] text-[#111827] sm:rounded-[36px] sm:border-[5px] sm:border-slate-800/95 shadow-[0_24px_80px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col relative">
 
+    <!-- PANTALLA DE CARGA INICIAL (P -> PEDIDO FLASH + BARRIDO CURVO) -->
+    <div id="pf-preloader" class="pf-preloader" aria-live="polite">
+      <div class="pf-preloader-center">
+        <div class="pf-wordmark-box">
+          <span class="pf-letter-p">P</span>
+          <span class="pf-letter-rest">edido <span class="pf-letter-flash">Flash</span></span>
+        </div>
+      </div>
+      <div class="pf-wave-transition" aria-hidden="true"></div>
+    </div>
+
+    <!-- INDICADOR PULL-TO-REFRESH CON MANO -->
+    <div id="pf-ptr-indicator" class="pf-ptr" aria-hidden="true">
+      <div class="pf-ptr-badge">
+        <img src="img/logo.jfif" alt="Pedidos Flash" class="pf-ptr-logo" />
+        <span id="pf-ptr-hand" class="pf-ptr-hand">👇</span>
+        <span class="pf-ptr-bolt">⚡</span>
+        <span id="pf-ptr-text">Desliza para actualizar</span>
+      </div>
+    </div>
+
     <!-- TOAST FLOTANTE MODERNO (DENTRO DEL TELÉFONO ANDROID) -->
     <div id="toast-notificacion" class="absolute top-4 left-1/2 -translate-x-1/2 z-[130] transition-all duration-300 opacity-0 pointer-events-none -translate-y-4 max-w-[360px] w-[92%] px-1">
       <div class="bg-[#0B1E36]/95 border border-white/15 backdrop-blur-2xl shadow-2xl rounded-2xl p-3 flex items-center gap-3">
