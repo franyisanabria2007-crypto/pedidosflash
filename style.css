@@ -10,6 +10,8 @@
   --brand-navy-deep: #0B1B3D;
   --brand-coral: #FF4B3A;
   --brand-coral-hover: #E53E2F;
+  --brand-coral-aa: #D82D1C;
+  --brand-coral-aa-hover: #B82213;
   --flash-cyan: #00f2fe;
   --flash-magenta: #ff007a;
   --flash-emerald: #00e676;
@@ -30,10 +32,20 @@
 html,
 body {
   background-color: #030712;
-  color: #111827;
+  color: #F8FAFC;
+  caret-color: #D82D1C;
   touch-action: manipulation;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #D82D1C;
+  outline-offset: 2px;
 }
 
 .no-scrollbar {
@@ -169,13 +181,13 @@ body {
   width: 100%;
   padding: 13px 20px;
   font-size: 13.5px;
-  background: linear-gradient(135deg, #FF4B3A 0%, #D8264E 55%, #572A8C 100%);
-  box-shadow: 0 10px 24px -4px rgba(255, 75, 58, 0.45);
+  background: linear-gradient(135deg, #D82D1C 0%, #B82213 100%);
+  box-shadow: 0 10px 24px -4px rgba(11, 27, 61, 0.25);
 }
 
 .btn-medio-lleno {
-  background: linear-gradient(135deg, #FF4B3A 0%, #E53E2F 100%);
-  box-shadow: 0 8px 20px -4px rgba(255, 75, 58, 0.4);
+  background: linear-gradient(135deg, #D82D1C 0%, #B82213 100%);
+  box-shadow: 0 8px 20px -4px rgba(11, 27, 61, 0.22);
 }
 
 .btn-liquid-emerald {
@@ -634,9 +646,10 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 .anim-progress-sweep {
-  animation: progressSweep 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  width: 65% !important;
+  opacity: 0.85;
+  transition: width 0.35s var(--ease-human);
 }
-
 
 /* ================= ANIMACIONES NOTIFICACIÓN: CHOFER ACEPTÓ ORDEN ================= */
 @keyframes toastDrop {
@@ -647,26 +660,6 @@ input[type="number"]::-webkit-outer-spin-button {
   100% {
     opacity: 1;
     transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes cardEnter {
-  0% {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes progressSweep {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(260%);
   }
 }
 
@@ -683,24 +676,6 @@ input[type="number"]::-webkit-outer-spin-button {
   animation: toastDrop 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.anim-card-enter {
-  animation: cardEnter 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
-}
-
-.anim-progress-sweep {
-  animation: progressSweep 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
 .anim-moto-float {
   animation: motoFloat 2.4s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .anim-toast-drop,
-  .anim-card-enter,
-  .anim-progress-sweep,
-  .anim-moto-float {
-    animation: none !important;
-    transition: none !important;
-  }
 }

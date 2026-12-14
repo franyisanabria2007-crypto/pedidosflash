@@ -303,7 +303,9 @@ async function sincronizarConfigYTarifasDesdePocketBase() {
           pasoMetros: Number(tMetros.pasoMetros) || 500,
           precioBase: Number(tMetros.precioBase) || 0.70,
           incrementoPorPaso: Number(tMetros.incrementoPorPaso) || 0.15,
-          topeMaximo: Number(tMetros.topeMaximo) || 0.95
+          topeMaximo: Number(tMetros.topeMaximo) || 0.95,
+          pasoExcesoMetros: Number(tMetros.pasoExcesoMetros) || 500,
+          incrementoExcesoPorPaso: Number(tMetros.incrementoExcesoPorPaso) || 0.21
         };
         tarifasTransporte.moto_corta = tarifasTransporte.tarifa_nirgua_metros.precioBase;
         tarifasTransporte.moto_media = tarifasTransporte.tarifa_nirgua_metros.topeMaximo;
@@ -516,37 +518,37 @@ function cambiarTabAuth(tab) {
     if (tabLogin) {
       tabLogin.className = clsAct;
       const ic = tabLogin.querySelector('.material-symbols-outlined');
-      if (ic) ic.className = "material-symbols-outlined text-[17px] text-coral-pulse";
+      if (ic) ic.className = "material-symbols-outlined text-[17px] text-coral-aa";
     }
     if (tabReg) {
       tabReg.className = clsInact;
       const ic = tabReg.querySelector('.material-symbols-outlined');
-      if (ic) ic.className = "material-symbols-outlined text-[17px] text-slate-400";
+      if (ic) ic.className = "material-symbols-outlined text-[17px] text-slate-500";
     }
     if (formLogin) formLogin.classList.remove('hidden');
     if (formReg) formReg.classList.add('hidden');
-    if (heroTitle) heroTitle.innerHTML = '¡Bienvenido a <span class="bg-gradient-to-r from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">Pedido Flash</span>!';
+    if (heroTitle) heroTitle.innerHTML = '¡Bienvenido a <span class="text-white">Pedido Flash</span>!';
     if (heroSub) heroSub.classList.remove('hidden');
     if (footerSwitch) {
-      footerSwitch.innerHTML = '¿Eres nuevo en Nirgua? <button onclick="cambiarTabAuth(\'registro\')" type="button" class="font-bold text-coral-pulse hover:text-coral-hover underline underline-offset-2 ml-1 cursor-pointer">Crear Cuenta</button>';
+      footerSwitch.innerHTML = '¿Eres nuevo en Nirgua? <button onclick="cambiarTabAuth(\'registro\')" type="button" class="font-bold text-coral-aa hover:text-coral-aa-hover underline underline-offset-2 ml-1 cursor-pointer">Crear Cuenta</button>';
     }
   } else {
     if (tabReg) {
       tabReg.className = clsAct;
       const ic = tabReg.querySelector('.material-symbols-outlined');
-      if (ic) ic.className = "material-symbols-outlined text-[17px] text-coral-pulse";
+      if (ic) ic.className = "material-symbols-outlined text-[17px] text-coral-aa";
     }
     if (tabLogin) {
       tabLogin.className = clsInact;
       const ic = tabLogin.querySelector('.material-symbols-outlined');
-      if (ic) ic.className = "material-symbols-outlined text-[17px] text-slate-400";
+      if (ic) ic.className = "material-symbols-outlined text-[17px] text-slate-500";
     }
     if (formReg) formReg.classList.remove('hidden');
     if (formLogin) formLogin.classList.add('hidden');
-    if (heroTitle) heroTitle.innerHTML = 'Únete a <span class="bg-gradient-to-r from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">Pedido Flash</span>';
+    if (heroTitle) heroTitle.innerHTML = 'Únete a <span class="text-white">Pedido Flash</span>';
     if (heroSub) heroSub.classList.add('hidden');
     if (footerSwitch) {
-      footerSwitch.innerHTML = '¿Ya tienes una cuenta? <button onclick="cambiarTabAuth(\'login\')" type="button" class="font-bold text-coral-pulse hover:text-coral-hover underline underline-offset-2 ml-1 cursor-pointer">Iniciar Sesión</button>';
+      footerSwitch.innerHTML = '¿Ya tienes una cuenta? <button onclick="cambiarTabAuth(\'login\')" type="button" class="font-bold text-coral-aa hover:text-coral-aa-hover underline underline-offset-2 ml-1 cursor-pointer">Iniciar Sesión</button>';
     }
   }
   if (window.lucide) lucide.createIcons();
@@ -1260,24 +1262,191 @@ function formatearDistanciaMetros(metros) {
   return `${m.toLocaleString('es-VE')} m (${(m / 1000).toFixed(2)} km)`;
 }
 
-// ================= TARIFA DINÁMICA POR KM EN NIRGUA (TOPE $0.95) =================
-const TARIFA_NIRGUA_KM = {
-  baseKm: 1.0,
+// ================= TARIFA DINÁMICA POR CADA 500m EN NIRGUA (TOPE $0.95) =================
+const TARIFA_NIRGUA_METROS = {
+  baseMetros: 500,
+  pasoMetros: 500,
   precioBase: 0.70,
-  incrementoPorKm: 0.15,
+  incrementoPorPaso: 0.15,
   topeMaximo: 0.95
 };
 
 function calcularTarifaNirguaPorKm(distanciaMetros) {
+  const cfg = (typeof tarifasTransporte !== 'undefined' && tarifasTransporte && tarifasTransporte.tarifa_nirgua_metros) || TARIFA_NIRGUA_METROS;
+  const baseMetros = Number(cfg.baseMetros) || 500;
+  const pasoMetros = Number(cfg.pasoMetros) || 500;
+  const precioBase = Number(cfg.precioBase) || 0.70;
+  const incrementoPorPaso = Number(cfg.incrementoPorPaso) || 0.15;
+  const topeMaximo = Number(cfg.topeMaximo) || 0.95;
+
   const metros = Math.max(0, Number(distanciaMetros) || 0);
-  const km = metros / 1000;
-  if (km <= TARIFA_NIRGUA_KM.baseKm) {
-    return TARIFA_NIRGUA_KM.precioBase;
+  if (metros <= baseMetros) {
+    return precioBase;
   }
-  const kmExtra = km - TARIFA_NIRGUA_KM.baseKm;
-  const total = TARIFA_NIRGUA_KM.precioBase + (kmExtra * TARIFA_NIRGUA_KM.incrementoPorKm);
+
+  const pasosExtra = Math.ceil((metros - baseMetros) / pasoMetros);
+  const total = precioBase + (pasosExtra * incrementoPorPaso);
   const redondeado = Math.round(total * 100) / 100;
-  return Math.min(TARIFA_NIRGUA_KM.topeMaximo, redondeado);
+  return Math.min(topeMaximo, redondeado);
+}
+
+// ================= LÍMITES DE NIRGUA Y EXCESO POR CADA 500m ($0.25) =================
+const PUNTOS_LIMITE_NIRGUA_GEOJSON = {
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {},
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-68.5673552, 10.1688065],
+          [-68.575172, 10.1674173],
+          [-68.576692, 10.1561966],
+          [-68.5722407, 10.1476472],
+          [-68.5706122, 10.1411282],
+          [-68.5682238, 10.1357846],
+          [-68.5620355, 10.1361052],
+          [-68.5591042, 10.1400595],
+          [-68.5546529, 10.1440137],
+          [-68.5508531, 10.1509601],
+          [-68.5502017, 10.1525631],
+          [-68.5517216, 10.1545936],
+          [-68.5545443, 10.1557691],
+          [-68.5570414, 10.1557691],
+          [-68.5587785, 10.1591888],
+          [-68.5610584, 10.1613261],
+          [-68.563664, 10.1649594],
+          [-68.566161, 10.1679516],
+          [-68.5674638, 10.1690202]
+        ]
+      }
+    }
+  ]
+};
+
+let capaLimiteNirgua = null;
+
+function obtenerAnilloLimiteNirgua() {
+  const coords = PUNTOS_LIMITE_NIRGUA_GEOJSON.features[0].geometry.coordinates.map(c => [c[0], c[1]]);
+  if (coords.length > 1) {
+    const primero = coords[0];
+    const ultimo = coords[coords.length - 1];
+    if (primero[0] !== ultimo[0] || primero[1] !== ultimo[1]) {
+      coords.push([...primero]);
+    }
+  }
+  return coords; // cada elemento es [lng, lat]
+}
+
+// lat, lng en grados decimales -> true si está dentro del contorno de Nirgua
+function estaDentroLimitesNirgua(lat, lng) {
+  const latNum = Number(lat);
+  const lngNum = Number(lng);
+  if (isNaN(latNum) || isNaN(lngNum)) return true;
+
+  const ring = obtenerAnilloLimiteNirgua();
+  let dentro = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1]; // lng, lat
+    const xj = ring[j][0], yj = ring[j][1];
+    const intersecta = ((yi > latNum) !== (yj > latNum)) &&
+      (lngNum < ((xj - xi) * (latNum - yi)) / ((yj - yi) || 1e-12) + xi);
+    if (intersecta) dentro = !dentro;
+  }
+  return dentro;
+}
+
+// Distancia en metros desde (lat, lng) al segmento [A, B] donde A y B son [lng, lat]
+function distanciaPuntoASegmentoMetros(lat, lng, segA, segB) {
+  const latScale = 111320;
+  const lngScale = 111320 * Math.cos((lat * Math.PI) / 180);
+
+  const px = (lng - segA[0]) * lngScale;
+  const py = (lat - segA[1]) * latScale;
+  const vx = (segB[0] - segA[0]) * lngScale;
+  const vy = (segB[1] - segA[1]) * latScale;
+
+  const lenSq = vx * vx + vy * vy;
+  let t = lenSq > 0 ? (px * vx + py * vy) / lenSq : 0;
+  t = Math.max(0, Math.min(1, t));
+
+  const projX = t * vx;
+  const projY = t * vy;
+  const dx = px - projX;
+  const dy = py - projY;
+
+  return Math.round(Math.sqrt(dx * dx + dy * dy));
+}
+
+// Devuelve metros excedidos fuera del límite de Nirgua (0 si está dentro)
+function calcularMetrosFueraLimitesNirgua(lat, lng) {
+  const latNum = Number(lat);
+  const lngNum = Number(lng);
+  if (isNaN(latNum) || isNaN(lngNum)) return 0;
+  if (estaDentroLimitesNirgua(latNum, lngNum)) return 0;
+
+  const ring = obtenerAnilloLimiteNirgua();
+  let minDist = Infinity;
+  for (let i = 0; i < ring.length - 1; i++) {
+    const d = distanciaPuntoASegmentoMetros(latNum, lngNum, ring[i], ring[i + 1]);
+    if (d < minDist) minDist = d;
+  }
+  return minDist === Infinity ? 0 : minDist;
+}
+
+// Calcula recargo por pasar límites: $0.25 por cada 500 metros
+function calcularRecargoExcesoNirgua(lat, lng) {
+  const cfg = (typeof tarifasTransporte !== 'undefined' && tarifasTransporte && tarifasTransporte.tarifa_nirgua_metros) || {};
+  const pasoMetros = Number(cfg.pasoExcesoMetros) || 500;
+  const incrementoPorPaso = Number(cfg.incrementoExcesoPorPaso) || 0.21;
+
+  const metrosFuera = calcularMetrosFueraLimitesNirgua(lat, lng);
+  if (metrosFuera <= 0) {
+    return { metrosFuera: 0, pasos: 0, recargo: 0 };
+  }
+
+  const pasos = Math.ceil(metrosFuera / pasoMetros);
+  const recargo = Math.round(pasos * incrementoPorPaso * 100) / 100;
+  return { metrosFuera, pasos, recargo };
+}
+
+function calcularTarifaConLimiteNirgua(distanciaMetros, destinoCoords = null, origenCoords = null) {
+  const baseUrbana = calcularTarifaNirguaPorKm(distanciaMetros);
+  let excesoDest = { metrosFuera: 0, pasos: 0, recargo: 0 };
+  let excesoOrig = { metrosFuera: 0, pasos: 0, recargo: 0 };
+
+  if (Array.isArray(destinoCoords) && destinoCoords.length >= 2) {
+    excesoDest = calcularRecargoExcesoNirgua(destinoCoords[0], destinoCoords[1]);
+  }
+  if (Array.isArray(origenCoords) && origenCoords.length >= 2) {
+    excesoOrig = calcularRecargoExcesoNirgua(origenCoords[0], origenCoords[1]);
+  }
+
+  const excesoMax = excesoDest.recargo >= excesoOrig.recargo ? excesoDest : excesoOrig;
+  const total = Math.round((baseUrbana + excesoMax.recargo) * 100) / 100;
+  return {
+    total,
+    baseUrbana,
+    exceso: excesoMax
+  };
+}
+
+function dibujarLimiteNirguaEnMapa(mapInstance) {
+  if (!mapInstance || typeof L === 'undefined') return null;
+  if (capaLimiteNirgua && mapInstance.hasLayer(capaLimiteNirgua)) {
+    mapInstance.removeLayer(capaLimiteNirgua);
+  }
+  capaLimiteNirgua = L.geoJSON(PUNTOS_LIMITE_NIRGUA_GEOJSON, {
+    style: {
+      color: 'transparent',
+      weight: 0,
+      opacity: 0,
+      fillOpacity: 0
+    },
+    interactive: false
+  }).addTo(mapInstance);
+  return capaLimiteNirgua;
 }
 
 
@@ -1653,13 +1822,13 @@ function crearTarjetaFarmaciaHTML(item) {
           <span class="material-symbols-outlined text-[13px] font-bold">remove</span>
         </button>
         <span class="text-[12px] px-2 text-[#0B1B3D] font-bold">${cantEnCarrito}</span>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-6 h-6 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center shadow-xs active:scale-95">
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-6 h-6 rounded-full bg-[#D82D1C] text-white flex items-center justify-center shadow-xs active:scale-95">
           <span class="material-symbols-outlined text-[13px] font-bold">add</span>
         </button>
       </div>`;
   } else {
     controlHTML = `
-      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar al carrito" class="w-8 h-8 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(255,75,58,0.35)] active:scale-90 transition-transform">
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar al carrito" class="w-8 h-8 rounded-full bg-[#D82D1C] hover:bg-[#B82213] text-white flex items-center justify-center shadow-sm active:scale-90 transition-transform">
         <span class="material-symbols-outlined text-[17px] font-bold">add</span>
       </button>`;
   }
@@ -1785,11 +1954,11 @@ function crearTarjetaFerreteriaHTML(item) {
       <div onclick="event.stopPropagation()" class="flex items-center bg-[#E7E8EE] rounded-full p-0.5 shadow-sm">
         <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-7 h-7 rounded-full bg-white text-[#0B1B3D] font-bold flex items-center justify-center active:scale-95">-</button>
         <span class="px-2 text-xs text-[#0B1B3D] font-bold">${cantEnCarrito}</span>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-7 h-7 rounded-full bg-[#FF4B3A] text-white font-bold flex items-center justify-center active:scale-95">+</button>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-7 h-7 rounded-full bg-[#D82D1C] text-white font-bold flex items-center justify-center active:scale-95">+</button>
       </div>`;
   } else {
     controlHTML = `
-      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar" class="w-9 h-9 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center shadow-md active:scale-90 transition-transform">
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar" class="w-9 h-9 rounded-full bg-[#D82D1C] hover:bg-[#B82213] text-white flex items-center justify-center shadow-md active:scale-90 transition-transform">
         <span class="material-symbols-outlined text-[20px]">add</span>
       </button>`;
   }
@@ -1801,7 +1970,7 @@ function crearTarjetaFerreteriaHTML(item) {
         <img src="${item.imagen || 'img/ferreteria.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
       </div>
       <div>
-        <span class="text-[10px] text-[#FF4B3A] uppercase font-bold tracking-wider block truncate">${meta.marca}</span>
+        <span class="text-[10px] text-[#D82D1C] uppercase font-bold tracking-wider block truncate">${meta.marca}</span>
         <h2 class="text-[13px] font-bold text-[#191c20] line-clamp-2 mt-0.5 leading-tight">${item.nombre}</h2>
         <p class="text-[11px] text-secondary line-clamp-1 mt-0.5">${meta.desc}</p>
       </div>
@@ -1912,18 +2081,18 @@ function crearTarjetaPanaderiaHTML(item) {
     controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>`;
   } else if (cantEnCarrito > 0) {
     controlHTML = `
-      <div onclick="event.stopPropagation()" class="flex items-center bg-[#FF4B3A]/10 border border-[#FF4B3A]/30 rounded-full px-1 py-1 gap-1.5 shadow-sm shrink-0">
-        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" class="w-6 h-6 flex items-center justify-center rounded-full bg-[#FF4B3A] text-white shadow-sm active:scale-90 transition-transform">
+      <div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C]/10 border border-[#D82D1C]/30 rounded-full px-1 py-1 gap-1.5 shadow-sm shrink-0">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-6 h-6 flex items-center justify-center rounded-full bg-[#D82D1C] text-white shadow-sm active:scale-90 transition-transform">
           <span class="material-symbols-outlined text-[13px]">remove</span>
         </button>
         <span class="text-[12px] font-bold text-[#0B1E36] px-1">${cantEnCarrito}</span>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" class="w-6 h-6 flex items-center justify-center rounded-full bg-[#FF4B3A] text-white shadow-sm active:scale-90 transition-transform">
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-6 h-6 flex items-center justify-center rounded-full bg-[#D82D1C] text-white shadow-sm active:scale-90 transition-transform">
           <span class="material-symbols-outlined text-[13px]">add</span>
         </button>
       </div>`;
   } else {
     controlHTML = `
-      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" class="w-8 h-8 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center shadow-md hover:bg-[#FF4B3A]/90 active:scale-90 transition-transform shrink-0">
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar" class="w-8 h-8 rounded-full bg-[#D82D1C] text-white flex items-center justify-center shadow-md hover:bg-[#B82213] active:scale-90 transition-transform shrink-0">
         <span class="material-symbols-outlined text-[18px]">add</span>
       </button>`;
   }
@@ -2048,7 +2217,7 @@ function crearTarjetaBebidaHTML(item) {
     controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>`;
   } else if (cantEnCarrito > 0) {
     controlHTML = `
-      <div onclick="event.stopPropagation()" class="flex items-center bg-[#FF4B3A] text-white rounded-xl shadow-glow-coral px-1.5 py-1 gap-1.5">
+      <div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C] text-white rounded-xl shadow-sm px-1.5 py-1 gap-1.5">
         <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 active:scale-90 transition-transform">
           <span class="material-symbols-outlined text-[13px] font-bold">remove</span>
         </button>
@@ -2059,7 +2228,7 @@ function crearTarjetaBebidaHTML(item) {
       </div>`;
   } else {
     controlHTML = `
-      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar ${item.nombre} al carrito" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-[#FF4B3A] hover:text-white text-slate-800 flex items-center justify-center active:scale-90 transition-all shadow-sm">
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar ${item.nombre} al carrito" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-[#D82D1C] hover:text-white text-slate-800 flex items-center justify-center active:scale-90 transition-all shadow-sm">
         <span class="material-symbols-outlined text-[18px]">add</span>
       </button>`;
   }
@@ -2067,7 +2236,7 @@ function crearTarjetaBebidaHTML(item) {
   return `
     <div class="item-producto bg-white rounded-2xl p-3 flex flex-col justify-between shadow-subtle-card relative group hover:shadow-hover-card transition-shadow border border-[#EEF2F6] ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}">
       ${badgeHTML}
-      <button type="button" onclick="toggleFavoritoBebida('${item.id}', event)" aria-label="Favorito" class="absolute top-2.5 right-2.5 z-10 w-6 h-6 rounded-full bg-white/90 backdrop-blur flex items-center justify-center ${esFav ? 'text-[#FF4B3A]' : 'text-slate-400 hover:text-[#FF4B3A]'} shadow-sm transition-colors">
+      <button type="button" onclick="toggleFavoritoBebida('${item.id}', event)" aria-label="Favorito" class="absolute top-2.5 right-2.5 z-10 w-6 h-6 rounded-full bg-white/90 backdrop-blur flex items-center justify-center ${esFav ? 'text-[#D82D1C]' : 'text-slate-500 hover:text-[#D82D1C]'} shadow-sm transition-colors">
         <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' ${esFav ? 1 : 0};">favorite</span>
       </button>
       <div onclick="puyarProductoAgregar('${item.id}', event)" class="cursor-pointer">
@@ -2077,7 +2246,7 @@ function crearTarjetaBebidaHTML(item) {
         <div class="space-y-0.5">
           <span class="text-[10px] font-bold uppercase tracking-wider ${meta.colorMarca} block truncate">${meta.marca}</span>
           <h3 class="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2">${item.nombre}</h3>
-          <p class="text-[10px] text-slate-400 font-medium truncate">${meta.desc}</p>
+          <p class="text-[10px] text-slate-500 font-medium truncate">${meta.desc}</p>
         </div>
       </div>
       <div class="pt-3 flex items-center justify-between gap-1.5">
@@ -2194,7 +2363,7 @@ function crearTarjetaViveresHTML(item) {
     controlHTML = `<span class="text-[9px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">Agotado</span>`;
   } else if (cantEnCarrito > 0) {
     controlHTML = `
-      <div onclick="event.stopPropagation()" class="flex items-center bg-[#FF4B3A] text-white rounded-full shadow-glow-coral px-1.5 py-0.5 gap-1.5">
+      <div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C] text-white rounded-full shadow-sm px-1.5 py-0.5 gap-1.5">
         <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-black/10 active:scale-90 transition">
           <i class="ph-bold ph-minus text-[10px]"></i>
         </button>
@@ -2205,7 +2374,7 @@ function crearTarjetaViveresHTML(item) {
       </div>`;
   } else {
     controlHTML = `
-      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Añadir ${item.nombre}" class="w-7 h-7 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center active:scale-90 hover:bg-[#E03E2E] transition shadow-sm">
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Añadir ${item.nombre}" class="w-7 h-7 rounded-full bg-[#D82D1C] text-white flex items-center justify-center active:scale-90 hover:bg-[#B82213] transition shadow-sm">
         <i class="ph-bold ph-plus text-xs"></i>
       </button>`;
   }
@@ -2218,7 +2387,7 @@ function crearTarjetaViveresHTML(item) {
       </div>
       <div class="flex-1 flex flex-col justify-between">
         <div>
-          <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block truncate">${meta.etiqueta}</span>
+          <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block truncate">${meta.etiqueta}</span>
           <h3 class="text-xs font-bold text-slate-800 line-clamp-2 leading-tight mt-0.5">${item.nombre}</h3>
           <span class="text-[11px] text-slate-500 font-medium block mt-0.5">${meta.presentacion}</span>
         </div>
@@ -2344,9 +2513,9 @@ function crearTarjetaCarnesHTML(item) {
         <div class="flex items-center justify-between mt-0.5">
           <div class="flex flex-col">
             <span class="text-[9px] text-[#64748B] font-semibold leading-none">Total aprox:</span>
-            <span class="text-sm font-extrabold text-[#FF4B3A] tracking-tight mt-0.5" id="precio-granel-${item.id}">$${precioInicial.toFixed(2)}</span>
+            <span class="text-sm font-extrabold text-[#D82D1C] tracking-tight mt-0.5" id="precio-granel-${item.id}">$${precioInicial.toFixed(2)}</span>
           </div>
-          <button type="button" onclick="agregarGranelAlCarrito('${item.id}'); event.stopPropagation();" class="btn-tactil h-8 px-3 rounded-xl bg-[#FF4B3A] hover:bg-[#E53E2F] text-white text-[11px] font-bold flex items-center justify-center gap-1 transition-all shadow-glow-coral">
+          <button type="button" onclick="agregarGranelAlCarrito('${item.id}'); event.stopPropagation();" class="btn-tactil h-8 px-3 rounded-xl bg-[#D82D1C] hover:bg-[#B82213] text-white text-[11px] font-bold flex items-center justify-center gap-1 transition-all shadow-sm">
             <span class="material-symbols-outlined text-[15px]">shopping_bag</span>
             <span>Pedir</span>
           </button>
@@ -2355,15 +2524,15 @@ function crearTarjetaCarnesHTML(item) {
   } else {
     const precioTxt = esConsultar
       ? `<span class="text-xs font-extrabold text-[#0B1E36]">A consultar</span>`
-      : `<span class="text-sm font-extrabold text-[#FF4B3A] tracking-tight">$${precioNum.toFixed(2)}</span>`;
+      : `<span class="text-sm font-extrabold text-[#D82D1C] tracking-tight">$${precioNum.toFixed(2)}</span>`;
 
     const accionBtn = cantEnCarrito > 0
-      ? `<div onclick="event.stopPropagation()" class="flex items-center bg-[#FF4B3A] text-white rounded-xl shadow-glow-coral px-1.5 py-1 gap-1.5">
+      ? `<div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C] text-white rounded-xl shadow-sm px-1.5 py-1 gap-1.5">
            <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">-</button>
            <span class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
            <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">+</button>
          </div>`
-      : `<button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" class="btn-tactil h-8 px-3 rounded-xl bg-[#FF4B3A] hover:bg-[#E53E2F] text-white text-[11px] font-bold flex items-center justify-center gap-1 transition-all shadow-glow-coral">
+      : `<button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" class="btn-tactil h-8 px-3 rounded-xl bg-[#D82D1C] hover:bg-[#B82213] text-white text-[11px] font-bold flex items-center justify-center gap-1 transition-all shadow-sm">
            <span class="material-symbols-outlined text-[15px]">shopping_bag</span>
            <span>Pedir</span>
          </button>`;
@@ -2544,13 +2713,13 @@ function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
   if (estaAgotado) {
     badgeHTML = `<span class="absolute top-1.5 left-1.5 bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-sm">AGOTADO</span>`;
   } else if (item.badge) {
-    const badgeColor = (item.badge === 'TOP' || item.badge === 'DESTACADO' || item.badge === 'POPULAR') ? 'bg-[#FF4B3A]' : 'bg-[#0B1B3D]';
+    const badgeColor = (item.badge === 'TOP' || item.badge === 'DESTACADO' || item.badge === 'POPULAR') ? 'bg-[#D82D1C]' : 'bg-[#0B1B3D]';
     badgeHTML = `<span class="absolute top-1.5 left-1.5 ${badgeColor} text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-sm">${item.badge}</span>`;
   }
 
   const loc = item.tiendaId && infoLocales[item.tiendaId] ? infoLocales[item.tiendaId] : null;
   const localTagHTML = (mostrarLocal && loc)
-    ? `<span class="text-[10px] font-bold text-[#FF4B3A] block truncate mb-0.5">${loc.nombre}</span>`
+    ? `<span class="text-[10px] font-bold text-[#D82D1C] block truncate mb-0.5">${loc.nombre}</span>`
     : '';
 
   const precioHTML = estaAgotado
@@ -2568,7 +2737,7 @@ function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
         <button type="button" onclick="openCustomizer('${item.id}')" title="Agregar nota" class="w-7 h-7 rounded-lg bg-[#F1F3FF] text-[#505E83] hover:text-[#FF4B3A] flex items-center justify-center active:scale-90 transition">
           <span class="material-symbols-outlined text-[15px]">tune</span>
         </button>
-        <div class="flex items-center bg-[#FF4B3A] text-white rounded-xl shadow-sm px-1.5 py-1 gap-1.5">
+        <div class="flex items-center bg-[#D82D1C] text-white rounded-xl shadow-sm px-1.5 py-1 gap-1.5">
           <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">-</button>
           <span class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
           <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">+</button>
@@ -2580,7 +2749,7 @@ function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
         <button type="button" onclick="openCustomizer('${item.id}')" title="Personalizar" class="w-8 h-8 rounded-xl bg-[#F1F3FF] hover:bg-slate-200 text-[#505E83] flex items-center justify-center active:scale-90 transition">
           <span class="material-symbols-outlined text-[16px]">tune</span>
         </button>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" class="bg-[#FF4B3A] hover:bg-[#E63928] text-white px-3 py-1.5 rounded-xl font-bold text-[12px] flex items-center gap-1 shadow-sm active:scale-95 transition-all">
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" class="bg-[#D82D1C] hover:bg-[#B82213] text-white px-3 py-1.5 rounded-xl font-bold text-[12px] flex items-center gap-1 shadow-sm active:scale-95 transition-all">
           <span class="material-symbols-outlined text-[15px]">add</span>
           <span>Pedir</span>
         </button>
@@ -3086,7 +3255,7 @@ function crearTarjetaProductoHTML(item) {
       : `<span class="text-xs font-bold text-slate-400 line-through">$${parseFloat(item.precioBase || 0).toFixed(2)}</span>`)
     : esConsultar
       ? '<span class="text-[10px] font-extrabold text-[#0B1E36] bg-[#0B1E36]/5 px-2 py-0.5 rounded-md border border-[#0B1E36]/15">A consultar</span>'
-      : `<span class="text-xs font-extrabold text-[#FF4B3A]">$${parseFloat(item.precioBase).toFixed(2)}</span>`;
+      : `<span class="text-xs font-extrabold text-[#D82D1C]">$${parseFloat(item.precioBase).toFixed(2)}</span>`;
 
   const badgeHTML = estaAgotado
     ? `<span class="absolute top-2 right-2 bg-rose-600 text-white font-extrabold text-[8px] px-1.5 py-0.5 rounded-md shadow-sm z-10">AGOTADO</span>`
@@ -3114,9 +3283,9 @@ function crearTarjetaProductoHTML(item) {
       <div class="w-full space-y-1.5 pt-1">
         <div class="flex justify-between items-center text-[10px] text-slate-600 font-bold px-0.5">
           <span>Peso: <b id="label-gramos-${item.id}" class="text-[#0B1E36]">${labelPeso}</b></span>
-          <span id="precio-granel-${item.id}" class="text-[#FF4B3A] font-extrabold">$${precioInicialGranel.toFixed(2)}</span>
+          <span id="precio-granel-${item.id}" class="text-[#D82D1C] font-extrabold">$${precioInicialGranel.toFixed(2)}</span>
         </div>
-        <input type="range" id="slider-${item.id}" min="${minGranel}" max="${maxGranel}" step="${pasoGranel}" value="${defGranel}" oninput="actualizarSliderGranel('${item.id}')" onclick="event.stopPropagation()" class="w-full accent-[#FF4B3A] h-1.5 bg-slate-200 rounded-lg cursor-pointer">
+        <input type="range" id="slider-${item.id}" min="${minGranel}" max="${maxGranel}" step="${pasoGranel}" value="${defGranel}" oninput="actualizarSliderGranel('${item.id}')" onclick="event.stopPropagation()" class="w-full accent-[#D82D1C] h-1.5 bg-slate-200 rounded-lg cursor-pointer">
         <button onclick="agregarGranelAlCarrito('${item.id}'); event.stopPropagation();" class="btn-tactil w-full bg-[#0B1E36] hover:bg-slate-800 text-white font-extrabold py-1.5 rounded-xl text-[10px] flex items-center justify-center gap-1 shadow-sm">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar
         </button>
@@ -3126,7 +3295,7 @@ function crearTarjetaProductoHTML(item) {
     bloqueControl = `
       <div class="flex items-center justify-between w-full pt-1 gap-1">
         ${precioMostrar}
-        <button onclick="agregarAlCarritoPorId('${item.id}'); event.stopPropagation();" class="btn-tactil bg-[#FF4B3A] hover:bg-[#E53E2F] text-white font-extrabold px-3 py-1.5 rounded-xl text-[10px] flex items-center gap-1 shadow-sm shrink-0">
+        <button onclick="agregarAlCarritoPorId('${item.id}'); event.stopPropagation();" class="btn-tactil bg-[#D82D1C] hover:bg-[#B82213] text-white font-extrabold px-3 py-1.5 rounded-xl text-[10px] flex items-center gap-1 shadow-sm shrink-0">
           <i data-lucide="plus" class="w-3.5 h-3.5 stroke-[3]"></i> Pedir
         </button>
       </div>
@@ -3305,6 +3474,7 @@ function cambiarSeccion(seccion) {
         mapaRuta = L.map('mapa-interactivo-ruta', { zoomControl: true, attributionControl: false }).setView(puntoOrigen, 15);
         aplicarCapaConRespaldoEsri(mapaRuta, false);
         dibujarZonaSalomEnMapa(mapaRuta, false);
+        dibujarLimiteNirguaEnMapa(mapaRuta);
 
         mapaRuta.on('click', async (e) => {
           const lat = e.latlng.lat;
@@ -3425,9 +3595,9 @@ async function establecerDestinoPorCoords(lat, lng, notificar = false) {
   const metrosInicial = calcularDistanciaMetros(puntoOrigen, puntoDestino);
   const esSalomInit = puntoEsSalom(puntoOrigen, textoOrigenStr) || puntoEsSalom(puntoDestino, textoDestinoStr);
   if (!esSalomInit && transporteModoZona !== 'rural' && tipoTransporteSeleccionado === 'moto') {
-    const tarifaInit = calcularTarifaNirguaPorKm(metrosInicial);
-    precioTransporte = tarifaInit;
-    tarifasTransporte[claveTarifaSeleccionada] = tarifaInit;
+    const resInit = calcularTarifaConLimiteNirgua(metrosInicial, puntoDestino, puntoOrigen);
+    precioTransporte = resInit.total;
+    tarifasTransporte[claveTarifaSeleccionada] = resInit.total;
     actualizarUIPreciosTransporte();
   } else {
     evaluarRutaSalomNirgua(false);
@@ -3881,9 +4051,11 @@ function actualizarTotalesCheckoutSinCerrarEditor() {
   let tarifaBaseZona = 0.70;
   if (estaEnZonaSalom(clienteLatActual, clienteLngActual)) {
     tarifaBaseZona = datosSalom.properties.tarifa;
-  } else if (clienteLatActual !== null && clienteLngActual !== null && puntoOrigen) {
-    const mDistModal = calcularDistanciaMetros(puntoOrigen, [clienteLatActual, clienteLngActual]);
-    tarifaBaseZona = mDistModal > 0 ? calcularTarifaNirguaPorKm(mDistModal) : 0.70;
+  } else if (clienteLatActual !== null && clienteLngActual !== null) {
+    const mDistModal = puntoOrigen ? calcularDistanciaMetros(puntoOrigen, [clienteLatActual, clienteLngActual]) : 0;
+    const baseUrb = mDistModal > 0 ? calcularTarifaNirguaPorKm(mDistModal) : 0.70;
+    const excesoInfo = calcularRecargoExcesoNirgua(clienteLatActual, clienteLngActual);
+    tarifaBaseZona = Math.round((baseUrb + excesoInfo.recargo) * 100) / 100;
   }
   const costoDelivery = esDeliveryGratis ? 0.00 : tarifaBaseZona;
   const totalFinal = total + costoDelivery;
@@ -3988,10 +4160,11 @@ function trazarLineaRuta() {
 
         const esSalom = puntoEsSalom(puntoOrigen, textoOrigenStr) || puntoEsSalom(puntoDestino, textoDestinoStr);
         if (!esSalom && transporteModoZona !== 'rural' && tipoTransporteSeleccionado === 'moto') {
-          const tarifaCalc = calcularTarifaNirguaPorKm(metrosRuta);
-          precioTransporte = tarifaCalc;
-          tarifasTransporte[claveTarifaSeleccionada] = tarifaCalc;
-          claseCarreraSeleccionada = `Nirgua (${formatearDistanciaMetros(metrosRuta)})`;
+          const resRuta = calcularTarifaConLimiteNirgua(metrosRuta, puntoDestino, puntoOrigen);
+          precioTransporte = resRuta.total;
+          tarifasTransporte[claveTarifaSeleccionada] = resRuta.total;
+          const sufijoExceso = resRuta.exceso.metrosFuera > 0 ? ` +${resRuta.exceso.metrosFuera}m fuera límite` : '';
+          claseCarreraSeleccionada = `Nirgua (${formatearDistanciaMetros(metrosRuta)}${sufijoExceso})`;
           actualizarUIPreciosTransporte();
         } else {
           evaluarRutaSalomNirgua(false);
@@ -4013,10 +4186,11 @@ function trazarLineaDirecta() {
   if (metrosDirectos > 0) {
     const esSalom = puntoEsSalom(puntoOrigen, textoOrigenStr) || puntoEsSalom(puntoDestino, textoDestinoStr);
     if (!esSalom && transporteModoZona !== 'rural' && tipoTransporteSeleccionado === 'moto') {
-      const tarifaCalc = calcularTarifaNirguaPorKm(metrosDirectos);
-      precioTransporte = tarifaCalc;
-      tarifasTransporte[claveTarifaSeleccionada] = tarifaCalc;
-      claseCarreraSeleccionada = `Nirgua (${formatearDistanciaMetros(metrosDirectos)})`;
+      const resDir = calcularTarifaConLimiteNirgua(metrosDirectos, puntoDestino, puntoOrigen);
+      precioTransporte = resDir.total;
+      tarifasTransporte[claveTarifaSeleccionada] = resDir.total;
+      const sufijoExceso = resDir.exceso.metrosFuera > 0 ? ` +${resDir.exceso.metrosFuera}m fuera límite` : '';
+      claseCarreraSeleccionada = `Nirgua (${formatearDistanciaMetros(metrosDirectos)}${sufijoExceso})`;
       actualizarUIPreciosTransporte();
     } else {
       evaluarRutaSalomNirgua(false);
@@ -5188,9 +5362,11 @@ function renderizarModalCarrito() {
   let tarifaBaseZona = 0.70;
   if (estaEnZonaSalom(clienteLatActual, clienteLngActual)) {
     tarifaBaseZona = datosSalom.properties.tarifa;
-  } else if (clienteLatActual !== null && clienteLngActual !== null && puntoOrigen) {
-    const mDistModal = calcularDistanciaMetros(puntoOrigen, [clienteLatActual, clienteLngActual]);
-    tarifaBaseZona = mDistModal > 0 ? calcularTarifaNirguaPorKm(mDistModal) : 0.70;
+  } else if (clienteLatActual !== null && clienteLngActual !== null) {
+    const mDistModal = puntoOrigen ? calcularDistanciaMetros(puntoOrigen, [clienteLatActual, clienteLngActual]) : 0;
+    const baseUrb = mDistModal > 0 ? calcularTarifaNirguaPorKm(mDistModal) : 0.70;
+    const excesoInfo = calcularRecargoExcesoNirgua(clienteLatActual, clienteLngActual);
+    tarifaBaseZona = Math.round((baseUrb + excesoInfo.recargo) * 100) / 100;
   }
   const costoDelivery = esDeliveryGratis ? 0.00 : tarifaBaseZona;
   const totalConDelivery = total + costoDelivery;
@@ -5469,25 +5645,29 @@ function seleccionarMetodoPago(metodo) {
   const cajaEfec = document.getElementById('caja-pago-efectivo');
   const cajaDiv = document.getElementById('caja-pago-divisas');
 
-  [btnMovil, btnEfec, btnDiv].forEach(b => {
-    if (b) b.className = "btn-tactil bg-white p-2 rounded-xl border border-slate-200 flex flex-col items-center justify-center gap-1 text-center opacity-80";
-  });
+  const clsBase = "payment-option btn-tactil flex items-center gap-2.5 p-3 rounded-xl text-left transition-all active:scale-[0.98]";
+  const clsInact = `${clsBase} border border-[#EAEFF7] bg-[#F8F9FD]`;
+
+  if (btnMovil) btnMovil.className = clsInact;
+  if (btnEfec) btnEfec.className = clsInact;
+  if (btnDiv) btnDiv.className = clsInact;
   [cajaMovil, cajaEfec, cajaDiv].forEach(c => { if (c) c.classList.add('hidden'); });
 
   if (metodo === 'pago_movil') {
-    if (btnMovil) btnMovil.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-[#0B1E36] flex flex-col items-center justify-center gap-1 text-center shadow-sm";
+    if (btnMovil) btnMovil.className = `${clsBase} border-2 border-[#0B1B3D] bg-[#0B1B3D]/[0.03] shadow-sm`;
     if (cajaMovil) cajaMovil.classList.remove('hidden');
     metodoPagoActual = 'Pago Móvil';
   } else if (metodo === 'efectivo') {
-    if (btnEfec) btnEfec.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-emerald-600 flex flex-col items-center justify-center gap-1 text-center shadow-sm";
+    if (btnEfec) btnEfec.className = `${clsBase} border-2 border-emerald-700 bg-emerald-50/60 shadow-sm`;
     if (cajaEfec) cajaEfec.classList.remove('hidden');
     metodoPagoActual = 'Efectivo';
   } else {
-    if (btnDiv) btnDiv.className = "btn-tactil bg-white p-2 rounded-xl border-2 border-amber-500 flex flex-col items-center justify-center gap-1 text-center shadow-sm";
+    if (btnDiv) btnDiv.className = `${clsBase} border-2 border-amber-600 bg-amber-50/60 shadow-sm`;
     if (cajaDiv) cajaDiv.classList.remove('hidden');
     metodoPagoActual = 'Zelle / Divisas';
   }
-  document.getElementById('metodoPagoElegido').value = `${metodoPagoActual} (Al Recibir)`;
+  const inpMet = document.getElementById('metodoPagoElegido');
+  if (inpMet) inpMet.value = `${metodoPagoActual} (Al Recibir)`;
 }
 
 function fijarMontoPaga(monto) {
@@ -5524,16 +5704,17 @@ function seleccionarBeneficiario(tipo) {
   const contenedorTercero = document.getElementById('contenedor-tercero');
   const inputTipo = document.getElementById('tipoBeneficiario');
 
+  const clsBase = "btn-tactil p-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5";
   if (tipo === 'mio') {
-    btnMio.className = "btn-tactil p-2 rounded-xl border-2 border-[#0B1E36] bg-[#0B1E36] text-white text-xs font-bold";
-    btnTercero.className = "btn-tactil p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold";
-    contenedorTercero.classList.add('hidden');
-    inputTipo.value = "Es para mí";
+    if (btnMio) btnMio.className = `${clsBase} border-2 border-[#0B1B3D] bg-[#0B1B3D] text-white`;
+    if (btnTercero) btnTercero.className = `${clsBase} border border-[#EAEFF7] bg-[#F8F9FD] text-slate-600`;
+    if (contenedorTercero) contenedorTercero.classList.add('hidden');
+    if (inputTipo) inputTipo.value = "Es para mí";
   } else {
-    btnTercero.className = "btn-tactil p-2 rounded-xl border-2 border-[#FF4B3A] bg-[#FF4B3A] text-white text-xs font-bold";
-    btnMio.className = "btn-tactil p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold";
-    contenedorTercero.classList.remove('hidden');
-    inputTipo.value = "Es para otra persona";
+    if (btnTercero) btnTercero.className = `${clsBase} border-2 border-[#D82D1C] bg-[#D82D1C] text-white`;
+    if (btnMio) btnMio.className = `${clsBase} border border-[#EAEFF7] bg-[#F8F9FD] text-slate-600`;
+    if (contenedorTercero) contenedorTercero.classList.remove('hidden');
+    if (inputTipo) inputTipo.value = "Es para otra persona";
   }
 }
 
@@ -6143,9 +6324,11 @@ async function enviarPedidoAConductor() {
   let tarifaBaseZonaEnvio = 0.70;
   if (estaEnZonaSalom(latCheckSalom, lngCheckSalom)) {
     tarifaBaseZonaEnvio = datosSalom.properties.tarifa;
-  } else if (latCheckSalom !== null && lngCheckSalom !== null && puntoOrigen) {
-    const mEnvio = calcularDistanciaMetros(puntoOrigen, [latCheckSalom, lngCheckSalom]);
-    tarifaBaseZonaEnvio = mEnvio > 0 ? calcularTarifaNirguaPorKm(mEnvio) : 0.70;
+  } else if (latCheckSalom !== null && lngCheckSalom !== null) {
+    const mEnvio = puntoOrigen ? calcularDistanciaMetros(puntoOrigen, [latCheckSalom, lngCheckSalom]) : 0;
+    const baseUrbEnvio = mEnvio > 0 ? calcularTarifaNirguaPorKm(mEnvio) : 0.70;
+    const excesoEnvio = calcularRecargoExcesoNirgua(latCheckSalom, lngCheckSalom);
+    tarifaBaseZonaEnvio = Math.round((baseUrbEnvio + excesoEnvio.recargo) * 100) / 100;
   }
   const costoDelivery = esPagoTransporteDirecto ? 0.00 : (esDeliveryGratis ? 0.00 : tarifaBaseZonaEnvio);
   const montoTotalCalculado = esPagoTransporteDirecto ? precioTransporte : (totalProductos + costoDelivery);
@@ -6727,9 +6910,9 @@ function actualizarStepperRastreoCliente(p) {
   const s4Dir = document.getElementById('rastreo-step-4-dir');
   const s4Pago = document.getElementById('rastreo-step-4-pago');
 
-  const clsDoneDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-sm";
-  const clsActDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center shadow-glow-coral animate-pulse";
-  const clsIdleDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center";
+  const clsDoneDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-sm";
+  const clsActDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-[#D82D1C] text-white flex items-center justify-center shadow-sm";
+  const clsIdleDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center";
 
   if (s4Dir) s4Dir.innerText = p.direccion || 'Tu dirección en Nirgua';
   if (s4Pago) {
@@ -6743,35 +6926,35 @@ function actualizarStepperRastreoCliente(p) {
   if (p.estado === 'pendiente') {
     if (stepProgress) stepProgress.style.height = '42px';
     if (s2Dot) { s2Dot.className = clsActDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">inventory_2</span>'; }
-    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#FF4B3A]'; s2Tit.innerText = 'Asignando Repartidor'; }
+    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#D82D1C]'; s2Tit.innerText = 'Asignando Repartidor'; }
     if (s2Bdg) { s2Bdg.classList.remove('hidden'); s2Bdg.innerText = 'Ahora'; }
     if (s2Sub) s2Sub.innerText = `${tiendaNom} preparando solicitud y alertando choferes.`;
     if (s3Dot) s3Dot.className = clsIdleDot;
-    if (s3Tit) s3Tit.className = 'text-xs font-semibold text-slate-400';
+    if (s3Tit) s3Tit.className = 'text-xs font-semibold text-slate-500';
     if (s3Sub) s3Sub.innerText = 'El conductor se dirigirá hacia tu dirección.';
     if (s4Dot) s4Dot.className = clsIdleDot;
-    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-400';
+    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-500';
   } else if (p.estado === 'aceptado' || p.estado === 'en_local') {
     if (stepProgress) stepProgress.style.height = '82px';
     if (s2Dot) { s2Dot.className = clsActDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">inventory_2</span>'; }
-    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#FF4B3A]'; s2Tit.innerText = p.estado === 'en_local' ? 'Chofer en el Comercio' : 'Preparando tu pedido'; }
+    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#D82D1C]'; s2Tit.innerText = p.estado === 'en_local' ? 'Chofer en el Comercio' : 'Preparando tu pedido'; }
     if (s2Bdg) { s2Bdg.classList.remove('hidden'); s2Bdg.innerText = 'Ahora'; }
     if (s2Sub) s2Sub.innerText = `${choferNom} verificando y retirando tus productos en ${tiendaNom}.`;
     if (s3Dot) s3Dot.className = clsIdleDot;
-    if (s3Tit) s3Tit.className = 'text-xs font-semibold text-slate-400';
+    if (s3Tit) s3Tit.className = 'text-xs font-semibold text-slate-500';
     if (s3Sub) s3Sub.innerText = `${choferNom} se dirigirá hacia tu dirección.`;
     if (s4Dot) s4Dot.className = clsIdleDot;
-    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-400';
+    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-500';
   } else if (p.estado === 'en_camino') {
     if (stepProgress) stepProgress.style.height = '136px';
     if (s2Dot) { s2Dot.className = clsDoneDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
     if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#111827]'; s2Tit.innerText = 'Retirado del Comercio'; }
     if (s2Bdg) s2Bdg.classList.add('hidden');
     if (s3Dot) s3Dot.className = clsActDot;
-    if (s3Tit) s3Tit.className = 'text-xs font-bold text-[#FF4B3A]';
+    if (s3Tit) s3Tit.className = 'text-xs font-bold text-[#D82D1C]';
     if (s3Sub) s3Sub.innerText = `${choferNom} va en camino hacia tu ubicación.`;
     if (s4Dot) s4Dot.className = clsIdleDot;
-    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-400';
+    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-500';
   } else if (p.estado === 'entregado') {
     if (stepProgress) stepProgress.style.height = '185px';
     if (s2Dot) { s2Dot.className = clsDoneDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
@@ -7524,7 +7707,7 @@ function renderizarTarjetasHistorial(pedidos) {
       <article data-order-status="active" class="w-full bg-white rounded-2xl border border-[#10B981]/60 shadow-sm p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="w-2.5 h-2.5 rounded-full bg-[#10B981] animate-ping shrink-0"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-[#10B981] shrink-0"></span>
             <div class="min-w-0">
               <span class="text-[14px] font-bold text-[#0F172A] block truncate">${p.tiendaNombre || 'Pedido Flash'}</span>
               <span class="text-[11px] font-mono font-semibold text-slate-500">${p.orden || '#FLASH'} • ${formatearFechaHistorial(p.fecha)}</span>
