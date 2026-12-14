@@ -54,16 +54,32 @@ try {
 // Helper universal para resolver registros en PocketBase por id o campo alterno
 async function resolverRegistroPB(coleccion, idOClave, campoAlterno = null) {
   if (!pbActivo || !pb || !idOClave) return null;
-  try {
-    return await pb.collection(coleccion).getOne(idOClave);
-  } catch (e) {
-    if (campoAlterno) {
-      try {
-        return await pb.collection(coleccion).getFirstListItem(`${campoAlterno}="${String(idOClave).replace(/"/g, '\\"')}"`);
-      } catch (e2) {}
+  const clave = String(idOClave).trim();
+  const esIdValidoPB = /^[a-zA-Z0-9]{15}$/.test(clave);
+
+  if (esIdValidoPB) {
+    try {
+      return await pb.collection(coleccion).getOne(clave);
+    } catch (e) {
+      if (e?.status === 404 && localStorage.getItem('pedidosflash_pedido_activo') === clave) {
+        localStorage.removeItem('pedidosflash_pedido_activo');
+        pedidoActivoClienteId = null;
+      }
     }
-    return null;
   }
+
+  if (campoAlterno) {
+    try {
+      return await pb.collection(coleccion).getFirstListItem(`${campoAlterno}="${clave.replace(/"/g, '\\"')}"`);
+    } catch (e2) {}
+  }
+
+  if (!esIdValidoPB && localStorage.getItem('pedidosflash_pedido_activo') === clave) {
+    localStorage.removeItem('pedidosflash_pedido_activo');
+    pedidoActivoClienteId = null;
+  }
+
+  return null;
 }
 
 // Guardar pedido completo en PocketBase (colección: pedidos)
@@ -1782,7 +1798,7 @@ function crearTarjetaFarmaciaHTML(item) {
     <div class="item-producto bg-white p-2.5 rounded-2xl border border-[#ECEEF5] shadow-[0_4px_16px_rgba(11,27,61,0.04)] flex flex-col justify-between relative group hover:shadow-[0_8px_22px_rgba(11,27,61,0.08)] transition-shadow cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
       ${badgeHTML}
       <div class="w-full h-28 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center mb-2 p-1.5">
-        <img src="${item.imagen || 'img/farmacia.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
       </div>
       <div class="flex flex-col">
         <span class="text-[10px] text-secondary font-semibold uppercase tracking-wider truncate">${meta.marca}</span>
