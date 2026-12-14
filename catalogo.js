@@ -809,8 +809,15 @@ const productos = {
     { id: 'b_ex_vino_tinto_blanco_botella_etiqueta_neg', nombre: 'Vino Tinto / Blanco (Botella etiqueta negra/blanca)', precioBase: 0, imagen: 'img/b_ex_vino_tinto_blanco_botella_etiqueta_neg.png' }
   ],
   comida: [
-    { id: 'mc_cafe_capuchino', nombre: 'Café Capuchino Especial ☕', precioBase: 2.00, imagen: 'img/b6.png', badge: 'CAFÉ', local: 'moravos', tiendaId: 'moravos' },
-    { id: 'mc_postre_chocolate', nombre: 'Torta de Chocolate Moravos 🍰', precioBase: 3.00, imagen: 'img/p_quesillo.png', badge: 'POSTRE', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_perro_clasico', nombre: 'Perro Caliente Clásico', precioBase: 1.50, sub: 'perros', desc: 'Salchicha, papitas, repollo, cebolla y salsas de la casa', imagen: 'img/moravos.jpg', badge: 'POPULAR', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_perro_especial', nombre: 'Perro Caliente Especial Moravos', precioBase: 2.50, sub: 'perros', desc: 'Doble salchicha, queso fundido, tocineta, maíz y salsas', imagen: 'img/moravos.jpg', badge: 'TOP', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_hamburguesa_clasica', nombre: 'Hamburguesa Clásica de Carne', precioBase: 3.50, sub: 'hamburguesas', desc: 'Carne artesanal a la plancha, queso amarillo, jamón, vegetales y papas', imagen: 'img/moravos.jpg', badge: 'POPULAR', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_hamburguesa_especial', nombre: 'Hamburguesa Especial Moravos', precioBase: 5.00, sub: 'hamburguesas', desc: 'Doble carne, tocineta crocante, huevo, queso fundido y salsa especial', imagen: 'img/moravos.jpg', badge: 'DESTACADO', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_pepito_mixto', nombre: 'Pepito Mixto Carne y Pollo', precioBase: 5.50, sub: 'perros', desc: 'Pan campesino gratinado con carne, pollo, tocineta, queso y papas', imagen: 'img/moravos.jpg', badge: 'TOP', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_ensalada_cesar', nombre: 'Ensalada César con Pollo', precioBase: 4.50, sub: 'acompanantes', desc: 'Lechuga romana fresca, pechuga a la plancha, crutones, parmesano y aderezo César', imagen: 'img/moravos.jpg', badge: 'DESTACADO', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_racion_papas', nombre: 'Ración de Papas Fritas con Queso', precioBase: 2.50, sub: 'acompanantes', desc: 'Papas crujientes bañadas en queso fundido y tocineta', imagen: 'img/moravos.jpg', badge: 'POPULAR', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_cafe_capuchino', nombre: 'Café Capuchino Especial', precioBase: 2.00, sub: 'cafe', desc: 'Espresso cremoso con leche vaporizada y cacao espolvoreado', imagen: 'img/moravos.jpg', badge: 'CAFÉ', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_torta_chocolate', nombre: 'Torta de Chocolate Moravos', precioBase: 3.00, sub: 'cafe', desc: 'Porción húmeda de chocolate con cubierta cremosa', imagen: 'img/p_quesillo.png', badge: 'POSTRE', local: 'moravos', tiendaId: 'moravos' }
   ],
   limpieza: [
     { id: 'l_vinagre_lavina_150ml', nombre: 'Vinagre La Viña 150ml', precioBase: 0.39, imagen: 'img/l_vinagre_lavina_150ml.png' },
