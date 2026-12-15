@@ -1782,7 +1782,7 @@ function crearTarjetaFarmaciaHTML(item) {
         <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-6 h-6 rounded-full bg-white text-[#0B1B3D] flex items-center justify-center shadow-xs active:bg-gray-200">
           <span class="material-symbols-outlined text-[13px] font-bold">remove</span>
         </button>
-        <span data-cant-id="${item.id}" class="text-[12px] px-2 text-[#0B1B3D] font-bold">${cantEnCarrito}</span>
+        <span class="text-[12px] px-2 text-[#0B1B3D] font-bold">${cantEnCarrito}</span>
         <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-6 h-6 rounded-full bg-[#D82D1C] text-white flex items-center justify-center shadow-xs active:scale-95">
           <span class="material-symbols-outlined text-[13px] font-bold">add</span>
         </button>
@@ -1807,7 +1807,7 @@ function crearTarjetaFarmaciaHTML(item) {
       </div>
       <div class="mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between gap-1">
         ${precioHTML}
-        <div data-control-id="${item.id}" onclick="event.stopPropagation()">${controlHTML}</div>
+        ${controlHTML}
       </div>
     </div>
   `;
@@ -1914,7 +1914,7 @@ function crearTarjetaFerreteriaHTML(item) {
     controlHTML = `
       <div onclick="event.stopPropagation()" class="flex items-center bg-[#E7E8EE] rounded-full p-0.5 shadow-sm">
         <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-7 h-7 rounded-full bg-white text-[#0B1B3D] font-bold flex items-center justify-center active:scale-95">-</button>
-        <span data-cant-id="${item.id}" class="px-2 text-xs text-[#0B1B3D] font-bold">${cantEnCarrito}</span>
+        <span class="px-2 text-xs text-[#0B1B3D] font-bold">${cantEnCarrito}</span>
         <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-7 h-7 rounded-full bg-[#D82D1C] text-white font-bold flex items-center justify-center active:scale-95">+</button>
       </div>`;
   } else {
@@ -1937,7 +1937,7 @@ function crearTarjetaFerreteriaHTML(item) {
       </div>
       <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 gap-1">
         ${precioHTML}
-        <div data-control-id="${item.id}" onclick="event.stopPropagation()">${controlHTML}</div>
+        ${controlHTML}
       </div>
     </article>
   `;
@@ -2046,7 +2046,7 @@ function crearTarjetaPanaderiaHTML(item) {
         <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-6 h-6 flex items-center justify-center rounded-full bg-[#D82D1C] text-white shadow-sm active:scale-90 transition-transform">
           <span class="material-symbols-outlined text-[13px]">remove</span>
         </button>
-        <span data-cant-id="${item.id}" class="text-[12px] font-bold text-[#0B1E36] px-1">${cantEnCarrito}</span>
+        <span class="text-[12px] font-bold text-[#0B1E36] px-1">${cantEnCarrito}</span>
         <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-6 h-6 flex items-center justify-center rounded-full bg-[#D82D1C] text-white shadow-sm active:scale-90 transition-transform">
           <span class="material-symbols-outlined text-[13px]">add</span>
         </button>
@@ -2071,7 +2071,7 @@ function crearTarjetaPanaderiaHTML(item) {
       </div>
       <div class="flex items-end justify-between mt-3 gap-1">
         ${precioHTML}
-        <div data-control-id="${item.id}" onclick="event.stopPropagation()">${controlHTML}</div>
+        ${controlHTML}
       </div>
     </article>
   `;
@@ -2182,7 +2182,7 @@ function crearTarjetaBebidaHTML(item) {
         <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 active:scale-90 transition-transform">
           <span class="material-symbols-outlined text-[13px] font-bold">remove</span>
         </button>
-        <span data-cant-id="${item.id}" class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
+        <span class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
         <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar cantidad" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 active:scale-90 transition-transform">
           <span class="material-symbols-outlined text-[13px] font-bold">add</span>
         </button>
@@ -2212,7 +2212,7 @@ function crearTarjetaBebidaHTML(item) {
       </div>
       <div class="pt-3 flex items-center justify-between gap-1.5">
         ${precioHTML}
-        <div data-control-id="${item.id}" onclick="event.stopPropagation()">${controlHTML}</div>
+        ${controlHTML}
       </div>
     </div>
   `;
@@ -2328,7 +2328,7 @@ function crearTarjetaViveresHTML(item) {
         <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-black/10 active:scale-90 transition">
           <i class="ph-bold ph-minus text-[10px]"></i>
         </button>
-        <span data-cant-id="${item.id}" class="text-[11px] font-black min-w-[10px] text-center">${cantEnCarrito}</span>
+        <span class="text-[11px] font-black min-w-[10px] text-center">${cantEnCarrito}</span>
         <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar cantidad" class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-black/10 active:scale-90 transition">
           <i class="ph-bold ph-plus text-[10px]"></i>
         </button>
@@ -2354,7 +2354,7 @@ function crearTarjetaViveresHTML(item) {
         </div>
         <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-100">
           ${precioHTML}
-          <div data-control-id="${item.id}" onclick="event.stopPropagation()">${controlHTML}</div>
+          ${controlHTML}
         </div>
       </div>
     </article>
@@ -2490,7 +2490,7 @@ function crearTarjetaCarnesHTML(item) {
     const accionBtn = cantEnCarrito > 0
       ? `<div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C] text-white rounded-xl shadow-sm px-1.5 py-1 gap-1.5">
            <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">-</button>
-           <span data-cant-id="${item.id}" class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
+           <span class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
            <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">+</button>
          </div>`
       : `<button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" class="btn-tactil h-8 px-3 rounded-xl bg-[#D82D1C] hover:bg-[#B82213] text-white text-[11px] font-bold flex items-center justify-center gap-1 transition-all shadow-sm">
@@ -2678,7 +2678,7 @@ function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
         </button>
         <div class="flex items-center bg-[#D82D1C] text-white rounded-xl shadow-sm px-1.5 py-1 gap-1.5">
           <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">-</button>
-          <span data-cant-id="${item.id}" class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
+          <span class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
           <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">+</button>
         </div>
       </div>`;
@@ -2712,7 +2712,7 @@ function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
             ${precioHTML}
             <span class="text-[10px] text-[#00B862] block font-bold leading-none truncate mt-0.5">${meta.notaPie}</span>
           </div>
-          <div data-control-id="${item.id}" onclick="event.stopPropagation()">${controlHTML}</div>
+          ${controlHTML}
         </div>
       </div>
     </div>
@@ -4265,14 +4265,10 @@ function resolverProductoInteligente(terminoBruto) {
 let streamCamaraInterna = null;
 let facingModeActual = 'environment';
 
-let _timerBackupCarrito = null;
 function guardarRespaldoCarrito() {
-  clearTimeout(_timerBackupCarrito);
-  _timerBackupCarrito = setTimeout(() => {
-    try {
-      localStorage.setItem('pedidosflash_carrito_backup', JSON.stringify(carrito));
-    } catch (e) {}
-  }, 350);
+  try {
+    localStorage.setItem('pedidosflash_carrito_backup', JSON.stringify(carrito));
+  } catch (e) {}
 }
 
 function restaurarRespaldoCarrito() {
@@ -5012,7 +5008,7 @@ function agregarAlCarritoDirecto(id, nombre, precio, cantidad = 1, tiendaId = nu
   } else {
     carrito[id].cantidad += cantidad;
   }
-  actualizarTotales(id);
+  actualizarTotales();
 }
 
 let fotoEncargoPersonalizadoBase64 = null;
@@ -5120,83 +5116,13 @@ function filtrarSubViveres(subTipo) {
   seleccionarFiltroViveres(subTipo);
 }
 
-function generarHTMLControlProducto(item) {
-  if (!item) return '';
-  if (item.disponible === false) {
-    return `<span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>`;
-  }
-  const cant = carrito[item.id] ? carrito[item.id].cantidad : 0;
-  const esComida = item.categoria === 'comida' || !!item.tiendaId;
-
-  if (esComida) {
-    if (cant > 0) {
-      return `
-        <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
-          <button type="button" onclick="openCustomizer('${item.id}')" title="Agregar nota" class="btn-tactil w-7 h-7 rounded-lg bg-[#F1F3FF] text-[#505E83] hover:text-[#FF4B3A] flex items-center justify-center">
-            <span class="material-symbols-outlined text-[15px]">tune</span>
-          </button>
-          <div class="flex items-center bg-[#D82D1C] text-white rounded-xl shadow-sm px-1.5 py-1 gap-1.5">
-            <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="btn-tactil w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">-</button>
-            <span data-cant-id="${item.id}" class="text-xs font-black min-w-[12px] text-center">${cant}</span>
-            <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="btn-tactil w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">+</button>
-          </div>
-        </div>`;
-    }
-    return `
-      <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
-        <button type="button" onclick="openCustomizer('${item.id}')" title="Personalizar" class="btn-tactil w-8 h-8 rounded-xl bg-[#F1F3FF] hover:bg-slate-200 text-[#505E83] flex items-center justify-center">
-          <span class="material-symbols-outlined text-[16px]">tune</span>
-        </button>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar" class="btn-tactil w-8 h-8 rounded-xl bg-[#D82D1C] hover:bg-[#B82213] text-white flex items-center justify-center shadow-sm">
-          <span class="material-symbols-outlined text-[18px] font-bold">add</span>
-        </button>
-      </div>`;
-  }
-
-  if (cant > 0) {
-    return `
-      <div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C] text-white rounded-full shadow-sm px-1.5 py-0.5 gap-1.5">
-        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="btn-tactil w-6 h-6 flex items-center justify-center rounded-full hover:bg-black/15 font-black text-xs">-</button>
-        <span data-cant-id="${item.id}" class="text-xs font-black min-w-[14px] text-center">${cant}</span>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="btn-tactil w-6 h-6 flex items-center justify-center rounded-full hover:bg-black/15 font-black text-xs">+</button>
-      </div>`;
-  }
-  return `
-    <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar" class="btn-tactil w-8 h-8 rounded-full bg-[#D82D1C] hover:bg-[#B82213] text-white flex items-center justify-center shadow-sm">
-      <span class="material-symbols-outlined text-[17px] font-bold">add</span>
-    </button>`;
-}
-
-function actualizarTarjetaProductoUnica(id) {
-  const baseId = String(id).replace(/_\d+$/, '').split('__nota_')[0];
-  const item = mapaProductos[baseId];
-  if (!item) return;
-
-  const cant = carrito[baseId] ? carrito[baseId].cantidad : 0;
-  const contadores = document.querySelectorAll(`[data-cant-id="${baseId}"]`);
-  if (cant > 0 && contadores.length > 0) {
-    contadores.forEach(el => { el.textContent = cant; });
-    return;
-  }
-
-  const slots = document.querySelectorAll(`[data-control-id="${baseId}"]`);
-  if (slots.length > 0) {
-    const htmlNuevo = generarHTMLControlProducto(item);
-    slots.forEach(slot => { slot.innerHTML = htmlNuevo; });
-  }
-}
-
 function cambiarCantCarrito(id, delta) {
   if (carrito[id]) {
     carrito[id].cantidad += delta;
     if (carrito[id].cantidad <= 0) delete carrito[id];
   }
-  actualizarTotales(id);
-
-  const modalCarrito = document.getElementById('modal-carrito-detalle');
-  if (modalCarrito && !modalCarrito.classList.contains('hidden')) {
-    renderizarModalCarrito();
-  }
+  actualizarTotales();
+  renderizarModalCarrito();
 
   const pasoDatos = document.getElementById('paso-datos');
   if (pasoDatos && !pasoDatos.classList.contains('hidden') && !esPagoTransporteDirecto) {
@@ -5209,21 +5135,23 @@ function cambiarCantCarrito(id, delta) {
   }
 }
 
-function actualizarTotales(idProductoTocado = null) {
+
+
+function actualizarTotales() {
   guardarRespaldoCarrito();
   const { total, cant } = calcularTotal();
 
   const badgeCant = document.getElementById('badge-nav-cant');
   const badgeMonto = document.getElementById('badge-nav-monto');
-  if (badgeCant) badgeCant.textContent = cant;
-  if (badgeMonto) badgeMonto.textContent = `$${total.toFixed(2)}`;
+  if (badgeCant) badgeCant.innerText = cant;
+  if (badgeMonto) badgeMonto.innerText = `$${total.toFixed(2)}`;
 
   const widgetCant = document.getElementById('txt-widget-cant');
   const widgetMonto = document.getElementById('txt-widget-monto');
   const widgetFlotante = document.getElementById('widget-total-flotante');
 
-  if (widgetCant) widgetCant.textContent = cant;
-  if (widgetMonto) widgetMonto.textContent = `$${total.toFixed(2)}`;
+  if (widgetCant) widgetCant.innerText = cant;
+  if (widgetMonto) widgetMonto.innerText = `$${total.toFixed(2)}`;
 
   const barraPromo = document.getElementById('barra-progreso-promo-20');
   const badgePromo = document.getElementById('badge-contador-promo-20');
@@ -5233,19 +5161,19 @@ function actualizarTotales(idProductoTocado = null) {
     const pct = Math.min(100, Math.round((cant / 20) * 100));
     barraPromo.style.width = `${pct}%`;
     if (cant > 20) {
-      badgePromo.textContent = `✓ ¡GRATIS! (${cant})`;
+      badgePromo.innerHTML = `✓ ¡GRATIS! (${cant})`;
       badgePromo.className = "text-[9px] font-black font-mono bg-emerald-500 text-slate-950 px-2 py-0.5 rounded-full animate-pulse";
-      txtPromo.textContent = "Envío $0.00";
+      txtPromo.innerText = "Envío $0.00";
       txtPromo.className = "text-[9px] text-emerald-300 font-bold";
     } else if (cant === 20) {
-      badgePromo.textContent = "20/20";
+      badgePromo.innerText = "20/20";
       badgePromo.className = "text-[9px] font-black font-mono bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full";
-      txtPromo.textContent = "¡Falta 1!";
+      txtPromo.innerText = "¡Falta 1!";
       txtPromo.className = "text-[9px] text-amber-300 font-bold";
     } else {
-      badgePromo.textContent = `${cant}/20`;
+      badgePromo.innerText = `${cant}/20`;
       badgePromo.className = "text-[9px] font-black font-mono bg-white/15 text-white border border-white/20 px-2 py-0.5 rounded-full";
-      txtPromo.textContent = `Faltan ${20 - cant}`;
+      txtPromo.innerText = `Faltan ${20 - cant}`;
       txtPromo.className = "text-[9px] text-white/75 font-medium";
     }
   }
@@ -5260,30 +5188,49 @@ function actualizarTotales(idProductoTocado = null) {
     }
   }
 
-  if (idProductoTocado) {
-    actualizarTarjetaProductoUnica(idProductoTocado);
+  if (categoriasRenderizadas.bebidas) {
+    renderizarSeccionBebidas();
   } else {
-    if (categoriasRenderizadas.bebidas) renderizarSeccionBebidas();
-    if (categoriasRenderizadas.viveres) renderizarSeccionViveres();
-    if (categoriasRenderizadas.carnes || categoriasRenderizadas.charcuteria) renderizarSeccionCarnes();
-    if (categoriasRenderizadas.farmacia) renderizarSeccionFarmacia();
-    if (categoriasRenderizadas.ferreteria) renderizarSeccionFerreteria();
-    if (categoriasRenderizadas.panaderia) renderizarSeccionPanaderia();
-    if (seccionActual === 'comida' || tiendaAbiertaActualId) {
-      if (tiendaAbiertaActualId) {
-        renderizarMenuLocalActual();
-      } else {
-        renderizarPlatosComidaRapida();
-      }
-    }
+    actualizarBarraCarritoBebidas();
   }
 
-  actualizarBarraCarritoBebidas();
-  actualizarBarraCarritoViveres();
-  actualizarBarraCarritoCarnes();
-  actualizarBarraCarritoFarmacia();
-  actualizarBarraCarritoFerreteria();
-  actualizarBarraCarritoPanaderia();
+  if (categoriasRenderizadas.viveres) {
+    renderizarSeccionViveres();
+  } else {
+    actualizarBarraCarritoViveres();
+  }
+
+  if (categoriasRenderizadas.carnes || categoriasRenderizadas.charcuteria) {
+    renderizarSeccionCarnes();
+  } else {
+    actualizarBarraCarritoCarnes();
+  }
+
+  if (categoriasRenderizadas.farmacia) {
+    renderizarSeccionFarmacia();
+  } else {
+    actualizarBarraCarritoFarmacia();
+  }
+
+  if (categoriasRenderizadas.ferreteria) {
+    renderizarSeccionFerreteria();
+  } else {
+    actualizarBarraCarritoFerreteria();
+  }
+
+  if (categoriasRenderizadas.panaderia) {
+    renderizarSeccionPanaderia();
+  } else {
+    actualizarBarraCarritoPanaderia();
+  }
+
+  if (seccionActual === 'comida' || tiendaAbiertaActualId) {
+    if (tiendaAbiertaActualId) {
+      renderizarMenuLocalActual();
+    } else {
+      renderizarPlatosComidaRapida();
+    }
+  }
   actualizarBarraCarritoComida();
 }
 
