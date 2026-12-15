@@ -9,7 +9,7 @@ let infoLocales = {
     logo: 'img/moravos.jpg',
     portada: 'img/moravos.jpg',
     tiempo: '15-20 min',
-    tarifa: '$1.00',
+    tarifa: '$0.70 - $0.95',
     horario: 'Abierto',
     categoriaComida: 'cafe',
     porcentajeComision: 8
@@ -809,14 +809,8 @@ const productos = {
     { id: 'b_ex_vino_tinto_blanco_botella_etiqueta_neg', nombre: 'Vino Tinto / Blanco (Botella etiqueta negra/blanca)', precioBase: 0, imagen: 'img/b_ex_vino_tinto_blanco_botella_etiqueta_neg.png' }
   ],
   comida: [
-    { id: 'mc_perro_clasico', nombre: 'Perro Caliente Clásico', precioBase: 1.50, sub: 'perros', desc: 'Salchicha, papitas, repollo, cebolla y salsas de la casa', imagen: 'img/perro.webp', badge: 'POPULAR', local: 'moravos', tiendaId: 'moravos' },
-    { id: 'mc_perro_especial', nombre: 'Perro Caliente Especial Moravos', precioBase: 2.50, sub: 'perros', desc: 'Doble salchicha, queso fundido, tocineta, maíz y salsas', imagen: 'img/perro.webp', badge: 'TOP', local: 'moravos', tiendaId: 'moravos' },
-    { id: 'mc_hamburguesa_clasica', nombre: 'Hamburguesa Clásica de Carne', precioBase: 3.50, sub: 'hamburguesas', desc: 'Carne artesanal a la plancha, queso amarillo, jamón, vegetales y papas', imagen: 'img/hamburguesa.webp', badge: 'POPULAR', local: 'moravos', tiendaId: 'moravos' },
-    { id: 'mc_hamburguesa_especial', nombre: 'Hamburguesa Especial Moravos', precioBase: 5.00, sub: 'hamburguesas', desc: 'Doble carne, tocineta crocante, huevo, queso fundido y salsa especial', imagen: 'img/hamburguesa.webp', badge: 'DESTACADO', local: 'moravos', tiendaId: 'moravos' },
-    { id: 'mc_pepito_mixto', nombre: 'Pepito Mixto Carne y Pollo', precioBase: 5.50, sub: 'perros', desc: 'Pan campesino gratinado con carne, pollo, tocineta, queso y papas', imagen: 'img/moravos.jpg', badge: 'TOP', local: 'moravos', tiendaId: 'moravos' },
-    { id: 'mc_ensalada_cesar', nombre: 'Ensalada César con Pollo', precioBase: 4.50, sub: 'acompanantes', desc: 'Lechuga romana fresca, pechuga a la plancha, crutones, parmesano y aderezo César', imagen: 'img/moravos.jpg', badge: 'DESTACADO', local: 'moravos', tiendaId: 'moravos' },
-    { id: 'mc_racion_papas', nombre: 'Ración de Papas Fritas con Queso', precioBase: 2.50, sub: 'acompanantes', desc: 'Papas crujientes bañadas en queso fundido y tocineta', imagen: 'img/moravos.jpg', badge: 'POPULAR', local: 'moravos', tiendaId: 'moravos' },
-    
+    { id: 'mc_cafe_capuchino', nombre: 'Café Capuchino Especial ☕', precioBase: 2.00, imagen: 'img/b6.png', badge: 'CAFÉ', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_postre_chocolate', nombre: 'Torta de Chocolate Moravos 🍰', precioBase: 3.00, imagen: 'img/p_quesillo.png', badge: 'POSTRE', local: 'moravos', tiendaId: 'moravos' },
   ],
   limpieza: [
     { id: 'l_vinagre_lavina_150ml', nombre: 'Vinagre La Viña 150ml', precioBase: 0.39, imagen: 'img/l_vinagre_lavina_150ml.png' },
@@ -1034,16 +1028,16 @@ const productos = {
     { id: 'l_ex_toallas_sanitarias_wanito_securezza_al', nombre: 'Toallas Sanitarias Wanito / Securezza / Always (Paquete plástico)', precioBase: 0, imagen: 'img/l_ex_toallas_sanitarias_wanito_securezza_al.png', badge: 'HIGIENE' }
   ],
   farmacia: [
-    { id: 'far_acetaminofen', nombre: 'Acetaminofén 500mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.jfif', badge: 'Sin Récipe', sub: 'dolor', marca: 'Laboratorios Calox', desc: 'Caja / Blíster 10 tabletas' },
-    { id: 'far_ibuprofeno', nombre: 'Ibuprofeno 400mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.jfif', badge: '🔥 Más Vendido', sub: 'dolor', marca: 'Bayer / Alivio Rápido', desc: '10 cápsulas blandas' },
-    { id: 'far_loratadina', nombre: 'Loratadina 10mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.jfif', badge: 'Antialérgico', sub: 'antialergicos', marca: 'Genérico Seguro', desc: '10 tabletas antialérgico' },
-    { id: 'far_omeprazol', nombre: 'Omeprazol 20mg (Blíster 10 cápsulas)', precioBase: 0, imagen: 'img/logo.jfif', sub: 'dolor', marca: 'Calox / Genven', desc: 'Protector gástrico • 10 cápsulas' },
-    { id: 'far_alcohol', nombre: 'Alcohol Antiséptico 70% (250ml)', precioBase: 0, imagen: 'img/logo.jfif', badge: 'Esencial', sub: 'auxilios', marca: 'Primeros Auxilios', desc: 'Antiséptico uso externo' },
-    { id: 'far_curitas', nombre: 'Curitas Adhesivas (Caja)', precioBase: 0, imagen: 'img/logo.jfif', sub: 'auxilios', marca: 'Curación Rápida', desc: 'Protección flexible de heridas' },
-    { id: 'far_gasa', nombre: 'Gasa Estéril y Adhesivo (Microporo)', precioBase: 0, imagen: 'img/logo.jfif', sub: 'auxilios', marca: 'Curación Rápida', desc: '5 gasas + 1 adhesivo' },
-    { id: 'far_suero_oral', nombre: 'Suero Oral Rehidratante 500ml', precioBase: 0, imagen: 'img/logo.jfif', badge: 'Salud', sub: 'vitaminas', marca: 'Electrolitos', desc: 'Hidratación inmediata • 500ml' },
-    { id: 'far_vitamina_c', nombre: 'Vitamina C 500mg (20 tab efervescentes)', precioBase: 0, imagen: 'img/logo.jfif', badge: 'Inmunidad', sub: 'vitaminas', marca: 'Inmunidad Flash', desc: 'Tubo 20 tab efervescentes' },
-    { id: 'far_panales_etapa3', nombre: 'Pañales Etapa 3 (Pack 16 uds)', precioBase: 0, imagen: 'img/logo.jfif', sub: 'bebe', marca: 'Huggies / Pampers', desc: 'Pack 16 unidades' }
+    { id: 'far_acetaminofen', nombre: 'Acetaminofén 500mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/farmacia.webp', badge: 'Sin Récipe', sub: 'dolor', marca: 'Laboratorios Calox', desc: 'Caja / Blíster 10 tabletas' },
+    { id: 'far_ibuprofeno', nombre: 'Ibuprofeno 400mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/farmacia.webp', badge: '🔥 Más Vendido', sub: 'dolor', marca: 'Bayer / Alivio Rápido', desc: '10 cápsulas blandas' },
+    { id: 'far_loratadina', nombre: 'Loratadina 10mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/farmacia.webp', badge: 'Antialérgico', sub: 'antialergicos', marca: 'Genérico Seguro', desc: '10 tabletas antialérgico' },
+    { id: 'far_omeprazol', nombre: 'Omeprazol 20mg (Blíster 10 cápsulas)', precioBase: 0, imagen: 'img/farmacia.webp', sub: 'dolor', marca: 'Calox / Genven', desc: 'Protector gástrico • 10 cápsulas' },
+    { id: 'far_alcohol', nombre: 'Alcohol Antiséptico 70% (250ml)', precioBase: 0, imagen: 'img/farmacia.webp', badge: 'Esencial', sub: 'auxilios', marca: 'Primeros Auxilios', desc: 'Antiséptico uso externo' },
+    { id: 'far_curitas', nombre: 'Curitas Adhesivas (Caja)', precioBase: 0, imagen: 'img/farmacia.webp', sub: 'auxilios', marca: 'Curación Rápida', desc: 'Protección flexible de heridas' },
+    { id: 'far_gasa', nombre: 'Gasa Estéril y Adhesivo (Microporo)', precioBase: 0, imagen: 'img/farmacia.webp', sub: 'auxilios', marca: 'Curación Rápida', desc: '5 gasas + 1 adhesivo' },
+    { id: 'far_suero_oral', nombre: 'Suero Oral Rehidratante 500ml', precioBase: 0, imagen: 'img/farmacia.webp', badge: 'Salud', sub: 'vitaminas', marca: 'Electrolitos', desc: 'Hidratación inmediata • 500ml' },
+    { id: 'far_vitamina_c', nombre: 'Vitamina C 500mg (20 tab efervescentes)', precioBase: 0, imagen: 'img/farmacia.webp', badge: 'Inmunidad', sub: 'vitaminas', marca: 'Inmunidad Flash', desc: 'Tubo 20 tab efervescentes' },
+    { id: 'far_panales_etapa3', nombre: 'Pañales Etapa 3 (Pack 16 uds)', precioBase: 0, imagen: 'img/farmacia.webp', sub: 'bebe', marca: 'Huggies / Pampers', desc: 'Pack 16 unidades' }
   ],
   ferreteria: [
     { id: 'fer_bombillo_led', nombre: 'Bombillo LED 12W Luz Blanca E27', precioBase: 0, imagen: 'img/ferreteria.webp', badge: 'MÁS VENDIDO', sub: 'iluminacion', marca: 'SYLVANIA', desc: 'Ahorrador 1000lm • 10.000h vida' },

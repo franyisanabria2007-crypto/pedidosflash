@@ -54,32 +54,16 @@ try {
 // Helper universal para resolver registros en PocketBase por id o campo alterno
 async function resolverRegistroPB(coleccion, idOClave, campoAlterno = null) {
   if (!pbActivo || !pb || !idOClave) return null;
-  const clave = String(idOClave).trim();
-  const esIdValidoPB = /^[a-zA-Z0-9]{15}$/.test(clave);
-
-  if (esIdValidoPB) {
-    try {
-      return await pb.collection(coleccion).getOne(clave);
-    } catch (e) {
-      if (e?.status === 404 && localStorage.getItem('pedidosflash_pedido_activo') === clave) {
-        localStorage.removeItem('pedidosflash_pedido_activo');
-        pedidoActivoClienteId = null;
-      }
+  try {
+    return await pb.collection(coleccion).getOne(idOClave);
+  } catch (e) {
+    if (campoAlterno) {
+      try {
+        return await pb.collection(coleccion).getFirstListItem(`${campoAlterno}="${String(idOClave).replace(/"/g, '\\"')}"`);
+      } catch (e2) {}
     }
+    return null;
   }
-
-  if (campoAlterno) {
-    try {
-      return await pb.collection(coleccion).getFirstListItem(`${campoAlterno}="${clave.replace(/"/g, '\\"')}"`);
-    } catch (e2) {}
-  }
-
-  if (!esIdValidoPB && localStorage.getItem('pedidosflash_pedido_activo') === clave) {
-    localStorage.removeItem('pedidosflash_pedido_activo');
-    pedidoActivoClienteId = null;
-  }
-
-  return null;
 }
 
 // Guardar pedido completo en PocketBase (colección: pedidos)
@@ -157,20 +141,11 @@ async function sincronizarTiendasDesdePocketBase() {
     const aplicarTiendaPB = (t) => {
       if (!t) return;
       const tid = t.firebase_id || t.slug || t.clave || t.id;
-      const logoUrl = t.logo && !String(t.logo).startsWith('http') && !String(t.logo).startsWith('img/')
-        ? pb.files.getURL(t, t.logo)
-        : (t.logo || (infoLocales[tid] && infoLocales[tid].logo) || 'img/logo.jfif');
-      infoLocales[tid] = {
-        ...(infoLocales[tid] || {}),
-        ...t,
-        id: tid,
-        logo: logoUrl,
-        portada: t.portada || logoUrl
-      };
+      infoLocales[tid] = { ...(infoLocales[tid] || {}), ...t, id: tid };
     };
-    const listaTiendas = await pb.collection('tiendas').getFullList({ perPage: 500 });
+    const listaTiendas = await pb.collection('tiendas').getFullList();
     listaTiendas.forEach(aplicarTiendaPB);
-    if (typeof renderizarLocalesComerciales === 'function') renderizarLocalesComerciales();
+    renderizarLocalesComerciales();
 
     pb.collection('tiendas').subscribe('*', (e) => {
       if (e.action === 'delete') {
@@ -179,10 +154,10 @@ async function sincronizarTiendasDesdePocketBase() {
       } else {
         aplicarTiendaPB(e.record);
       }
-      if (typeof renderizarLocalesComerciales === 'function') renderizarLocalesComerciales();
-      if (typeof tiendaAbiertaActualId !== 'undefined' && tiendaAbiertaActualId && infoLocales[tiendaAbiertaActualId]) {
-        if (typeof renderizarCategoriasLocal === 'function') renderizarCategoriasLocal(tiendaAbiertaActualId);
-        if (typeof renderizarMenuLocalActual === 'function') renderizarMenuLocalActual();
+      renderizarLocalesComerciales();
+      if (tiendaAbiertaActualId && infoLocales[tiendaAbiertaActualId]) {
+        renderizarCategoriasLocal(tiendaAbiertaActualId);
+        renderizarMenuLocalActual();
       }
     });
   } catch (err) {
@@ -192,39 +167,14 @@ async function sincronizarTiendasDesdePocketBase() {
   try {
     const aplicarProdTiendaPB = (pt) => {
       if (!pt || !pt.tiendaId) return;
-      const tid = String(pt.tiendaId).trim();
+      const tid = pt.tiendaId;
       const pid = pt.codigo_id || pt.id;
       if (!productosDinamicosTiendas[tid]) productosDinamicosTiendas[tid] = {};
-
-      let imgFinal = pt.imagen || pt.imagen_url || pt.foto || '';
-      if (imgFinal && !imgFinal.startsWith('http') && !imgFinal.startsWith('img/') && !imgFinal.startsWith('data:')) {
-        imgFinal = pb.files.getURL(pt, imgFinal);
-      }
-
-      productosDinamicosTiendas[tid][pid] = {
-        ...pt,
-        id: pid,
-        tiendaId: tid,
-        nombre: pt.nombre || 'Producto',
-        descripcion: pt.descripcion || pt.desc || '',
-        desc: pt.descripcion || pt.desc || '',
-        imagen: imgFinal || 'img/logo.jfif',
-        precioBase: parseFloat(pt.precioBase ?? pt.precio ?? 0) || 0,
-        disponible: pt.disponible !== false
-      };
+      productosDinamicosTiendas[tid][pid] = { ...pt, id: pid, tiendaId: tid, precioBase: parseFloat(pt.precioBase || pt.precio || 0) };
     };
-
-    const listaPT = await pb.collection('productos_tiendas').getFullList({ perPage: 500 });
+    const listaPT = await pb.collection('productos_tiendas').getFullList();
     listaPT.forEach(aplicarProdTiendaPB);
     if (typeof reconstruirMapaProductos === 'function') reconstruirMapaProductos();
-    if (typeof actualizarTotales === 'function') actualizarTotales();
-
-    if (typeof tiendaAbiertaActualId !== 'undefined' && tiendaAbiertaActualId) {
-      if (typeof renderizarCategoriasLocal === 'function') renderizarCategoriasLocal(tiendaAbiertaActualId);
-      if (typeof renderizarMenuLocalActual === 'function') renderizarMenuLocalActual();
-    } else if (typeof seccionActual !== 'undefined' && seccionActual === 'comida') {
-      if (typeof renderizarLocalesComerciales === 'function') renderizarLocalesComerciales();
-    }
 
     pb.collection('productos_tiendas').subscribe('*', (e) => {
       if (e.action === 'delete' && e.record && e.record.tiendaId) {
@@ -236,12 +186,11 @@ async function sincronizarTiendasDesdePocketBase() {
         aplicarProdTiendaPB(e.record);
       }
       if (typeof reconstruirMapaProductos === 'function') reconstruirMapaProductos();
-      if (typeof actualizarTotales === 'function') actualizarTotales();
-      if (typeof tiendaAbiertaActualId !== 'undefined' && tiendaAbiertaActualId) {
-        if (typeof renderizarCategoriasLocal === 'function') renderizarCategoriasLocal(tiendaAbiertaActualId);
-        if (typeof renderizarMenuLocalActual === 'function') renderizarMenuLocalActual();
-      } else if (typeof seccionActual !== 'undefined' && seccionActual === 'comida') {
-        if (typeof renderizarLocalesComerciales === 'function') renderizarLocalesComerciales();
+      if (tiendaAbiertaActualId) {
+        renderizarCategoriasLocal(tiendaAbiertaActualId);
+        renderizarMenuLocalActual();
+      } else if (seccionActual === 'comida') {
+        renderizarLocalesComerciales();
       }
     });
   } catch (err) {
@@ -1322,76 +1271,166 @@ const TARIFA_NIRGUA_METROS = {
   topeMaximo: 0.95
 };
 
-// ================= REGLA OFICIAL DE TARIFAS DELIVERY Y TRANSPORTE =================
-const TARIFA_METRO_EXTERIOR = 0.21;
-const TARIFA_FIJA_NIRGUA = 1.00;
+function calcularTarifaNirguaPorKm(distanciaMetros) {
+  const cfg = (typeof tarifasTransporte !== 'undefined' && tarifasTransporte && tarifasTransporte.tarifa_nirgua_metros) || TARIFA_NIRGUA_METROS;
+  const baseMetros = Number(cfg.baseMetros) || 500;
+  const pasoMetros = Number(cfg.pasoMetros) || 500;
+  const precioBase = Number(cfg.precioBase) || 0.70;
+  const incrementoPorPaso = Number(cfg.incrementoPorPaso) || 0.15;
+  const topeMaximo = Number(cfg.topeMaximo) || 0.95;
 
-function calcularTarifaDelivery({ dentroDeNirgua, distanciaMetros = 0, tarifaZonaFija = null }) {
-  if (dentroDeNirgua) {
-    return Number(TARIFA_FIJA_NIRGUA.toFixed(2));
-  }
-  if (typeof tarifaZonaFija === "number" && !isNaN(tarifaZonaFija)) {
-    return Number(tarifaZonaFija.toFixed(2));
-  }
   const metros = Math.max(0, Number(distanciaMetros) || 0);
-  return Number((metros * TARIFA_METRO_EXTERIOR).toFixed(2));
+  if (metros <= baseMetros) {
+    return precioBase;
+  }
+
+  const pasosExtra = Math.ceil((metros - baseMetros) / pasoMetros);
+  const total = precioBase + (pasosExtra * incrementoPorPaso);
+  const redondeado = Math.round(total * 100) / 100;
+  return Math.min(topeMaximo, redondeado);
+}
+
+// ================= LÍMITES DE NIRGUA Y EXCESO POR CADA 500m ($0.25) =================
+const PUNTOS_LIMITE_NIRGUA_GEOJSON = {
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {},
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-68.5673552, 10.1688065],
+          [-68.575172, 10.1674173],
+          [-68.576692, 10.1561966],
+          [-68.5722407, 10.1476472],
+          [-68.5706122, 10.1411282],
+          [-68.5682238, 10.1357846],
+          [-68.5620355, 10.1361052],
+          [-68.5591042, 10.1400595],
+          [-68.5546529, 10.1440137],
+          [-68.5508531, 10.1509601],
+          [-68.5502017, 10.1525631],
+          [-68.5517216, 10.1545936],
+          [-68.5545443, 10.1557691],
+          [-68.5570414, 10.1557691],
+          [-68.5587785, 10.1591888],
+          [-68.5610584, 10.1613261],
+          [-68.563664, 10.1649594],
+          [-68.566161, 10.1679516],
+          [-68.5674638, 10.1690202]
+        ]
+      }
+    }
+  ]
+};
+
+let capaLimiteNirgua = null;
+
+function obtenerAnilloLimiteNirgua() {
+  const coords = PUNTOS_LIMITE_NIRGUA_GEOJSON.features[0].geometry.coordinates.map(c => [c[0], c[1]]);
+  if (coords.length > 1) {
+    const primero = coords[0];
+    const ultimo = coords[coords.length - 1];
+    if (primero[0] !== ultimo[0] || primero[1] !== ultimo[1]) {
+      coords.push([...primero]);
+    }
+  }
+  return coords; // cada elemento es [lng, lat]
+}
+
+// lat, lng en grados decimales -> true si está dentro del contorno de Nirgua
+function estaDentroLimitesNirgua(lat, lng) {
+  const latNum = Number(lat);
+  const lngNum = Number(lng);
+  if (isNaN(latNum) || isNaN(lngNum)) return true;
+
+  const ring = obtenerAnilloLimiteNirgua();
+  let dentro = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1]; // lng, lat
+    const xj = ring[j][0], yj = ring[j][1];
+    const intersecta = ((yi > latNum) !== (yj > latNum)) &&
+      (lngNum < ((xj - xi) * (latNum - yi)) / ((yj - yi) || 1e-12) + xi);
+    if (intersecta) dentro = !dentro;
+  }
+  return dentro;
+}
+
+// Distancia en metros desde (lat, lng) al segmento [A, B] donde A y B son [lng, lat]
+function distanciaPuntoASegmentoMetros(lat, lng, segA, segB) {
+  const latScale = 111320;
+  const lngScale = 111320 * Math.cos((lat * Math.PI) / 180);
+
+  const px = (lng - segA[0]) * lngScale;
+  const py = (lat - segA[1]) * latScale;
+  const vx = (segB[0] - segA[0]) * lngScale;
+  const vy = (segB[1] - segA[1]) * latScale;
+
+  const lenSq = vx * vx + vy * vy;
+  let t = lenSq > 0 ? (px * vx + py * vy) / lenSq : 0;
+  t = Math.max(0, Math.min(1, t));
+
+  const projX = t * vx;
+  const projY = t * vy;
+  const dx = px - projX;
+  const dy = py - projY;
+
+  return Math.round(Math.sqrt(dx * dx + dy * dy));
+}
+
+// Devuelve metros excedidos fuera del límite de Nirgua (0 si está dentro)
+function calcularMetrosFueraLimitesNirgua(lat, lng) {
+  const latNum = Number(lat);
+  const lngNum = Number(lng);
+  if (isNaN(latNum) || isNaN(lngNum)) return 0;
+  if (estaDentroLimitesNirgua(latNum, lngNum)) return 0;
+
+  const ring = obtenerAnilloLimiteNirgua();
+  let minDist = Infinity;
+  for (let i = 0; i < ring.length - 1; i++) {
+    const d = distanciaPuntoASegmentoMetros(latNum, lngNum, ring[i], ring[i + 1]);
+    if (d < minDist) minDist = d;
+  }
+  return minDist === Infinity ? 0 : minDist;
+}
+
+// Calcula recargo por pasar límites: $0.25 por cada 500 metros
+function calcularRecargoExcesoNirgua(lat, lng) {
+  const cfg = (typeof tarifasTransporte !== 'undefined' && tarifasTransporte && tarifasTransporte.tarifa_nirgua_metros) || {};
+  const pasoMetros = Number(cfg.pasoExcesoMetros) || 500;
+  const incrementoPorPaso = Number(cfg.incrementoExcesoPorPaso) || 0.21;
+
+  const metrosFuera = calcularMetrosFueraLimitesNirgua(lat, lng);
+  if (metrosFuera <= 0) {
+    return { metrosFuera: 0, pasos: 0, recargo: 0 };
+  }
+
+  const pasos = Math.ceil(metrosFuera / pasoMetros);
+  const recargo = Math.round(pasos * incrementoPorPaso * 100) / 100;
+  return { metrosFuera, pasos, recargo };
 }
 
 function calcularTarifaConLimiteNirgua(distanciaMetros, destinoCoords = null, origenCoords = null) {
-  let dentroDest = true;
-  let dentroOrig = true;
-  let metrosFuera = 0;
+  const baseUrbana = calcularTarifaNirguaPorKm(distanciaMetros);
+  let excesoDest = { metrosFuera: 0, pasos: 0, recargo: 0 };
+  let excesoOrig = { metrosFuera: 0, pasos: 0, recargo: 0 };
 
   if (Array.isArray(destinoCoords) && destinoCoords.length >= 2) {
-    dentroDest = estaDentroLimitesNirgua(destinoCoords[0], destinoCoords[1]);
-    if (!dentroDest) {
-      metrosFuera = Math.max(metrosFuera, calcularMetrosFueraLimitesNirgua(destinoCoords[0], destinoCoords[1]));
-    }
+    excesoDest = calcularRecargoExcesoNirgua(destinoCoords[0], destinoCoords[1]);
   }
   if (Array.isArray(origenCoords) && origenCoords.length >= 2) {
-    dentroOrig = estaDentroLimitesNirgua(origenCoords[0], origenCoords[1]);
-    if (!dentroOrig) {
-      metrosFuera = Math.max(metrosFuera, calcularMetrosFueraLimitesNirgua(origenCoords[0], origenCoords[1]));
-    }
+    excesoOrig = calcularRecargoExcesoNirgua(origenCoords[0], origenCoords[1]);
   }
 
-  const dentroDeNirgua = dentroDest && dentroOrig;
-  const total = calcularTarifaDelivery({
-    dentroDeNirgua,
-    distanciaMetros: metrosFuera > 0 ? metrosFuera : distanciaMetros,
-    tarifaZonaFija: null
-  });
-
+  const excesoMax = excesoDest.recargo >= excesoOrig.recargo ? excesoDest : excesoOrig;
+  const total = Math.round((baseUrbana + excesoMax.recargo) * 100) / 100;
   return {
     total,
-    baseUrbana: TARIFA_FIJA_NIRGUA,
-    dentroDeNirgua,
-    exceso: {
-      metrosFuera: dentroDeNirgua ? 0 : metrosFuera,
-      pasos: 0,
-      recargo: dentroDeNirgua ? 0 : total
-    }
+    baseUrbana,
+    exceso: excesoMax
   };
 }
-
-function obtenerTarifaDeliveryCliente(lat, lng) {
-  if (estaEnZonaSalom(lat, lng)) {
-    return calcularTarifaDelivery({
-      dentroDeNirgua: false,
-      tarifaZonaFija: (typeof datosSalom !== 'undefined' && datosSalom && datosSalom.properties && typeof datosSalom.properties.tarifa === 'number') ? datosSalom.properties.tarifa : 4.00
-    });
-  }
-  if (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng)) {
-    const dentro = estaDentroLimitesNirgua(lat, lng);
-    const metrosFuera = dentro ? 0 : calcularMetrosFueraLimitesNirgua(lat, lng);
-    return calcularTarifaDelivery({
-      dentroDeNirgua: dentro,
-      distanciaMetros: metrosFuera
-    });
-  }
-  return TARIFA_FIJA_NIRGUA;
-}
-
 
 function dibujarLimiteNirguaEnMapa(mapInstance) {
   if (!mapInstance || typeof L === 'undefined') return null;
@@ -1798,7 +1837,7 @@ function crearTarjetaFarmaciaHTML(item) {
     <div class="item-producto bg-white p-2.5 rounded-2xl border border-[#ECEEF5] shadow-[0_4px_16px_rgba(11,27,61,0.04)] flex flex-col justify-between relative group hover:shadow-[0_8px_22px_rgba(11,27,61,0.08)] transition-shadow cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
       ${badgeHTML}
       <div class="w-full h-28 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center mb-2 p-1.5">
-        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        <img src="${item.imagen || 'img/farmacia.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
       </div>
       <div class="flex flex-col">
         <span class="text-[10px] text-secondary font-semibold uppercase tracking-wider truncate">${meta.marca}</span>
@@ -2637,7 +2676,29 @@ function renderizarCatalogo(forzarTodas = false) {
 
 let tiendaAbiertaActualId = null;
 
+function obtenerPlatosDeLocal(localId) {
+  const mapaPlatosTienda = {};
+  (productos.comida || []).filter(p => (p.local === localId || p.tiendaId === localId)).forEach(p => {
+    mapaPlatosTienda[p.id] = { ...p, tiendaId: localId };
+  });
 
+  if (productosDinamicosTiendas && productosDinamicosTiendas[localId]) {
+    Object.keys(productosDinamicosTiendas[localId]).forEach(pid => {
+      const pFB = productosDinamicosTiendas[localId][pid];
+      if (pFB.eliminado === true) {
+        delete mapaPlatosTienda[pid];
+      } else {
+        mapaPlatosTienda[pid] = {
+          ...(mapaPlatosTienda[pid] || {}),
+          ...pFB,
+          id: pid,
+          tiendaId: localId
+        };
+      }
+    });
+  }
+  return Object.values(mapaPlatosTienda);
+}
 
 function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
   const estaAgotado = item.disponible === false;
@@ -5135,7 +5196,14 @@ function cambiarCantCarrito(id, delta) {
   }
 }
 
-
+function calcularTotal() {
+  let total = 0, cant = 0;
+  Object.keys(carrito).forEach(id => {
+    if (!carrito[id].esPersonalizado) total += carrito[id].cantidad * (carrito[id].precio || 0);
+    cant += carrito[id].cantidad;
+  });
+  return { total, cant };
+}
 
 function actualizarTotales() {
   guardarRespaldoCarrito();
@@ -8328,64 +8396,3 @@ window.toggleDetalleOrdenExito = toggleDetalleOrdenExito;
     currentPull = 0;
   });
 })();
-
-function obtenerPlatosDeLocal(localId) {
-  const mapaPlatosTienda = {};
-  const dinamicos = (productosDinamicosTiendas && productosDinamicosTiendas[localId]) || {};
-  const hayDinamicosReales = Object.values(dinamicos).some(p => p && !p.eliminado);
-
-  if (!hayDinamicosReales) {
-    (productos.comida || []).filter(p => (p.local === localId || p.tiendaId === localId)).forEach(p => {
-      mapaPlatosTienda[p.id] = { ...p, tiendaId: localId };
-    });
-  }
-
-  Object.keys(dinamicos).forEach(pid => {
-    const pFB = dinamicos[pid];
-    if (!pFB || pFB.eliminado === true) {
-      delete mapaPlatosTienda[pid];
-    } else {
-      mapaPlatosTienda[pid] = {
-        ...pFB,
-        id: pid,
-        tiendaId: localId
-      };
-    }
-  });
-
-  return Object.values(mapaPlatosTienda);
-}
-
-function calcularTotal() {
-  let total = 0;
-  let cant = 0;
-
-  Object.keys(carrito).forEach(id => {
-    const item = carrito[id];
-    if (!item || (Number(item.cantidad) || 0) <= 0) {
-      delete carrito[id];
-      return;
-    }
-
-    const baseId = String(id).replace(/_\d+$/, '').split('__nota_')[0];
-    const prodRef = mapaProductos[id] || (item.productoId && mapaProductos[item.productoId]) || mapaProductos[baseId];
-
-    if (prodRef && !item.esPersonalizado && !prodRef.esGranel) {
-      const precioCatalogo = parseFloat(prodRef.precioBase);
-      if (!isNaN(precioCatalogo) && precioCatalogo > 0) {
-        item.precio = precioCatalogo;
-      }
-    }
-
-    const cantidadItem = Number(item.cantidad) || 0;
-    const precioItem = item.esPersonalizado ? 0 : (Number(item.precio) || 0);
-
-    total += cantidadItem * precioItem;
-    cant += cantidadItem;
-  });
-
-  return {
-    total: Number(total.toFixed(2)),
-    cant
-  };
-}

@@ -11,23 +11,23 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Phosphor Icons -->
-  <script src="https://unpkg.com/@phosphor-icons/web" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
   <!-- Leaflet CSS y JS (Diferido para no bloquear el Login) -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" defer></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 
   <!-- Hoja de Estilos Personalizada -->
   <link rel="stylesheet" href="style.css?v=4">
 
   <!-- Tesseract.js (Diferido: solo se usa al escanear fotos) -->
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin="anonymous" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 
   <!-- Preconexión y SDK Oficial de PocketBase -->
   <link rel="preconnect" href="https://tiny-math-29ef.27nirgua.workers.dev" crossorigin>
-  <script src="https://cdn.jsdelivr.net/npm/pocketbase@0.25.2/dist/pocketbase.umd.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pocketbase@0.25.2/dist/pocketbase.umd.js"></script>
 
   <!-- Google Fonts: Plus Jakarta Sans & Material Symbols Outlined -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -121,7 +121,7 @@
     <!-- INDICADOR PULL-TO-REFRESH CON MANO -->
     <div id="pf-ptr-indicator" class="pf-ptr" aria-hidden="true">
       <div class="pf-ptr-badge">
-        <img src="img/logo.png" alt="Pedidos Flash" class="pf-ptr-logo" />
+        <img src="img/logo.jfif" alt="Pedidos Flash" class="pf-ptr-logo" />
         <span id="pf-ptr-hand" class="pf-ptr-hand">👇</span>
         <span class="pf-ptr-bolt">⚡</span>
         <span id="pf-ptr-text">Desliza para actualizar</span>
@@ -839,7 +839,7 @@
             <!-- 4. Farmacia -->
             <button onclick="cambiarSeccion('farmacia')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
               <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/farmacia.bmp" decoding="async" alt="Farmacia" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+                <img src="img/farmacia.webp" decoding="async" alt="Farmacia" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
               </div>
               <div class="mt-1">
                 <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Farmacia</h2>
