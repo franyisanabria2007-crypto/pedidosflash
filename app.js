@@ -151,21 +151,23 @@ async function actualizarPedidoEnPocketBase(idOOrden, datosUpdate) {
 }
 
 // Sincronización en tiempo real de Tiendas y Productos de Tiendas desde PocketBase
+const _normImgWebp = (r, fb = 'img/logo.webp') => (typeof normalizarRutaImagenWebp === 'function' ? normalizarRutaImagenWebp(r, fb) : (r || fb));
 async function sincronizarTiendasDesdePocketBase() {
   if (!pbActivo || !pb) return;
   try {
     const aplicarTiendaPB = (t) => {
       if (!t) return;
       const tid = t.firebase_id || t.slug || t.clave || t.id;
-      const logoUrl = t.logo && !String(t.logo).startsWith('http') && !String(t.logo).startsWith('img/')
+      const logoUrlRaw = t.logo && !String(t.logo).startsWith('http') && !String(t.logo).startsWith('img/')
         ? pb.files.getURL(t, t.logo)
-        : (t.logo || (infoLocales[tid] && infoLocales[tid].logo) || 'img/logo.jfif');
+        : (t.logo || (infoLocales[tid] && infoLocales[tid].logo) || 'img/logo.webp');
+      const logoUrl = _normImgWebp(logoUrlRaw, 'img/logo.webp');
       infoLocales[tid] = {
         ...(infoLocales[tid] || {}),
         ...t,
         id: tid,
         logo: logoUrl,
-        portada: t.portada || logoUrl
+        portada: _normImgWebp(t.portada || logoUrl, logoUrl)
       };
     };
     const listaTiendas = await pb.collection('tiendas').getFullList({ perPage: 500 });
@@ -208,7 +210,7 @@ async function sincronizarTiendasDesdePocketBase() {
         nombre: pt.nombre || 'Producto',
         descripcion: pt.descripcion || pt.desc || '',
         desc: pt.descripcion || pt.desc || '',
-        imagen: imgFinal || 'img/logo.jfif',
+        imagen: _normImgWebp(imgFinal || 'img/logo.webp', 'img/logo.webp'),
         precioBase: parseFloat(pt.precioBase ?? pt.precio ?? 0) || 0,
         disponible: pt.disponible !== false
       };
@@ -271,9 +273,15 @@ async function sincronizarCatalogoFlashDesdePocketBase() {
       const catDestino = itemFB.categoria || itemExistente.categoria;
       const precioEfectivo = (catDestino === 'farmacia' || catDestino === 'ferreteria') ? 0 : (!isNaN(nuevoPrecio) ? nuevoPrecio : 0);
       if (!isNaN(precioEfectivo)) itemExistente.precioBase = precioEfectivo;
-      if (itemFB.nombre) itemExistente.nombre = itemFB.nombre;
+      if (itemFB.nombre) {
+        itemExistente.nombre = itemFB.nombre;
+        itemExistente._nombreNorm = typeof normalizarTexto === 'function' ? normalizarTexto(itemFB.nombre) : itemFB.nombre.toLowerCase();
+      }
       if (itemFB.badge !== undefined) itemExistente.badge = itemFB.badge;
-      if (itemFB.imagen) itemExistente.imagen = itemFB.imagen;
+      if (itemFB.imagen) itemExistente.imagen = _normImgWebp(itemFB.imagen, 'img/logo.webp');
+      delete itemExistente._metaViveres;
+      delete itemExistente._metaBebida;
+      delete itemExistente._metaCarnes;
       if (itemFB.sub !== undefined) itemExistente.sub = itemFB.sub;
       if (itemFB.esGranel !== undefined) itemExistente.esGranel = !!itemFB.esGranel;
       if (itemFB.disponible !== undefined) itemExistente.disponible = itemFB.disponible !== false;
@@ -296,7 +304,8 @@ async function sincronizarCatalogoFlashDesdePocketBase() {
         categoria: cat,
         sub: itemFB.sub || '',
         badge: itemFB.badge || '',
-        imagen: itemFB.imagen || 'img/logo.jfif',
+        imagen: _normImgWebp(itemFB.imagen || 'img/logo.webp', 'img/logo.webp'),
+        _nombreNorm: typeof normalizarTexto === 'function' ? normalizarTexto(itemFB.nombre || 'Nuevo Producto') : '',
         esGranel: !!itemFB.esGranel,
         disponible: itemFB.disponible !== false
       };
@@ -313,9 +322,13 @@ async function sincronizarCatalogoFlashDesdePocketBase() {
     items.forEach(it => { if (aplicarItemCatalogoPB(it)) huboCambio = true; });
     if (huboCambio) renderizarCatalogo(false);
 
+    let _pbCatalogoTimer = null;
     pb.collection('catalogo_flash').subscribe('*', (e) => {
       if (aplicarItemCatalogoPB(e.record, e.action === 'delete')) {
-        renderizarCatalogo(false);
+        clearTimeout(_pbCatalogoTimer);
+        _pbCatalogoTimer = setTimeout(() => {
+          renderizarCatalogo(false);
+        }, 250);
       }
     });
   } catch (err) {
@@ -830,7 +843,7 @@ function cerrarSesionUsuario() {
 const CAPAS_MAPA_FLASH = {
   googleCalles: 'https://mt1.google.com/vt/lyrs=m&hl=es&x={x}&y={y}&z={z}',
   googleHibrido: 'https://mt1.google.com/vt/lyrs=y&hl=es&x={x}&y={y}&z={z}',
-  osmRespaldo: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.weed'
+  osmRespaldo: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
 };
 
 // Centro real de Nirgua (OpenStreetMap)
@@ -1925,7 +1938,14 @@ window.seleccionarFiltroHome = seleccionarFiltroHome;
 
 // ================= RENDERIZADO DEL CATÁLOGO & TIENDAS (BAJO DEMANDA ULTRARRÁPIDO) =================
 const categoriasRenderizadas = {};
+const categoriasSucias = {};
 const CATEGORIAS_CATALOGO = ['viveres', 'charcuteria', 'carnes', 'verduras', 'bebidas', 'limpieza', 'farmacia', 'ferreteria', 'panaderia'];
+const VIVERES_BATCH_SIZE = 24;
+let viveresFiltradosActuales = [];
+let viveresMostradosCount = 0;
+let viveresObserver = null;
+const GENERICO_BATCH_SIZE = 24;
+const estadoBatchGenerico = {};
 
 function renderizarCategoriaIndividual(cat) {
   if (cat === 'panaderia') {
@@ -1961,11 +1981,43 @@ function renderizarCategoriaIndividual(cat) {
   }
   const sec = document.getElementById(`grid-${cat}`);
   if (sec && productos[cat]) {
-    sec.innerHTML = productos[cat].map(crearTarjetaProductoHTML).join('');
+    const lista = productos[cat].filter(p => !p.eliminado);
+    if (lista.length > GENERICO_BATCH_SIZE) {
+      estadoBatchGenerico[cat] = { lista, mostrados: 0 };
+      sec.innerHTML = '';
+      cargarMasCategoriaGenerica(cat);
+    } else {
+      sec.innerHTML = lista.map(crearTarjetaProductoHTML).join('');
+      if (window.lucide) lucide.createIcons({ root: sec });
+    }
     categoriasRenderizadas[cat] = true;
-    if (window.lucide) lucide.createIcons({ root: sec });
+    categoriasSucias[cat] = false;
   }
 }
+
+function cargarMasCategoriaGenerica(cat) {
+  const sec = document.getElementById(`grid-${cat}`);
+  const est = estadoBatchGenerico[cat];
+  if (!sec || !est) return;
+  const oldBtn = document.getElementById(`btn-mas-${cat}`);
+  if (oldBtn) oldBtn.remove();
+  const lote = est.lista.slice(est.mostrados, est.mostrados + GENERICO_BATCH_SIZE);
+  if (lote.length === 0) return;
+  sec.insertAdjacentHTML('beforeend', lote.map(crearTarjetaProductoHTML).join(''));
+  est.mostrados += lote.length;
+  if (window.lucide) lucide.createIcons({ root: sec });
+  const restantes = est.lista.length - est.mostrados;
+  if (restantes > 0) {
+    sec.insertAdjacentHTML('beforeend', `
+      <div id="btn-mas-${cat}" class="col-span-2 py-2 flex justify-center">
+        <button type="button" onclick="cargarMasCategoriaGenerica('${cat}')" class="btn-tactil px-5 py-2.5 rounded-full bg-[#0B1B3D] text-white text-xs font-bold shadow-sm">
+          Ver más productos (${restantes} restantes)
+        </button>
+      </div>
+    `);
+  }
+}
+window.cargarMasCategoriaGenerica = cargarMasCategoriaGenerica;
 
 // ================= SECCIÓN: FARMACIA & SALUD 24H =================
 function crearTarjetaFarmaciaHTML(item) {
@@ -2013,7 +2065,7 @@ function crearTarjetaFarmaciaHTML(item) {
     <div class="item-producto bg-white p-2.5 rounded-2xl border border-[#ECEEF5] shadow-[0_4px_16px_rgba(11,27,61,0.04)] flex flex-col justify-between relative group hover:shadow-[0_8px_22px_rgba(11,27,61,0.08)] transition-shadow cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
       ${badgeHTML}
       <div class="w-full h-28 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center mb-2 p-1.5">
-        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
       </div>
       <div class="flex flex-col">
         <span class="text-[10px] text-secondary font-semibold uppercase tracking-wider truncate">${meta.marca}</span>
@@ -2143,7 +2195,7 @@ function crearTarjetaFerreteriaHTML(item) {
     <article class="item-producto bg-white rounded-2xl p-3 flex flex-col justify-between shadow-sm border border-[#EEF2F6] relative group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
       ${badgeHTML}
       <div class="w-full h-32 rounded-xl bg-[#F3F3F9] overflow-hidden relative mb-2.5 flex items-center justify-center p-1.5">
-        <img src="${item.imagen || 'img/ferreteria.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        <img src="${item.imagen || 'img/ferreteria.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
       </div>
       <div>
         <span class="text-[10px] text-[#D82D1C] uppercase font-bold tracking-wider block truncate">${meta.marca}</span>
@@ -2277,7 +2329,7 @@ function crearTarjetaPanaderiaHTML(item) {
     <article class="item-producto w-full bg-white rounded-2xl p-3 shadow-sm border border-slate-100/90 flex flex-col justify-between transition-all hover:shadow-md cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
       <div>
         <div class="relative w-full h-28 rounded-xl overflow-hidden bg-slate-100 mb-2.5 flex items-center justify-center p-1">
-          <img alt="${item.nombre}" loading="lazy" decoding="async" class="w-full h-full object-contain transition-transform duration-300 hover:scale-105" src="${item.imagen || 'img/pan.webp'}" onerror="this.onerror=null; this.src='img/logo.jfif';">
+          <img alt="${item.nombre}" loading="lazy" decoding="async" class="w-full h-full object-contain transition-transform duration-300 hover:scale-105" src="${item.imagen || 'img/pan.webp'}" onerror="this.onerror=null; this.src='img/logo.webp';">
           ${badgeHTML}
         </div>
         <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">${meta.marca}</p>
@@ -2417,7 +2469,7 @@ function crearTarjetaBebidaHTML(item) {
       </button>
       <div onclick="puyarProductoAgregar('${item.id}', event)" class="cursor-pointer">
         <div class="w-full h-32 rounded-xl bg-slate-50 flex items-center justify-center overflow-hidden mb-2.5 p-1.5 relative">
-          <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+          <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
         </div>
         <div class="space-y-0.5">
           <span class="text-[10px] font-bold uppercase tracking-wider ${meta.colorMarca} block truncate">${meta.marca}</span>
@@ -2555,11 +2607,13 @@ function crearTarjetaViveresHTML(item) {
       </button>`;
   }
 
+  const imgSrc = _normImgWebp(item.imagen || 'img/logo.webp', 'img/logo.webp');
+  const nombreNorm = item._nombreNorm || normalizarTexto(item.nombre);
   return `
-    <article class="item-producto bg-white rounded-2xl p-3 shadow-[0_8px_24px_-4px_rgba(11,27,61,0.08),0_2px_6px_-2px_rgba(11,27,61,0.04)] border border-slate-100/80 flex flex-col justify-between relative group hover:border-slate-200 transition cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.grupo}" onclick="puyarProductoAgregar('${item.id}', event)">
+    <article class="item-producto bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex flex-col justify-between relative cursor-pointer ${estaAgotado ? 'opacity-70' : ''}" data-id="${item.id}" data-nombre="${nombreNorm}" data-sub="${meta.grupo}" onclick="puyarProductoAgregar('${item.id}', event)">
       ${badgeHTML}
       <div class="w-full h-28 bg-slate-50 rounded-xl mb-2 flex items-center justify-center p-2 overflow-hidden">
-        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="object-contain h-full w-full rounded-lg mix-blend-multiply group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        <img src="${imgSrc}" loading="lazy" decoding="async" fetchpriority="low" alt="${item.nombre}" class="object-contain h-full w-full rounded-lg" onerror="this.onerror=null; this.src='img/logo.webp';">
       </div>
       <div class="flex-1 flex flex-col justify-between">
         <div>
@@ -2569,38 +2623,160 @@ function crearTarjetaViveresHTML(item) {
         </div>
         <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-100">
           ${precioHTML}
-          ${controlHTML}
+          <div class="pf-ctrl-slot" data-ctrl-id="${item.id}">${controlHTML}</div>
         </div>
       </div>
     </article>
   `;
 }
 
-function renderizarSeccionViveres() {
+function generarControlTarjetaViveres(item) {
+  if (!item) return '';
+  if (item.disponible === false) {
+    return `<span class="text-[9px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">Agotado</span>`;
+  }
+  const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
+  if (cantEnCarrito > 0) {
+    return `
+      <div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C] text-white rounded-full shadow-sm px-1.5 py-0.5 gap-1.5">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-black/10 active:scale-90 transition">
+          <i class="ph-bold ph-minus text-[10px]"></i>
+        </button>
+        <span class="text-[11px] font-black min-w-[10px] text-center">${cantEnCarrito}</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar cantidad" class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-black/10 active:scale-90 transition">
+          <i class="ph-bold ph-plus text-[10px]"></i>
+        </button>
+      </div>`;
+  }
+  return `
+    <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Añadir ${item.nombre}" class="w-7 h-7 rounded-full bg-[#D82D1C] text-white flex items-center justify-center active:scale-90 hover:bg-[#B82213] transition shadow-sm">
+      <i class="ph-bold ph-plus text-xs"></i>
+    </button>`;
+}
+
+function sincronizarControlesViveresEnPantalla(idEspecifico = null) {
+  const grid = document.getElementById('grid-viveres');
+  if (!grid) return;
+  if (idEspecifico) {
+    const slot = grid.querySelector(`.pf-ctrl-slot[data-ctrl-id="${idEspecifico}"]`);
+    if (slot && mapaProductos[idEspecifico]) {
+      slot.innerHTML = generarControlTarjetaViveres(mapaProductos[idEspecifico]);
+    }
+    return;
+  }
+  grid.querySelectorAll('.pf-ctrl-slot[data-ctrl-id]').forEach(slot => {
+    const pid = slot.getAttribute('data-ctrl-id');
+    if (pid && mapaProductos[pid]) {
+      slot.innerHTML = generarControlTarjetaViveres(mapaProductos[pid]);
+    }
+  });
+}
+
+function desconectarObserverViveres() {
+  if (viveresObserver) {
+    viveresObserver.disconnect();
+    viveresObserver = null;
+  }
+}
+
+function cargarMasViveres() {
+  const grid = document.getElementById('grid-viveres');
+  if (!grid || !viveresFiltradosActuales.length) return;
+  const prevSentinel = document.getElementById('viveres-sentinel-mas');
+  if (prevSentinel) prevSentinel.remove();
+
+  if (viveresMostradosCount >= viveresFiltradosActuales.length) return;
+
+  const lote = viveresFiltradosActuales.slice(viveresMostradosCount, viveresMostradosCount + VIVERES_BATCH_SIZE);
+  grid.insertAdjacentHTML('beforeend', lote.map(crearTarjetaViveresHTML).join(''));
+  viveresMostradosCount += lote.length;
+
+  const restantes = viveresFiltradosActuales.length - viveresMostradosCount;
+  if (restantes > 0) {
+    grid.insertAdjacentHTML('beforeend', `
+      <div id="viveres-sentinel-mas" class="col-span-2 py-3 flex flex-col items-center gap-2">
+        <button type="button" onclick="cargarMasViveres()" class="btn-tactil px-5 py-2.5 rounded-full bg-[#0B1B3D] hover:bg-[#162A56] text-white text-xs font-bold shadow-sm">
+          Cargar más víveres (${restantes} restantes)
+        </button>
+      </div>
+    `);
+    const sentinel = document.getElementById('viveres-sentinel-mas');
+    const rootScroll = document.getElementById('main-catalogo');
+    if (sentinel && 'IntersectionObserver' in window) {
+      desconectarObserverViveres();
+      viveresObserver = new IntersectionObserver((entries) => {
+        if (entries.some(e => e.isIntersecting)) {
+          cargarMasViveres();
+        }
+      }, {
+        root: rootScroll || null,
+        rootMargin: '260px 0px'
+      });
+      viveresObserver.observe(sentinel);
+    }
+  } else {
+    desconectarObserverViveres();
+  }
+}
+window.cargarMasViveres = cargarMasViveres;
+
+function renderizarSeccionViveres(mantenerScroll = false) {
   const grid = document.getElementById('grid-viveres');
   if (!grid || !productos.viveres) return;
+
+  desconectarObserverViveres();
 
   const fuente = filtroViveresActual === 'limpieza'
     ? (productos.limpieza || [])
     : productos.viveres;
 
-  const filtrados = fuente.filter(item => {
+  viveresFiltradosActuales = fuente.filter(item => {
     if (item.eliminado) return false;
     if (filtroViveresActual === 'todos' || filtroViveresActual === 'limpieza') return true;
     const meta = typeof obtenerMetadataViveres === 'function' ? obtenerMetadataViveres(item) : { grupo: 'harinas_granos' };
     return meta.grupo === filtroViveresActual;
   });
 
-  if (filtrados.length === 0) {
+  if (viveresFiltradosActuales.length === 0) {
+    viveresMostradosCount = 0;
     grid.innerHTML = `
       <div class="col-span-2 text-center py-10 bg-white rounded-2xl border border-slate-100 shadow-subtle-card space-y-1.5">
         <i class="ph-bold ph-package text-3xl text-slate-300"></i>
         <p class="text-xs font-bold text-slate-600">No hay productos en esta categoría</p>
       </div>
     `;
+  } else if (mantenerScroll && viveresMostradosCount > 0) {
+    const limite = Math.min(viveresMostradosCount, viveresFiltradosActuales.length);
+    viveresMostradosCount = 0;
+    grid.innerHTML = '';
+    const lote = viveresFiltradosActuales.slice(0, limite);
+    grid.insertAdjacentHTML('beforeend', lote.map(crearTarjetaViveresHTML).join(''));
+    viveresMostradosCount = lote.length;
+    const restantes = viveresFiltradosActuales.length - viveresMostradosCount;
+    if (restantes > 0) {
+      grid.insertAdjacentHTML('beforeend', `
+        <div id="viveres-sentinel-mas" class="col-span-2 py-3 flex flex-col items-center gap-2">
+          <button type="button" onclick="cargarMasViveres()" class="btn-tactil px-5 py-2.5 rounded-full bg-[#0B1B3D] hover:bg-[#162A56] text-white text-xs font-bold shadow-sm">
+            Cargar más víveres (${restantes} restantes)
+          </button>
+        </div>
+      `);
+      const sentinel = document.getElementById('viveres-sentinel-mas');
+      const rootScroll = document.getElementById('main-catalogo');
+      if (sentinel && 'IntersectionObserver' in window) {
+        viveresObserver = new IntersectionObserver((entries) => {
+          if (entries.some(e => e.isIntersecting)) cargarMasViveres();
+        }, { root: rootScroll || null, rootMargin: '260px 0px' });
+        viveresObserver.observe(sentinel);
+      }
+    }
   } else {
-    grid.innerHTML = filtrados.map(crearTarjetaViveresHTML).join('');
+    viveresMostradosCount = 0;
+    grid.innerHTML = '';
+    cargarMasViveres();
   }
+  categoriasRenderizadas.viveres = true;
+  categoriasSucias.viveres = false;
   actualizarBarraCarritoViveres();
 }
 
@@ -2727,7 +2903,7 @@ function crearTarjetaCarnesHTML(item) {
     <div class="item-producto bg-white rounded-2xl p-2.5 shadow-subtle-card flex flex-col justify-between hover:shadow-hover-card transition-all group border border-[#EEF2F6] cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
       <div>
         <div class="relative w-full h-32 rounded-xl overflow-hidden mb-2.5 bg-slate-100 flex items-center justify-center">
-          <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+          <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
           <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md ${meta.tagClase} backdrop-blur-sm text-[9px] font-black uppercase tracking-wider">
             ${meta.tagTexto}
           </span>
@@ -2844,10 +3020,21 @@ function renderizarCatalogo(forzarTodas = false) {
     });
   } else {
     Object.keys(categoriasRenderizadas).forEach(cat => {
-      if (categoriasRenderizadas[cat]) renderizarCategoriaIndividual(cat);
+      if (!categoriasRenderizadas[cat]) return;
+      const esActiva =
+        (cat === seccionActual) ||
+        ((cat === 'carnes' || cat === 'charcuteria') && (seccionActual === 'carnes' || seccionActual === 'charcuteria'));
+      if (esActiva) {
+        if (cat === 'viveres') renderizarSeccionViveres(true);
+        else renderizarCategoriaIndividual(cat);
+      } else {
+        categoriasSucias[cat] = true;
+      }
     });
   }
-  renderizarLocalesComerciales();
+  if (seccionActual === 'comida' || tiendaAbiertaActualId) {
+    renderizarLocalesComerciales();
+  }
 }
 
 let tiendaAbiertaActualId = null;
@@ -2913,7 +3100,7 @@ function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
   return `
     <div onclick="${mostrarLocal && loc ? `abrirModalLocal('${loc.id || item.tiendaId}')` : `puyarProductoAgregar('${item.id}', event)`}" class="bg-white rounded-3xl p-3 shadow-md border border-slate-100 flex gap-3 relative overflow-hidden group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}">
       <div class="relative w-28 h-28 flex-shrink-0 rounded-2xl overflow-hidden shadow-inner bg-slate-100">
-        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
         ${badgeHTML}
       </div>
       <div class="flex-1 flex flex-col justify-between min-w-0">
@@ -3004,7 +3191,7 @@ function renderizarLocalesComerciales() {
         <button type="button" onclick="abrirModalLocal('${idLocal}')" class="${anchoCard} btn-tactil bg-white rounded-2xl p-3 shadow-sm border border-slate-200/70 hover:shadow-md transition-all relative flex flex-col justify-between text-left group">
           <div class="w-full">
             <div class="relative w-full h-28 rounded-xl overflow-hidden bg-slate-100">
-              <img alt="${loc.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" decoding="async" src="${meta.portada}" onerror="this.onerror=null; this.src='${loc.logo || 'img/logo.jfif'}';">
+              <img alt="${loc.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" decoding="async" src="${meta.portada}" onerror="this.onerror=null; this.src='${loc.logo || 'img/logo.webp'}';">
               <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
               ${estadoBadge}
               <span class="absolute top-2 right-2 bg-white/95 backdrop-blur-sm text-[#141C2A] text-[10px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-sm">
@@ -3096,7 +3283,7 @@ function abrirModalLocal(localId) {
 
   const meta = typeof obtenerMetadataLocalComida === 'function'
     ? obtenerMetadataLocalComida(loc)
-    : { portada: loc.logo || 'img/logo.jfif', logo: loc.logo || 'img/logo.jfif', direccion: loc.sub || 'Nirgua Centro', tiempo: '15-25 min', tarifa: '$1.00', horario: 'Abierto' };
+    : { portada: loc.logo || 'img/logo.webp', logo: loc.logo || 'img/logo.webp', direccion: loc.sub || 'Nirgua Centro', tiempo: '15-25 min', tarifa: '$1.00', horario: 'Abierto' };
 
   const headerPrincipal = document.getElementById('header-principal');
   const headerBebidas = document.getElementById('header-bebidas');
@@ -3462,7 +3649,7 @@ function crearTarjetaProductoHTML(item) {
     <div class="item-producto cursor-pointer active:scale-[0.98] hover:border-[#FF4B3A]/40 transition-all select-none bg-white border border-[#EEF2F6] p-2.5 rounded-2xl flex flex-col justify-between relative group shadow-subtle-card hover:shadow-hover-card ${cardClases}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${item.sub || ''}" onclick="puyarProductoAgregar('${item.id}', event)">
       ${badgeHTML}
       <div class="w-full h-24 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1.5 relative mb-1.5 pointer-events-none">
-        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
       </div>
       <div class="flex-1 flex flex-col justify-between pointer-events-none">
         <h5 class="text-xs font-bold text-[#111827] leading-tight line-clamp-2 mb-1">${item.nombre}</h5>
@@ -3502,7 +3689,13 @@ function puyarProductoAgregar(id, event) {
   }
 }
 
+let _ultimoCambioSeccion = { sec: '', ts: 0 };
 function cambiarSeccion(seccion) {
+  const ahora = Date.now();
+  if (seccion === _ultimoCambioSeccion.sec && ahora - _ultimoCambioSeccion.ts < 350 && !tiendaAbiertaActualId) {
+    return;
+  }
+  _ultimoCambioSeccion = { sec: seccion, ts: ahora };
   seccionActual = seccion;
   tiendaAbiertaActualId = null;
   document.getElementById('menu-principal-servicios').classList.add('hidden');
@@ -3589,12 +3782,18 @@ function cambiarSeccion(seccion) {
   } else if (seccion === 'comida') {
     renderizarLocalesComerciales();
     categoriasRenderizadas.comida = true;
+  } else if (seccion === 'viveres') {
+    if (!categoriasRenderizadas.viveres || categoriasSucias.viveres) {
+      renderizarSeccionViveres();
+    } else {
+      sincronizarControlesViveresEnPantalla();
+    }
   } else if (!categoriasRenderizadas[seccion] && seccion !== 'transporte') {
+    renderizarCategoriaIndividual(seccion);
+  } else if (categoriasSucias[seccion]) {
     renderizarCategoriaIndividual(seccion);
   } else if (seccion === 'bebidas') {
     renderizarSeccionBebidas();
-  } else if (seccion === 'viveres') {
-    renderizarSeccionViveres();
   } else if (seccion === 'farmacia') {
     renderizarSeccionFarmacia();
   } else if (seccion === 'ferreteria') {
@@ -4278,7 +4477,7 @@ function renderizarResumenConfirmarViaje() {
       this.onerror = null;
       this.src = esCarro ? 'img/taxi icon.webp' : 'img/moto.webp';
     };
-    imgEl.src = esCarro ? 'img/transporte/viajes.jpg' : 'img/transporte/moto.jpg';
+    imgEl.src = esCarro ? 'img/transporte/viajes.webp' : 'img/transporte/moto.webp';
     imgEl.alt = esCarro ? 'Carro Pedido Flash' : 'Moto Pedido Flash';
   }
   if (etaEl) etaEl.textContent = esCarro ? 'Llega en 4 min' : 'Llega en 3 min';
@@ -5402,7 +5601,7 @@ function abrirProgramarPaso2() {
       this.onerror = null;
       this.src = esCarro ? 'img/taxi icon.webp' : 'img/moto.webp';
     };
-    imgEl.src = esCarro ? 'img/transporte/viajes.jpg' : 'img/transporte/moto.jpg';
+    imgEl.src = esCarro ? 'img/transporte/viajes.webp' : 'img/transporte/moto.webp';
     imgEl.alt = esCarro ? 'Carro Pedido Flash' : 'Moto Pedido Flash';
   }
   if (lblFH) lblFH.textContent = `${fechaCorta} • ${hora12}`;
@@ -6455,6 +6654,7 @@ function volverAlMenuPrincipal() {
   if (inp) inp.value = "";
   document.getElementById('contenedor-seccion-activa').classList.add('hidden');
   document.getElementById('menu-principal-servicios').classList.remove('hidden');
+  if (typeof desconectarObserverViveres === 'function') desconectarObserverViveres();
   document.querySelectorAll('.item-producto').forEach(card => card.style.display = "flex");
   actualizarNavActivo('inicio');
   document.querySelectorAll('.pill-filtro-home').forEach(btn => {
@@ -6601,7 +6801,7 @@ function procesarTextoDrawerInline() {
   guardarRespaldoCarrito();
 
   const modalFoto = document.getElementById('modal-foto-resultado');
-  document.getElementById('img-preview-foto').src = "img/logo.jfif";
+  document.getElementById('img-preview-foto').src = "img/logo.webp";
   document.getElementById('laser-scan-anim').style.display = 'none';
   document.getElementById('loader-foto-ia').classList.add('hidden');
   modalFoto.classList.remove('hidden');
@@ -6720,7 +6920,7 @@ function procesarTextoPegadoManual() {
   cerrarModalPegarLista();
 
   const modalFoto = document.getElementById('modal-foto-resultado');
-  document.getElementById('img-preview-foto').src = "img/logo.jfif";
+  document.getElementById('img-preview-foto').src = "img/logo.webp";
   document.getElementById('laser-scan-anim').style.display = 'none';
   document.getElementById('loader-foto-ia').classList.add('hidden');
   modalFoto.classList.remove('hidden');
@@ -7157,7 +7357,7 @@ function procesarTextoDesdeModalVoz() {
     const laser = document.getElementById('laser-scan-anim');
     const loader = document.getElementById('loader-foto-ia');
 
-    if (imgPrev) imgPrev.src = "img/logo.jfif";
+    if (imgPrev) imgPrev.src = "img/logo.webp";
     if (laser) laser.style.display = 'none';
     if (loader) loader.classList.add('hidden');
     if (modalFoto) modalFoto.classList.remove('hidden');
@@ -7222,7 +7422,7 @@ function agregarGranelAlCarrito(id) {
       nombre: `${item.nombre} (${etiqueta})`,
       precio: sub,
       cantidad: 1,
-      imagen: item.imagen || 'img/logo.jfif',
+      imagen: item.imagen || 'img/logo.webp',
       tiendaId: item.tiendaId || item.local
     };
   } else {
@@ -7264,7 +7464,7 @@ function agregarAlCarritoDirecto(id, nombre, precio, cantidad = 1, tiendaId = nu
       nombre: esConsultar ? `${nombre} (A consultar)` : nombre,
       precio: precioNum,
       cantidad,
-      imagen: (prodCatalogo && prodCatalogo.imagen) ? prodCatalogo.imagen : 'img/logo.jfif',
+      imagen: (prodCatalogo && prodCatalogo.imagen) ? prodCatalogo.imagen : 'img/logo.webp',
       esPersonalizado: esConsultar,
       tiendaId: tiendaId || null,
       tiendaNombre: tNom
@@ -7452,39 +7652,45 @@ function actualizarTotales() {
     }
   }
 
-  if (categoriasRenderizadas.bebidas) {
+  if (seccionActual === 'bebidas' && categoriasRenderizadas.bebidas) {
     renderizarSeccionBebidas();
   } else {
+    if (categoriasRenderizadas.bebidas) categoriasSucias.bebidas = true;
     actualizarBarraCarritoBebidas();
   }
 
-  if (categoriasRenderizadas.viveres) {
-    renderizarSeccionViveres();
+  if (seccionActual === 'viveres' && categoriasRenderizadas.viveres) {
+    sincronizarControlesViveresEnPantalla();
+    actualizarBarraCarritoViveres();
   } else {
     actualizarBarraCarritoViveres();
   }
 
-  if (categoriasRenderizadas.carnes || categoriasRenderizadas.charcuteria) {
+  if ((seccionActual === 'carnes' || seccionActual === 'charcuteria') && (categoriasRenderizadas.carnes || categoriasRenderizadas.charcuteria)) {
     renderizarSeccionCarnes();
   } else {
+    if (categoriasRenderizadas.carnes) categoriasSucias.carnes = true;
     actualizarBarraCarritoCarnes();
   }
 
-  if (categoriasRenderizadas.farmacia) {
+  if (seccionActual === 'farmacia' && categoriasRenderizadas.farmacia) {
     renderizarSeccionFarmacia();
   } else {
+    if (categoriasRenderizadas.farmacia) categoriasSucias.farmacia = true;
     actualizarBarraCarritoFarmacia();
   }
 
-  if (categoriasRenderizadas.ferreteria) {
+  if (seccionActual === 'ferreteria' && categoriasRenderizadas.ferreteria) {
     renderizarSeccionFerreteria();
   } else {
+    if (categoriasRenderizadas.ferreteria) categoriasSucias.ferreteria = true;
     actualizarBarraCarritoFerreteria();
   }
 
-  if (categoriasRenderizadas.panaderia) {
+  if (seccionActual === 'panaderia' && categoriasRenderizadas.panaderia) {
     renderizarSeccionPanaderia();
   } else {
+    if (categoriasRenderizadas.panaderia) categoriasSucias.panaderia = true;
     actualizarBarraCarritoPanaderia();
   }
 
@@ -7792,7 +7998,7 @@ function prepararPaso2Datos() {
         (item.productoId && mapaProductos[item.productoId]) ||
         mapaProductos[baseIdSinGramos] ||
         null;
-      const imgSrc = item.imagen || (prodRef && prodRef.imagen) || 'img/logo.jfif';
+      const imgSrc = item.imagen || (prodRef && prodRef.imagen) || 'img/logo.webp';
       const subTxt = item.tiendaNombre ? item.tiendaNombre : (item.esPersonalizado ? 'Bajo pedido' : 'Supermercado Flash');
       const unitTxt = item.esPersonalizado
         ? `<span class="text-xs font-bold text-[#0B1E36]">Variable</span>`
@@ -7800,7 +8006,7 @@ function prepararPaso2Datos() {
 
       listaResumen.innerHTML += `
         <div class="flex items-center gap-3 py-2 bg-slate-50/70 p-2.5 rounded-xl">
-          <img class="w-14 h-14 rounded-lg object-contain bg-white p-1 shrink-0 shadow-sm" src="${imgSrc}" alt="${item.nombre}" onerror="this.onerror=null; this.src='img/logo.jfif';">
+          <img class="w-14 h-14 rounded-lg object-contain bg-white p-1 shrink-0 shadow-sm" src="${imgSrc}" alt="${item.nombre}" onerror="this.onerror=null; this.src='img/logo.webp';">
           <div class="flex-1 min-w-0">
             <h2 class="text-xs sm:text-sm font-bold text-slate-900 truncate">${item.nombre}</h2>
             <span class="text-[11px] text-slate-400 font-medium block truncate">${subTxt}</span>
@@ -8449,39 +8655,68 @@ function reiniciarPuntosRuta() {
   mostrarToast("Puntos de ruta reiniciados", "Mapa", "info");
 }
 
+let _filtroGlobalTimer = null;
 function filtrarProductos() {
-  const q = normalizarTexto(document.getElementById('inputBusqueda').value);
+  clearTimeout(_filtroGlobalTimer);
+  _filtroGlobalTimer = setTimeout(_ejecutarFiltroProductosGlobal, 160);
+}
+
+function _ejecutarFiltroProductosGlobal() {
+  const inp = document.getElementById('inputBusqueda');
+  const q = normalizarTexto(inp ? inp.value : '');
   if (q === "") {
     volverAlMenuPrincipal();
     return;
   }
 
-  CATEGORIAS_CATALOGO.forEach(cat => {
-    if (!categoriasRenderizadas[cat]) renderizarCategoriaIndividual(cat);
-  });
-
   document.getElementById('menu-principal-servicios').classList.add('hidden');
   document.getElementById('contenedor-seccion-activa').classList.remove('hidden');
 
   document.querySelectorAll('.seccion-target').forEach(el => {
-    if (el.id === 'sec-transporte' || el.id === 'sec-comida' || el.id === 'vista-local-comida') {
-      el.classList.add('hidden');
-      el.classList.remove('flex');
-      return;
-    }
-    let tieneCoincidencia = false;
-    el.querySelectorAll('.item-producto').forEach(card => {
-      const nombreCard = card.getAttribute('data-nombre') || '';
-      const coincide = nombreCard.includes(q);
-      card.style.display = coincide ? "flex" : "none";
-      if (coincide) tieneCoincidencia = true;
-    });
-    if (tieneCoincidencia) {
-      el.classList.remove('hidden');
-    } else {
-      el.classList.add('hidden');
-    }
+    el.classList.add('hidden');
+    el.classList.remove('flex');
   });
+
+  const renderMatch = (cat, gridId, secId, creadorFn, maxResultados = 40) => {
+    const lista = (productos[cat] || []).filter(item => {
+      if (item.eliminado) return false;
+      const n = item._nombreNorm || normalizarTexto(item.nombre);
+      return n.includes(q);
+    });
+    const sec = document.getElementById(secId);
+    const grid = document.getElementById(gridId);
+    if (!sec || !grid || lista.length === 0) return false;
+    grid.innerHTML = lista.slice(0, maxResultados).map(creadorFn).join('');
+    sec.classList.remove('hidden');
+    if (window.lucide) lucide.createIcons({ root: grid });
+    categoriasRenderizadas[cat] = true;
+    categoriasSucias[cat] = true; // al volver a la pestaña normal, restaurar lista completa paginada
+    return true;
+  };
+
+  renderMatch('viveres', 'grid-viveres', 'sec-viveres', crearTarjetaViveresHTML, 40);
+  renderMatch('bebidas', 'grid-bebidas', 'sec-bebidas', crearTarjetaBebidaHTML, 40);
+  renderMatch('farmacia', 'grid-farmacia', 'sec-farmacia', crearTarjetaFarmaciaHTML, 30);
+  renderMatch('ferreteria', 'grid-ferreteria', 'sec-ferreteria', crearTarjetaFerreteriaHTML, 30);
+  renderMatch('panaderia', 'grid-panaderia-panamericana', 'sec-panaderia', crearTarjetaPanaderiaHTML, 30);
+  renderMatch('verduras', 'grid-verduras', 'sec-verduras', crearTarjetaProductoHTML, 30);
+  renderMatch('limpieza', 'grid-limpieza', 'sec-limpieza', crearTarjetaProductoHTML, 40);
+
+  const carnesMix = [...(productos.carnes || []), ...(productos.charcuteria || [])].filter(item => {
+    if (item.eliminado) return false;
+    const n = item._nombreNorm || normalizarTexto(item.nombre);
+    return n.includes(q);
+  });
+  if (carnesMix.length > 0) {
+    const secC = document.getElementById('sec-carnes');
+    const gridC = document.getElementById('grid-carnes');
+    if (secC && gridC) {
+      gridC.innerHTML = carnesMix.slice(0, 40).map(crearTarjetaCarnesHTML).join('');
+      secC.classList.remove('hidden');
+      categoriasRenderizadas.carnes = true;
+      categoriasSucias.carnes = true;
+    }
+  }
 }
 
 // ================= OBTENER UBICACIÓN GPS LIMPIA =================
@@ -9017,9 +9252,12 @@ function sincronizarCatalogoFlashDesdeFirebase() {
             itemExistente.badge = itemFB.badge;
             cambio = true;
           }
-          if (itemFB.imagen && itemExistente.imagen !== itemFB.imagen) {
-            itemExistente.imagen = itemFB.imagen;
-            cambio = true;
+          if (itemFB.imagen) {
+            const imgNorm = _normImgWebp(itemFB.imagen, 'img/logo.webp');
+            if (itemExistente.imagen !== imgNorm) {
+              itemExistente.imagen = imgNorm;
+              cambio = true;
+            }
           }
           if (itemFB.sub !== undefined && itemExistente.sub !== itemFB.sub) {
             itemExistente.sub = itemFB.sub;
@@ -9058,7 +9296,7 @@ function sincronizarCatalogoFlashDesdeFirebase() {
               categoria: cat,
               sub: itemFB.sub || '',
               badge: itemFB.badge || '',
-              imagen: itemFB.imagen || 'img/logo.jfif',
+              imagen: itemFB.imagen || 'img/logo.webp',
               esGranel: !!itemFB.esGranel,
               disponible: itemFB.disponible !== false
             };

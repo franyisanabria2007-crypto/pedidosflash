@@ -1,13 +1,41 @@
 // ================= CATÁLOGO DE PRODUCTOS Y COMERCIOS - PEDIDOS FLASH NIRGUA =================
 
+// ================= NORMALIZADOR DE RUTAS DE IMAGEN A .WEBP =================
+function normalizarRutaImagenWebp(ruta, fallback = 'img/logo.webp') {
+  if (!ruta || typeof ruta !== 'string') return fallback;
+  const limpia = ruta.trim();
+  if (!limpia) return fallback;
+  // No tocar imágenes inline, blob ni tiles externos de mapas o archivos del backend PocketBase
+  if (
+    limpia.startsWith('data:') ||
+    limpia.startsWith('blob:') ||
+    limpia.includes('/api/files/') ||
+    limpia.includes('tile.openstreetmap.org') ||
+    limpia.includes('mt1.google.com') ||
+    limpia.includes('googleusercontent.com')
+  ) {
+    return limpia;
+  }
+  const esLocalOGithub =
+    limpia.startsWith('img/') ||
+    limpia.startsWith('./img/') ||
+    limpia.includes('githubusercontent.com') ||
+    limpia.includes('github.io') ||
+    limpia.includes('github.com') ||
+    !/^https?:\/\//i.test(limpia);
+  if (!esLocalOGithub) return limpia;
+  return limpia.replace(/\.(weed|jfif|jpg|jpeg|png|bmp|gif)(\?.*|#.*)?$/i, '.webp$2');
+}
+window.normalizarRutaImagenWebp = normalizarRutaImagenWebp;
+
 // COMERCIOS BASE
 let infoLocales = {
   moravos: {
     id: 'moravos',
     nombre: 'Moravos Café',
     sub: 'Café, Postres y Merienda • Nirgua',
-    logo: 'img/moravos.jpg',
-    portada: 'img/moravos.jpg',
+    logo: 'img/moravos.webp',
+    portada: 'img/moravos.webp',
     tiempo: '15-20 min',
     tarifa: '$1.00',
     horario: 'Abierto',
@@ -813,9 +841,9 @@ const productos = {
     { id: 'mc_perro_especial', nombre: 'Perro Caliente Especial Moravos', precioBase: 2.50, sub: 'perros', desc: 'Doble salchicha, queso fundido, tocineta, maíz y salsas', imagen: 'img/perro.webp', badge: 'TOP', local: 'moravos', tiendaId: 'moravos' },
     { id: 'mc_hamburguesa_clasica', nombre: 'Hamburguesa Clásica de Carne', precioBase: 3.50, sub: 'hamburguesas', desc: 'Carne artesanal a la plancha, queso amarillo, jamón, vegetales y papas', imagen: 'img/hamburguesa.webp', badge: 'POPULAR', local: 'moravos', tiendaId: 'moravos' },
     { id: 'mc_hamburguesa_especial', nombre: 'Hamburguesa Especial Moravos', precioBase: 5.00, sub: 'hamburguesas', desc: 'Doble carne, tocineta crocante, huevo, queso fundido y salsa especial', imagen: 'img/hamburguesa.webp', badge: 'DESTACADO', local: 'moravos', tiendaId: 'moravos' },
-    { id: 'mc_pepito_mixto', nombre: 'Pepito Mixto Carne y Pollo', precioBase: 5.50, sub: 'perros', desc: 'Pan campesino gratinado con carne, pollo, tocineta, queso y papas', imagen: 'img/moravos.jpg', badge: 'TOP', local: 'moravos', tiendaId: 'moravos' },
-    { id: 'mc_ensalada_cesar', nombre: 'Ensalada César con Pollo', precioBase: 4.50, sub: 'acompanantes', desc: 'Lechuga romana fresca, pechuga a la plancha, crutones, parmesano y aderezo César', imagen: 'img/moravos.jpg', badge: 'DESTACADO', local: 'moravos', tiendaId: 'moravos' },
-    { id: 'mc_racion_papas', nombre: 'Ración de Papas Fritas con Queso', precioBase: 2.50, sub: 'acompanantes', desc: 'Papas crujientes bañadas en queso fundido y tocineta', imagen: 'img/moravos.jpg', badge: 'POPULAR', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_pepito_mixto', nombre: 'Pepito Mixto Carne y Pollo', precioBase: 5.50, sub: 'perros', desc: 'Pan campesino gratinado con carne, pollo, tocineta, queso y papas', imagen: 'img/moravos.webp', badge: 'TOP', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_ensalada_cesar', nombre: 'Ensalada César con Pollo', precioBase: 4.50, sub: 'acompanantes', desc: 'Lechuga romana fresca, pechuga a la plancha, crutones, parmesano y aderezo César', imagen: 'img/moravos.webp', badge: 'DESTACADO', local: 'moravos', tiendaId: 'moravos' },
+    { id: 'mc_racion_papas', nombre: 'Ración de Papas Fritas con Queso', precioBase: 2.50, sub: 'acompanantes', desc: 'Papas crujientes bañadas en queso fundido y tocineta', imagen: 'img/moravos.webp', badge: 'POPULAR', local: 'moravos', tiendaId: 'moravos' },
     
   ],
   limpieza: [
@@ -1034,16 +1062,16 @@ const productos = {
     { id: 'l_ex_toallas_sanitarias_wanito_securezza_al', nombre: 'Toallas Sanitarias Wanito / Securezza / Always (Paquete plástico)', precioBase: 0, imagen: 'img/l_ex_toallas_sanitarias_wanito_securezza_al.webp', badge: 'HIGIENE' }
   ],
   farmacia: [
-    { id: 'far_acetaminofen', nombre: 'Acetaminofén 500mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.jfif', badge: 'Sin Récipe', sub: 'dolor', marca: 'Laboratorios Calox', desc: 'Caja / Blíster 10 tabletas' },
-    { id: 'far_ibuprofeno', nombre: 'Ibuprofeno 400mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.jfif', badge: '🔥 Más Vendido', sub: 'dolor', marca: 'Bayer / Alivio Rápido', desc: '10 cápsulas blandas' },
-    { id: 'far_loratadina', nombre: 'Loratadina 10mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.jfif', badge: 'Antialérgico', sub: 'antialergicos', marca: 'Genérico Seguro', desc: '10 tabletas antialérgico' },
-    { id: 'far_omeprazol', nombre: 'Omeprazol 20mg (Blíster 10 cápsulas)', precioBase: 0, imagen: 'img/logo.jfif', sub: 'dolor', marca: 'Calox / Genven', desc: 'Protector gástrico • 10 cápsulas' },
-    { id: 'far_alcohol', nombre: 'Alcohol Antiséptico 70% (250ml)', precioBase: 0, imagen: 'img/logo.jfif', badge: 'Esencial', sub: 'auxilios', marca: 'Primeros Auxilios', desc: 'Antiséptico uso externo' },
-    { id: 'far_curitas', nombre: 'Curitas Adhesivas (Caja)', precioBase: 0, imagen: 'img/logo.jfif', sub: 'auxilios', marca: 'Curación Rápida', desc: 'Protección flexible de heridas' },
-    { id: 'far_gasa', nombre: 'Gasa Estéril y Adhesivo (Microporo)', precioBase: 0, imagen: 'img/logo.jfif', sub: 'auxilios', marca: 'Curación Rápida', desc: '5 gasas + 1 adhesivo' },
-    { id: 'far_suero_oral', nombre: 'Suero Oral Rehidratante 500ml', precioBase: 0, imagen: 'img/logo.jfif', badge: 'Salud', sub: 'vitaminas', marca: 'Electrolitos', desc: 'Hidratación inmediata • 500ml' },
-    { id: 'far_vitamina_c', nombre: 'Vitamina C 500mg (20 tab efervescentes)', precioBase: 0, imagen: 'img/logo.jfif', badge: 'Inmunidad', sub: 'vitaminas', marca: 'Inmunidad Flash', desc: 'Tubo 20 tab efervescentes' },
-    { id: 'far_panales_etapa3', nombre: 'Pañales Etapa 3 (Pack 16 uds)', precioBase: 0, imagen: 'img/logo.jfif', sub: 'bebe', marca: 'Huggies / Pampers', desc: 'Pack 16 unidades' }
+    { id: 'far_acetaminofen', nombre: 'Acetaminofén 500mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.webp', badge: 'Sin Récipe', sub: 'dolor', marca: 'Laboratorios Calox', desc: 'Caja / Blíster 10 tabletas' },
+    { id: 'far_ibuprofeno', nombre: 'Ibuprofeno 400mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.webp', badge: '🔥 Más Vendido', sub: 'dolor', marca: 'Bayer / Alivio Rápido', desc: '10 cápsulas blandas' },
+    { id: 'far_loratadina', nombre: 'Loratadina 10mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.webp', badge: 'Antialérgico', sub: 'antialergicos', marca: 'Genérico Seguro', desc: '10 tabletas antialérgico' },
+    { id: 'far_omeprazol', nombre: 'Omeprazol 20mg (Blíster 10 cápsulas)', precioBase: 0, imagen: 'img/logo.webp', sub: 'dolor', marca: 'Calox / Genven', desc: 'Protector gástrico • 10 cápsulas' },
+    { id: 'far_alcohol', nombre: 'Alcohol Antiséptico 70% (250ml)', precioBase: 0, imagen: 'img/logo.webp', badge: 'Esencial', sub: 'auxilios', marca: 'Primeros Auxilios', desc: 'Antiséptico uso externo' },
+    { id: 'far_curitas', nombre: 'Curitas Adhesivas (Caja)', precioBase: 0, imagen: 'img/logo.webp', sub: 'auxilios', marca: 'Curación Rápida', desc: 'Protección flexible de heridas' },
+    { id: 'far_gasa', nombre: 'Gasa Estéril y Adhesivo (Microporo)', precioBase: 0, imagen: 'img/logo.webp', sub: 'auxilios', marca: 'Curación Rápida', desc: '5 gasas + 1 adhesivo' },
+    { id: 'far_suero_oral', nombre: 'Suero Oral Rehidratante 500ml', precioBase: 0, imagen: 'img/logo.webp', badge: 'Salud', sub: 'vitaminas', marca: 'Electrolitos', desc: 'Hidratación inmediata • 500ml' },
+    { id: 'far_vitamina_c', nombre: 'Vitamina C 500mg (20 tab efervescentes)', precioBase: 0, imagen: 'img/logo.webp', badge: 'Inmunidad', sub: 'vitaminas', marca: 'Inmunidad Flash', desc: 'Tubo 20 tab efervescentes' },
+    { id: 'far_panales_etapa3', nombre: 'Pañales Etapa 3 (Pack 16 uds)', precioBase: 0, imagen: 'img/logo.webp', sub: 'bebe', marca: 'Huggies / Pampers', desc: 'Pack 16 unidades' }
   ],
   ferreteria: [
     { id: 'fer_bombillo_led', nombre: 'Bombillo LED 12W Luz Blanca E27', precioBase: 0, imagen: 'img/ferreteria.webp', badge: 'MÁS VENDIDO', sub: 'iluminacion', marca: 'SYLVANIA', desc: 'Ahorrador 1000lm • 10.000h vida' },
@@ -1072,6 +1100,11 @@ function reconstruirMapaProductos() {
         if (item.disponible === undefined) {
           item.disponible = true;
         }
+        item.imagen = normalizarRutaImagenWebp(item.imagen, 'img/logo.webp');
+        item._nombreNorm = normalizarTexto(item.nombre);
+        delete item._metaViveres;
+        delete item._metaBebida;
+        delete item._metaCarnes;
         mapaProductos[item.id] = item;
       }
     });
@@ -1085,6 +1118,8 @@ function reconstruirMapaProductos() {
         if (p && !p.eliminado) {
           p.id = pKey;
           p.tiendaId = tId;
+          if (p.imagen) p.imagen = normalizarRutaImagenWebp(p.imagen, 'img/logo.webp');
+          p._nombreNorm = normalizarTexto(p.nombre);
           mapaProductos[pKey] = p;
         } else if (p && p.eliminado) {
           delete mapaProductos[pKey];
@@ -1099,7 +1134,10 @@ function normalizarTexto(txt) {
 }
 
 function obtenerMetadataBebida(item) {
-  const n = normalizarTexto(item.nombre);
+  if (item && item._metaBebida && item._metaBebidaKey === `${item.nombre}|${item.badge || ''}|${item.sub || ''}|${item.disponible !== false}`) {
+    return item._metaBebida;
+  }
+  const n = item._nombreNorm || normalizarTexto(item.nombre);
 
   let sub = item.sub || '';
   if (!sub) {
@@ -1188,11 +1226,19 @@ function obtenerMetadataBebida(item) {
     badgeCfg = { texto: item.badge, icon: 'local_bar', clase: 'bg-[#0B1E36] text-white' };
   }
 
-  return { sub, marca, colorMarca, desc, badgeCfg };
+  const res = { sub, marca, colorMarca, desc, badgeCfg };
+  if (item) {
+    item._metaBebida = res;
+    item._metaBebidaKey = `${item.nombre}|${item.badge || ''}|${item.sub || ''}|${item.disponible !== false}`;
+  }
+  return res;
 }
 
 function obtenerMetadataViveres(item) {
-  const n = normalizarTexto(item.nombre);
+  if (item && item._metaViveres && item._metaViveresKey === `${item.nombre}|${item.badge || ''}|${item.sub || ''}|${item.categoria || ''}|${item.disponible !== false}`) {
+    return item._metaViveres;
+  }
+  const n = item._nombreNorm || normalizarTexto(item.nombre);
   const catOrig = item.categoria || '';
 
   // Grupo para los chips de Víveres & Despensa
@@ -1264,11 +1310,19 @@ function obtenerMetadataViveres(item) {
     badgeCfg = { texto: item.badge, clase: 'text-slate-700 bg-slate-100 border-slate-200/60' };
   }
 
-  return { grupo, etiqueta, presentacion, badgeCfg };
+  const res = { grupo, etiqueta, presentacion, badgeCfg };
+  if (item) {
+    item._metaViveres = res;
+    item._metaViveresKey = `${item.nombre}|${item.badge || ''}|${item.sub || ''}|${item.categoria || ''}|${item.disponible !== false}`;
+  }
+  return res;
 }
 
 function obtenerMetadataCarnes(item) {
-  const n = normalizarTexto(item.nombre);
+  if (item && item._metaCarnes && item._metaCarnesKey === `${item.nombre}|${item.badge || ''}|${item.sub || ''}|${item.categoria || ''}|${item.disponible !== false}|${item.esGranel ? 1 : 0}`) {
+    return item._metaCarnes;
+  }
+  const n = item._nombreNorm || normalizarTexto(item.nombre);
   const catOrig = item.categoria || '';
 
   let sub = 'res';
@@ -1331,7 +1385,12 @@ function obtenerMetadataCarnes(item) {
     tagClase = 'bg-rose-700 text-white';
   }
 
-  return { sub, tagTexto, tagClase, desc, pesoBadge, esCombo, catOrig };
+  const res = { sub, tagTexto, tagClase, desc, pesoBadge, esCombo, catOrig };
+  if (item) {
+    item._metaCarnes = res;
+    item._metaCarnesKey = `${item.nombre}|${item.badge || ''}|${item.sub || ''}|${item.categoria || ''}|${item.disponible !== false}|${item.esGranel ? 1 : 0}`;
+  }
+  return res;
 }
 
 function obtenerMetadataLocalComida(loc) {
@@ -1362,8 +1421,8 @@ function obtenerMetadataLocalComida(loc) {
   return {
     cat,
     tag,
-    portada: loc.portada || loc.cover || loc.logo || 'img/logo.jfif',
-    logo: loc.logo || 'img/logo.jfif',
+    portada: normalizarRutaImagenWebp(loc.portada || loc.cover || loc.logo || 'img/logo.webp', 'img/logo.webp'),
+    logo: normalizarRutaImagenWebp(loc.logo || 'img/logo.webp', 'img/logo.webp'),
     direccion: loc.direccion || loc.sub || 'Nirgua Centro • Despacho Flash',
     rating: loc.rating || '4.9',
     tiempo: loc.tiempo || '15-25 min',
