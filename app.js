@@ -4477,7 +4477,7 @@ function renderizarResumenConfirmarViaje() {
       this.onerror = null;
       this.src = esCarro ? 'img/taxi icon.webp' : 'img/moto.webp';
     };
-    imgEl.src = esCarro ? 'img/transporte/viajes.webp' : 'img/transporte/moto.webp';
+    imgEl.src = esCarro ? 'img/viajes.webp' : 'img/moto.webp';
     imgEl.alt = esCarro ? 'Carro Pedido Flash' : 'Moto Pedido Flash';
   }
   if (etaEl) etaEl.textContent = esCarro ? 'Llega en 4 min' : 'Llega en 3 min';
@@ -5601,7 +5601,7 @@ function abrirProgramarPaso2() {
       this.onerror = null;
       this.src = esCarro ? 'img/taxi icon.webp' : 'img/moto.webp';
     };
-    imgEl.src = esCarro ? 'img/transporte/viajes.webp' : 'img/transporte/moto.webp';
+    imgEl.src = esCarro ? 'img/viajes.webp' : 'img/moto.webp';
     imgEl.alt = esCarro ? 'Carro Pedido Flash' : 'Moto Pedido Flash';
   }
   if (lblFH) lblFH.textContent = `${fechaCorta} • ${hora12}`;
