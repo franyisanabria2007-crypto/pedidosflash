@@ -830,7 +830,7 @@ function cerrarSesionUsuario() {
 const CAPAS_MAPA_FLASH = {
   googleCalles: 'https://mt1.google.com/vt/lyrs=m&hl=es&x={x}&y={y}&z={z}',
   googleHibrido: 'https://mt1.google.com/vt/lyrs=y&hl=es&x={x}&y={y}&z={z}',
-  osmRespaldo: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+  osmRespaldo: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.weed'
 };
 
 // Centro real de Nirgua (OpenStreetMap)
