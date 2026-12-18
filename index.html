@@ -11,23 +11,23 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
   <!-- Phosphor Icons -->
-  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="https://unpkg.com/@phosphor-icons/web" crossorigin="anonymous"></script>
 
   <!-- Leaflet CSS y JS (Diferido para no bloquear el Login) -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" defer></script>
 
   <!-- Hoja de Estilos Personalizada -->
   <link rel="stylesheet" href="style.css?v=4">
 
   <!-- Tesseract.js (Diferido: solo se usa al escanear fotos) -->
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin="anonymous" defer></script>
 
   <!-- Preconexión y SDK Oficial de PocketBase -->
   <link rel="preconnect" href="https://tiny-math-29ef.27nirgua.workers.dev" crossorigin>
-  <script src="https://cdn.jsdelivr.net/npm/pocketbase@0.25.2/dist/pocketbase.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pocketbase@0.25.2/dist/pocketbase.umd.js" crossorigin="anonymous"></script>
 
   <!-- Google Fonts: Plus Jakarta Sans & Material Symbols Outlined -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -101,6 +101,25 @@
       }
     }
   </script>
+  <style>
+    @keyframes radar-expand {
+      0% { transform: scale(0.4); opacity: 0.7; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    .radar-ring {
+      animation: radar-expand 2.4s cubic-bezier(0.2, 0, 0, 1) infinite;
+    }
+    .radar-ring-delayed {
+      animation: radar-expand 2.4s cubic-bezier(0.2, 0, 0, 1) 1.2s infinite;
+    }
+    @keyframes scan-slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(250%); }
+    }
+    .scan-bar {
+      animation: scan-slide 1.6s ease-in-out infinite;
+    }
+  </style>
 </head>
 <body class="bg-slate-950 font-sans text-slate-100 antialiased min-h-[100dvh] flex items-center justify-center p-0 sm:p-4 selection:bg-[#D82D1C] selection:text-white overflow-x-hidden">
 
@@ -121,7 +140,7 @@
     <!-- INDICADOR PULL-TO-REFRESH CON MANO -->
     <div id="pf-ptr-indicator" class="pf-ptr" aria-hidden="true">
       <div class="pf-ptr-badge">
-        <img src="img/logo.jfif" alt="Pedidos Flash" class="pf-ptr-logo" />
+        <img src="img/logo.png" alt="Pedidos Flash" class="pf-ptr-logo" />
         <span id="pf-ptr-hand" class="pf-ptr-hand">👇</span>
         <span class="pf-ptr-bolt">⚡</span>
         <span id="pf-ptr-text">Desliza para actualizar</span>
@@ -590,17 +609,189 @@
         </header>
       </div>
 
-      <!-- ENCABEZADO EXCLUSIVO: TRANSPORTE FLASH (URBANO & RURALES) -->
+      <!-- ENCABEZADO EXCLUSIVO: TRANSPORTE FLASH (HUB + MAPA) -->
       <div id="header-transporte" class="hidden shrink-0 z-30 relative">
+        <!-- Modo Hub Inicio Transporte (estilo inicio_home.html) -->
+        <header id="header-transporte-hub" class="w-full bg-white pt-3 pb-1 px-4 safe-top">
+          <div class="flex items-center justify-between">
+            <button aria-label="Volver al inicio" onclick="volverAlMenuPrincipal()" type="button" class="btn-tactil w-10 h-10 rounded-full bg-[#F4F3F8] hover:bg-[#E8E6F0] flex items-center justify-center text-[#141C2A] transition-colors">
+              <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Modo Direcciones de viaje (Solo Viajes en carro y Moto) -->
+        <header id="header-transporte-direcciones" class="hidden w-full bg-white px-5 pt-4 pb-3 border-b border-[#F4F3F8] safe-top">
+          <div class="flex items-center justify-between gap-2">
+            <button aria-label="Regresar" onclick="volverAlHubTransporte()" type="button" class="btn-tactil w-10 h-10 -ml-2 rounded-full inline-flex items-center justify-center text-[#0B0B0B] hover:bg-[#F4F3F8] transition-colors">
+              <span class="material-symbols-outlined text-[24px]">arrow_back</span>
+            </button>
+            <h1 class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-[#0B0B0B] text-center">
+              Direcciones de viaje
+            </h1>
+            <span id="transporte-dir-modo-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F4F3F8] text-[#484459] shrink-0">Carro</span>
+          </div>
+        </header>
+
+        <!-- Modo Confirma el lugar de origen (Solo Viajes en carro y Moto) -->
+        <header id="header-transporte-confirmar-origen" class="hidden w-full bg-white px-5 pt-4 pb-4 rounded-b-[20px] border-b border-[#F4F3F8] shadow-sm safe-top">
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center gap-3">
+              <button aria-label="Regresar" onclick="regresarADireccionesDesdeConfirmarOrigen()" type="button" class="btn-tactil w-9 h-9 -ml-1.5 rounded-full inline-flex items-center justify-center text-[#0B0B0B] hover:bg-[#F4F3F8] transition-colors shrink-0">
+                <span class="material-symbols-outlined text-[24px]">arrow_back</span>
+              </button>
+              <h1 class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-[#0B0B0B]">
+                Confirma el lugar de origen
+              </h1>
+            </div>
+            <p class="text-[14px] leading-[20px] text-[#484459]">
+              Confirma dónde quieres que el conductor te recoja.
+            </p>
+            <div class="flex items-center gap-2 rounded-full bg-[#F4F3F8] px-3 py-1.5 text-[12px] font-semibold text-[#0B0B0B]">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#36D1A6] shrink-0"></span>
+              <span id="lbl-confirmar-origen-direccion" class="truncate">Tu ubicación actual</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- Modo Confirma el lugar de llegada (Solo Viajes en carro y Moto) -->
+        <header id="header-transporte-confirmar-llegada" class="hidden w-full bg-white px-5 pt-4 pb-4 rounded-b-[20px] border-b border-[#F4F3F8] shadow-sm safe-top">
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center gap-3">
+              <button aria-label="Regresar" onclick="regresarAOrigenDesdeLlegada()" type="button" class="btn-tactil w-9 h-9 -ml-1.5 rounded-full inline-flex items-center justify-center text-[#0B0B0B] hover:bg-[#F4F3F8] transition-colors shrink-0">
+                <span class="material-symbols-outlined text-[24px]">arrow_back</span>
+              </button>
+              <h1 class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-[#0B0B0B]">
+                Confirma el lugar de llegada
+              </h1>
+            </div>
+            <p class="text-[14px] leading-[20px] text-[#484459]">
+              Confirma dónde quieres que el conductor te deje.
+            </p>
+            <div class="flex items-center gap-2 rounded-full bg-[#F4F3F8] px-3 py-1.5 text-[12px] font-semibold text-[#0B0B0B]">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#E91E63] shrink-0"></span>
+              <span id="lbl-confirmar-llegada-direccion" class="truncate">Mueve el mapa para fijar tu destino</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- Modo Confirmar viaje y pago (Carro / Moto) -->
+        <header id="header-transporte-confirmar-viaje" class="hidden w-full bg-white px-5 pt-4 pb-3 border-b border-[#F4F3F8] safe-top">
+          <div class="flex items-center justify-between gap-2">
+            <button aria-label="Regresar" onclick="regresarALlegadaDesdeConfirmarViaje()" type="button" class="btn-tactil w-10 h-10 -ml-2 rounded-full inline-flex items-center justify-center text-[#0B0B0B] hover:bg-[#F4F3F8] transition-colors">
+              <span class="material-symbols-outlined text-[24px]">arrow_back</span>
+            </button>
+            <h1 id="titulo-confirmar-viaje" class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-[#0B0B0B] text-center">
+              Confirmar viaje en carro
+            </h1>
+            <button type="button" onclick="confirmarOrigenYIrAMapa()" class="btn-tactil text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#F4F3F8] text-[#484459] hover:bg-[#E8E6F0] shrink-0">
+              Mapa
+            </button>
+          </div>
+        </header>
+
+        <!-- Modo Envíos Paso 1 de 3: Nuevo envío -->
+        <header id="header-transporte-envios-paso1" class="hidden w-full bg-white px-5 pt-4 pb-3 border-b border-[#F4F3F8] safe-top">
+          <div class="flex items-center justify-between gap-2">
+            <button aria-label="Regresar" onclick="volverAlHubTransporte()" type="button" class="btn-tactil w-10 h-10 -ml-2 rounded-full inline-flex items-center justify-center text-[#0B0B0B] hover:bg-[#F4F3F8] transition-colors">
+              <span class="material-symbols-outlined text-[24px]">arrow_back</span>
+            </button>
+            <h1 class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-[#0B0B0B] text-center">
+              Nuevo envío
+            </h1>
+            <div class="w-8" aria-hidden="true"></div>
+          </div>
+        </header>
+
+        <!-- Modo Envíos Paso 2 de 3: Confirma la ruta del envío -->
+        <header id="header-transporte-envios-paso2" class="hidden w-full bg-white px-5 pt-4 pb-4 rounded-b-[20px] border-b border-[#F4F3F8] shadow-sm safe-top">
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <button aria-label="Regresar" onclick="abrirEnviosPaso1()" type="button" class="btn-tactil w-9 h-9 -ml-1.5 rounded-full inline-flex items-center justify-center text-[#0B0B0B] hover:bg-[#F4F3F8] transition-colors">
+                  <span class="material-symbols-outlined text-[24px]">arrow_back</span>
+                </button>
+                <h1 class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-[#0B0B0B]">
+                  Confirma la ruta del envío
+                </h1>
+              </div>
+              <span class="text-[11px] font-medium text-[#00513D] bg-[#F4F3F8] px-2.5 py-1 rounded-full shrink-0">
+                Paso 2 de 3
+              </span>
+            </div>
+            <p class="text-[14px] leading-[20px] text-[#484459]">
+              Verifica en el mapa el punto donde buscamos el paquete y dónde lo entregamos.
+            </p>
+          </div>
+        </header>
+
+        <!-- Modo Envíos Paso 3 de 3: Confirmar envío y pagar -->
+        <header id="header-transporte-envios-paso3" class="hidden w-full bg-white px-5 pt-4 pb-3 border-b border-[#F4F3F8] safe-top">
+          <div class="flex items-center justify-between gap-2">
+            <button aria-label="Regresar" onclick="abrirEnviosPaso2()" type="button" class="btn-tactil w-10 h-10 -ml-2 rounded-full inline-flex items-center justify-center text-[#0B0B0B] hover:bg-[#F4F3F8] transition-colors">
+              <span class="material-symbols-outlined text-[24px]">arrow_back</span>
+            </button>
+            <h1 class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-[#0B0B0B] text-center">
+              Confirmar envío
+            </h1>
+            <span class="text-[11px] font-medium text-[#00513D] bg-[#F4F3F8] px-2.5 py-1 rounded-full shrink-0">
+              Paso 3 de 3
+            </span>
+          </div>
+        </header>
+
+        <!-- Modo Programar Paso 1 de 2: Fecha, hora y ruta -->
+        <header id="header-transporte-programar-paso1" class="hidden w-full bg-white px-5 pt-4 pb-3 border-b border-[#F4F3F8] safe-top">
+          <div class="flex items-center justify-between gap-2">
+            <button aria-label="Regresar" onclick="volverAlHubTransporte()" type="button" class="btn-tactil w-10 h-10 -ml-2 rounded-full inline-flex items-center justify-center text-[#0B0B0B] hover:bg-[#F4F3F8] transition-colors">
+              <span class="material-symbols-outlined text-[24px]">arrow_back</span>
+            </button>
+            <h1 class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-[#0B0B0B] text-center">
+              Programar viaje
+            </h1>
+            <span class="text-[11px] font-medium text-[#00513D] bg-[#F4F3F8] px-2.5 py-1 rounded-full shrink-0">
+              Paso 1 de 2
+            </span>
+          </div>
+        </header>
+
+        <!-- Modo Programar Paso 2 de 2: Confirmar reserva y pagar -->
+        <header id="header-transporte-programar-paso2" class="hidden w-full bg-white px-5 pt-4 pb-3 border-b border-[#F4F3F8] safe-top">
+          <div class="flex items-center justify-between gap-2">
+            <button aria-label="Regresar" onclick="abrirProgramarPaso1()" type="button" class="btn-tactil w-10 h-10 -ml-2 rounded-full inline-flex items-center justify-center text-[#0B0B0B] hover:bg-[#F4F3F8] transition-colors">
+              <span class="material-symbols-outlined text-[24px]">arrow_back</span>
+            </button>
+            <h1 class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-[#0B0B0B] text-center">
+              Confirmar reserva
+            </h1>
+            <span class="text-[11px] font-medium text-[#00513D] bg-[#F4F3F8] px-2.5 py-1 rounded-full shrink-0">
+              Paso 2 de 2
+            </span>
+          </div>
+        </header>
+
+        <!-- Modo Buscando conductor -->
+        <header id="header-transporte-buscando" class="hidden w-full bg-white px-5 pt-4 pb-3 border-b border-[#F4F3F8] safe-top">
+          <div class="flex items-center justify-between gap-2">
+            <button aria-label="Regresar" onclick="volverDesdeBuscandoConductor()" type="button" class="btn-tactil w-10 h-10 -ml-2 rounded-full inline-flex items-center justify-center text-[#0B0B0B] hover:bg-[#F4F3F8] transition-colors">
+              <span class="material-symbols-outlined text-[24px]">arrow_back</span>
+            </button>
+            <h1 class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-[#0B0B0B] text-center">
+              Buscando conductor
+            </h1>
+            <div class="w-8" aria-hidden="true"></div>
+          </div>
+        </header>
+
         <!-- Modo Urbano / Interurbano: Header blanco limpio estilo App Rides -->
-        <header id="header-transporte-urbano" class="w-full bg-white/95 backdrop-blur-xl border-b border-surface-container-high/60 shadow-sm safe-top">
+        <header id="header-transporte-urbano" class="hidden w-full bg-white/95 backdrop-blur-xl border-b border-surface-container-high/60 shadow-sm safe-top">
           <div class="h-14 px-4 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0 flex-1">
-              <button aria-label="Volver atrás" onclick="volverAlMenuPrincipal()" type="button" class="btn-tactil w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface shrink-0">
+              <button aria-label="Volver" onclick="regresarDesdeMapaTransporte()" type="button" class="btn-tactil w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface shrink-0">
                 <span class="material-symbols-outlined text-[20px]">arrow_back</span>
               </button>
               <div class="flex flex-col min-w-0">
-                <span class="text-[10px] font-bold text-primary tracking-wider uppercase leading-none">Transporte Flash</span>
+                <span id="transporte-header-subtitulo" class="text-[10px] font-bold text-primary tracking-wider uppercase leading-none">Transporte Flash</span>
                 <button onclick="toggleEditorRutaTransporte()" type="button" class="flex items-center gap-1 text-left group min-w-0 mt-0.5">
                   <span class="material-symbols-outlined text-[15px] text-primary shrink-0">location_on</span>
                   <span class="text-sm font-bold text-on-surface truncate group-active:text-primary transition-colors">Nirgua, Yaracuy</span>
@@ -624,7 +815,7 @@
         <header id="header-transporte-rural" class="hidden relative bg-gradient-to-r from-[#ff4b3a] via-[#e62e3d] to-[#4a1240] text-white pt-safe shadow-md">
           <div class="px-4 pt-2 pb-5 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
-              <button aria-label="Volver" onclick="volverAlMenuPrincipal()" type="button" class="btn-tactil w-9 h-9 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-white">
+              <button aria-label="Volver" onclick="regresarDesdeMapaTransporte()" type="button" class="btn-tactil w-9 h-9 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-white">
                 <span class="material-symbols-outlined text-[20px]">arrow_back</span>
               </button>
               <div>
@@ -839,7 +1030,7 @@
             <!-- 4. Farmacia -->
             <button onclick="cambiarSeccion('farmacia')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
               <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/farmacia.webp" decoding="async" alt="Farmacia" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+                <img src="img/farmacia.bmp" decoding="async" alt="Farmacia" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
               </div>
               <div class="mt-1">
                 <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Farmacia</h2>
@@ -1313,8 +1504,1150 @@
             <div id="grid-bebidas" class="grid grid-cols-2 gap-3.5 pt-1"></div>
           </div>
 
-          <!-- SECCIÓN: TRANSPORTE FLASH (VIBRANT SPEED) -->
-          <div id="sec-transporte" class="seccion-target hidden flex-col w-full space-y-3 text-on-surface">
+          <!-- SECCIÓN: TRANSPORTE FLASH (HUB INICIO + FLUJO MAPA) -->
+          <div id="sec-transporte" class="seccion-target hidden flex-col w-full text-on-surface">
+
+            <!-- HUB INICIO TRANSPORTE (DISEÑO INICIO_HOME.HTML) -->
+            <div id="transporte-hub-inicio" class="-mx-4 px-5 pt-2 pb-8 bg-white min-h-full flex flex-col gap-5">
+              <!-- Encabezado con saludo personalizado -->
+              <div class="pt-1">
+                <h1 class="text-[28px] leading-[34px] tracking-[-0.4px] font-bold text-[#0B0B0B]">
+                  ¿Qué quieres hacer,<br><span id="transporte-saludo-nombre">Cliente</span>?
+                </h1>
+              </div>
+
+              <!-- Sección Nuestro servicio de transporte (Grid 3x2) -->
+              <section aria-labelledby="servicios-transporte-heading" class="flex flex-col gap-3">
+                <h2 id="servicios-transporte-heading" class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-[#0B0B0B]">
+                  Nuestro servicio de transporte
+                </h2>
+
+                <div class="grid grid-cols-3 gap-3 items-stretch">
+                  <button type="button" onclick="abrirServicioTransporte('viajes')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
+                    <img src="img/transporte/viajes.jpg" alt="Viajes" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/taxi icon.webp';">
+                    <span class="text-[13px] leading-[18px] font-medium text-white text-center">Viajes</span>
+                  </button>
+
+                  <button type="button" onclick="abrirServicioTransporte('moto')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
+                    <img src="img/transporte/moto.jpg" alt="Moto" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/moto.webp';">
+                    <span class="text-[13px] leading-[18px] font-medium text-white text-center">Moto</span>
+                  </button>
+
+                  <button type="button" onclick="abrirServicioTransporte('envios')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
+                    <img src="img/transporte/envios.jpg" alt="Envíos" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/logo.jfif';">
+                    <span class="text-[13px] leading-[18px] font-medium text-white text-center">Envíos</span>
+                  </button>
+
+                  <button type="button" onclick="abrirServicioTransporte('programar')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
+                    <img src="img/transporte/programar.jpg" alt="Programar" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/logo.jfif';">
+                    <span class="text-[13px] leading-[18px] font-medium text-white text-center">Programar</span>
+                  </button>
+
+                  <button type="button" onclick="abrirServicioTransporte('viaja_otro')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
+                    <img src="img/transporte/viaja_otro.jpg" alt="Viaja otro" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/logo.jfif';">
+                    <span class="text-[13px] leading-[18px] font-medium text-white text-center">Viaja otro</span>
+                  </button>
+
+                  <button type="button" onclick="abrirServicioTransporte('mascotas')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
+                    <img src="img/transporte/mascotas.jpg" alt="Mascotas" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/logo.jfif';">
+                    <span class="text-[13px] leading-[18px] font-medium text-white text-center">Mascotas</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Anuncio promocional: Carreras dentro del pueblo de Nirgua -->
+              <section aria-label="Anuncio de tarifas en Nirgua">
+                <div class="w-full text-left rounded-[16px] bg-[#2E2A42] text-white border border-[#484459] p-4 flex items-center gap-3">
+                  <img src="img/transporte/promo_nirgua.jpg" alt="Promoción local Pedido Flash" class="w-16 h-16 object-cover rounded-[12px] shrink-0" onerror="this.onerror=null; this.src='img/moto.webp';">
+
+                  <div class="flex flex-col gap-1 flex-1 min-w-0">
+                    <span class="inline-flex items-center gap-1 w-fit rounded-full bg-[#36D1A6] text-[#002117] px-2.5 py-0.5 text-[11px] leading-[14px] font-bold">
+                      Promoción local
+                    </span>
+                    <h3 class="text-[16px] leading-[22px] font-semibold text-white">
+                      Carreras dentro del pueblo de Nirgua
+                    </h3>
+                    <p class="text-[14px] leading-[20px] text-[#B8B4C8]">
+                      Desde los <span id="transporte-hub-precio-min" class="text-[#36D1A6] font-bold tabular-nums">0.70</span>
+                    </p>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- PANTALLA DIRECCIONES DE VIAJE (Solo Viajes en carro y Moto) -->
+            <div id="transporte-direcciones-viaje" class="hidden flex-col -mx-4 px-5 -mt-3 pt-4 pb-6 bg-white min-h-[calc(100vh-148px)] gap-5">
+              <!-- Chip selector desplegable: Viajo yo / Otra persona -->
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <button id="btn-transporte-pasajero" onclick="togglePasajeroDireccionesTransporte()" type="button" class="btn-tactil inline-flex items-center gap-2.5 rounded-full bg-[#F4F3F8] text-[#0B0B0B] py-1.5 pl-1.5 pr-3.5 hover:opacity-90 transition-opacity">
+                    <span class="w-7 h-7 rounded-full bg-[#2E2A42] text-[#36D1A6] inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                      <span class="material-symbols-outlined text-[17px]" style="font-variation-settings: 'FILL' 1;">person</span>
+                    </span>
+                    <span id="lbl-transporte-pasajero" class="text-[15px] leading-[20px] font-semibold text-[#0B0B0B]">Viajo yo</span>
+                    <span class="material-symbols-outlined text-[18px] text-[#484459]" aria-hidden="true">expand_more</span>
+                  </button>
+                </div>
+
+                <!-- Panel opcional cuando viaja otra persona -->
+                <div id="transporte-dir-otro-wrap" class="hidden rounded-[16px] bg-[#F4F3F8] p-3 grid grid-cols-1 gap-2 border border-[#E6E4EE]">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[12px] font-bold text-[#484459]">¿Quién realiza el viaje?</span>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" id="btn-pasajero-yo" onclick="seleccionarPasajeroDireccionesTransporte('yo')" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#36D1A6] text-[#002117]">Viajo yo</button>
+                      <button type="button" id="btn-pasajero-otro" onclick="seleccionarPasajeroDireccionesTransporte('otro')" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-[#484459] border border-[#DFDCE8]">Otra persona</button>
+                    </div>
+                  </div>
+                  <div id="transporte-dir-otro-campos" class="hidden grid grid-cols-2 gap-2 pt-1">
+                    <input id="input-transporte-dir-otro-nombre" type="text" placeholder="Nombre del pasajero" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFDCE8] text-[12px] text-[#0B0B0B] placeholder-[#7B768F] outline-none focus:border-[#2E2A42]">
+                    <input id="input-transporte-dir-otro-tel" type="tel" placeholder="Teléfono (0412...)" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFDCE8] text-[12px] text-[#0B0B0B] placeholder-[#7B768F] outline-none focus:border-[#2E2A42]">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bloque de ruta con división de color oscuro (#2E2A42) -->
+              <section aria-label="Ruta del viaje" class="w-full">
+                <div class="rounded-[20px] bg-[#2E2A42] text-white p-4 flex flex-col gap-4 border border-[#484459] shadow-md">
+                  <!-- Fila 1: Origen -->
+                  <div class="relative flex items-center gap-3">
+                    <div class="w-6 flex flex-col items-center justify-center shrink-0" aria-hidden="true">
+                      <span class="w-4 h-4 rounded-full border-4 border-[#36D1A6] bg-[#2E2A42]"></span>
+                    </div>
+
+                    <div class="relative flex-1 rounded-[16px] border border-white bg-[#1E1B2E] px-4 py-3 flex items-center justify-between gap-2">
+                      <label for="inputBuscadorOrigen" class="text-[13px] leading-[18px] tracking-[0.1px] font-medium text-[#36D1A6] bg-[#1E1B2E] px-1.5 -top-2.5 left-3 absolute">
+                        Origen
+                      </label>
+                      <input id="inputBuscadorOrigen" type="text" value="Tu ubicación actual" autocomplete="off" oninput="manejarInputDireccionTransporte('origen')" onkeydown="if(event.key==='Enter'){ event.preventDefault(); buscarPuntoOrigenPorTexto(); }" class="w-full bg-transparent border-0 p-0 text-[15px] leading-[22px] text-white placeholder-[#B8B4C8] focus:ring-0 outline-none">
+                      <button type="button" onclick="usarGpsActualComoOrigen()" aria-label="Usar ubicación GPS" title="Usar GPS actual" class="text-[#36D1A6] hover:text-white shrink-0 transition-colors">
+                        <span class="material-symbols-outlined text-[19px]">my_location</span>
+                      </button>
+                      <button id="clear-origin-btn" onclick="limpiarOrigenTransporte()" type="button" aria-label="Limpiar origen" class="text-[#B8B4C8] hover:text-white shrink-0 transition-colors">
+                        <span class="material-symbols-outlined text-[20px]">close</span>
+                      </button>
+                      <div id="sugerencias-origen-transporte" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-50 bg-[#1E1B2E] border border-[#484459] rounded-[14px] shadow-2xl overflow-hidden max-h-56 overflow-y-auto"></div>
+                    </div>
+                  </div>
+
+                  <!-- Fila opcional: Parada intermedia -->
+                  <div id="transporte-parada-wrap" class="hidden relative flex items-center gap-3">
+                    <div class="w-6 flex flex-col items-center justify-center shrink-0" aria-hidden="true">
+                      <span class="w-3 h-3 rounded-full bg-[#36D1A6]"></span>
+                    </div>
+                    <div class="relative flex-1 rounded-[16px] border border-[#484459] bg-[#3A3550] px-4 py-2.5 flex items-center justify-between gap-2 focus-within:border-white">
+                      <label for="input-transporte-parada" class="text-[12px] font-medium text-[#36D1A6] bg-[#3A3550] px-1.5 -top-2.5 left-3 absolute">
+                        Parada adicional
+                      </label>
+                      <input id="input-transporte-parada" type="text" placeholder="Ej: Parada rápida antes del destino..." class="w-full bg-transparent border-0 p-0 text-[14px] text-white placeholder-[#B8B4C8] focus:ring-0 outline-none">
+                      <button type="button" onclick="toggleParadaExtraTransporte(false)" aria-label="Quitar parada" class="text-[#B8B4C8] hover:text-white shrink-0">
+                        <span class="material-symbols-outlined text-[18px]">close</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Fila 2: Destino + botón agregar parada -->
+                  <div class="relative flex items-center gap-3">
+                    <div class="w-6 flex flex-col items-center justify-center shrink-0" aria-hidden="true">
+                      <span class="material-symbols-outlined text-[#E91E63] text-[22px]" style="font-variation-settings: 'FILL' 1;">location_on</span>
+                    </div>
+
+                    <div class="flex-1 flex items-center gap-2.5">
+                      <div class="relative flex-1 rounded-[16px] border border-[#484459] bg-[#3A3550] px-4 py-3 flex items-center justify-between gap-2 focus-within:border-white">
+                        <label for="inputBuscadorDestino" class="text-[13px] leading-[18px] tracking-[0.1px] font-medium text-[#B8B4C8] bg-[#3A3550] px-1.5 -top-2.5 left-3 absolute">
+                          Destino
+                        </label>
+                        <input id="inputBuscadorDestino" type="text" placeholder="¿A dónde vas?" autocomplete="off" oninput="manejarInputDireccionTransporte('destino')" onkeydown="if(event.key==='Enter'){ event.preventDefault(); buscarPuntoDestinoPorTexto(); }" class="w-full bg-transparent border-0 p-0 text-[15px] leading-[22px] text-white placeholder-[#B8B4C8] focus:ring-0 outline-none">
+                        <button type="button" onclick="limpiarDestinoTransporte()" aria-label="Limpiar destino" class="text-[#B8B4C8] hover:text-white shrink-0 transition-colors">
+                          <span class="material-symbols-outlined text-[18px]">close</span>
+                        </button>
+                        <div id="sugerencias-destino-transporte" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-50 bg-[#1E1B2E] border border-[#484459] rounded-[14px] shadow-2xl overflow-hidden max-h-56 overflow-y-auto"></div>
+                      </div>
+
+                      <button id="btn-agregar-parada-transporte" onclick="toggleParadaExtraTransporte()" type="button" aria-label="Agregar parada" title="Agregar parada" class="btn-tactil w-10 h-10 rounded-full bg-[#3A3550] inline-flex items-center justify-center text-white hover:bg-[#36D1A6] hover:text-[#002117] transition-colors shrink-0">
+                        <span class="material-symbols-outlined text-[22px]">add</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- División inferior sobre fondo blanco con pestañas y listado -->
+              <section aria-label="Filtros y direcciones" class="flex-1 flex flex-col gap-4 pt-1">
+                <!-- Botones tipo píldora: Recientes y Favoritos -->
+                <div class="flex items-center gap-3">
+                  <button id="tab-trans-recientes" onclick="cambiarTabDireccionesTransporte('recientes')" aria-pressed="true" type="button" class="btn-tactil inline-flex items-center justify-center rounded-full bg-[#36D1A6] text-[#002117] px-5 py-2 text-[13px] font-bold transition-colors">
+                    Recientes
+                  </button>
+
+                  <button id="tab-trans-favoritos" onclick="cambiarTabDireccionesTransporte('favoritos')" aria-pressed="false" type="button" class="btn-tactil inline-flex items-center justify-center rounded-full bg-[#F4F3F8] text-[#484459] px-5 py-2 text-[13px] font-medium transition-colors hover:opacity-90">
+                    Favoritos
+                  </button>
+                </div>
+
+                <!-- Título de sección Direcciones recientes y lista -->
+                <div class="flex flex-col gap-2.5">
+                  <h2 id="transporte-dir-lista-heading" class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                    Direcciones recientes
+                  </h2>
+
+                  <div id="lista-direcciones-transporte" class="flex flex-col gap-2"></div>
+                </div>
+              </section>
+
+              <!-- Botón tipo píldora en verde menta -->
+              <div class="mt-auto pt-2">
+                <button id="btn-continuar-direcciones-transporte" onclick="confirmarDireccionesYIrAMapa(false)" type="button" class="btn-tactil w-full rounded-full bg-[#36D1A6] text-[#002117] py-3.5 text-center text-[15px] font-bold shadow-md hover:opacity-95 transition-opacity">
+                  Continuar
+                </button>
+              </div>
+            </div>
+
+            <!-- PANTALLA CONFIRMA EL LUGAR DE ORIGEN (Solo Viajes en carro y Moto) -->
+            <div id="transporte-confirmar-origen" class="hidden flex-col -mx-4 -mt-3 relative bg-[#F4F3F8] h-[calc(100vh-148px)] min-h-[480px] overflow-hidden">
+              <!-- Mapa interactivo en modo claro -->
+              <div id="mapa-confirmar-origen" class="w-full h-full z-0"></div>
+
+              <!-- Marcador central verde menta con globo flotante "¡Estás aquí!" -->
+              <div class="pointer-events-none absolute top-[45%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2 z-20">
+                <div class="relative bg-[#36D1A6] text-[#002117] px-4 py-1.5 rounded-full shadow-lg">
+                  <span class="font-bold text-[14px] leading-[18px] whitespace-nowrap">¡Estás aquí!</span>
+                  <span class="w-3 h-3 bg-[#36D1A6] rotate-45 absolute -bottom-1 left-1/2 -translate-x-1/2" aria-hidden="true"></span>
+                </div>
+                <div class="w-10 h-10 rounded-full bg-[#36D1A6]/30 flex items-center justify-center">
+                  <div class="w-6 h-6 rounded-full bg-[#36D1A6] flex items-center justify-center shadow-md">
+                    <span class="w-2.5 h-2.5 rounded-full bg-white"></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Botón circular flotante de centrar ubicación -->
+              <button type="button" onclick="centrarMapaConfirmarOrigenGPS()" aria-label="Centrar ubicación" title="Centrar en mi ubicación actual" class="btn-tactil absolute bottom-24 right-5 w-11 h-11 rounded-full bg-white border border-[#484459]/40 text-[#0B0B0B] shadow-lg inline-flex items-center justify-center z-20 hover:bg-[#F4F3F8] transition-colors">
+                <span class="material-symbols-outlined text-[22px]">my_location</span>
+              </button>
+
+              <!-- Botón principal en la parte inferior tipo píldora en verde menta (#36D1A6) -->
+              <div class="absolute bottom-5 inset-x-0 px-5 z-30">
+                <button id="btn-confirmar-origen-continuar" onclick="abrirConfirmarLugarLlegada()" type="button" class="btn-tactil w-full rounded-full bg-[#36D1A6] text-[#002117] py-3.5 text-center text-[15px] font-bold shadow-xl hover:opacity-95 transition-opacity">
+                  Continuar
+                </button>
+              </div>
+            </div>
+
+            <!-- PANTALLA CONFIRMA EL LUGAR DE LLEGADA (Solo Viajes en carro y Moto) -->
+            <div id="transporte-confirmar-llegada" class="hidden flex-col -mx-4 -mt-3 relative bg-[#F4F3F8] h-[calc(100vh-148px)] min-h-[480px] overflow-hidden">
+              <!-- Mapa interactivo en modo claro -->
+              <div id="mapa-confirmar-llegada" class="w-full h-full z-0"></div>
+
+              <!-- Marcador central fucsia/rosa de destino con globo flotante -->
+              <div class="pointer-events-none absolute top-[45%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 z-20">
+                <div class="relative bg-[#E91E63] text-white px-4 py-1.5 rounded-full shadow-lg">
+                  <span class="font-bold text-[14px] leading-[18px] whitespace-nowrap">¡Tu destino!</span>
+                  <span class="w-3 h-3 bg-[#E91E63] rotate-45 absolute -bottom-1 left-1/2 -translate-x-1/2" aria-hidden="true"></span>
+                </div>
+                <div class="w-11 h-11 rounded-full bg-[#E91E63]/20 flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[#E91E63] text-[34px]" style="font-variation-settings: 'FILL' 1;">location_on</span>
+                </div>
+              </div>
+
+              <!-- Botón circular flotante de centrar ubicación -->
+              <button type="button" onclick="centrarMapaConfirmarLlegadaGPS()" aria-label="Centrar ubicación" title="Ir cerca de mi ubicación" class="btn-tactil absolute bottom-24 right-5 w-11 h-11 rounded-full bg-white border border-[#484459]/40 text-[#0B0B0B] shadow-lg inline-flex items-center justify-center z-20 hover:bg-[#F4F3F8] transition-colors">
+                <span class="material-symbols-outlined text-[22px]">my_location</span>
+              </button>
+
+              <!-- Botón principal en la parte inferior tipo píldora en verde menta (#36D1A6) -->
+              <div class="absolute bottom-5 inset-x-0 px-5 z-30">
+                <button id="btn-confirmar-llegada-continuar" onclick="confirmarLlegadaYIrAConfirmarViaje()" type="button" class="btn-tactil w-full rounded-full bg-[#36D1A6] text-[#002117] py-3.5 text-center text-[15px] font-bold shadow-xl hover:opacity-95 transition-opacity">
+                  Continuar
+                </button>
+              </div>
+            </div>
+
+            <!-- PANTALLA CONFIRMAR VIAJE Y PAGO (Carro / Moto estrictamente aislados) -->
+            <div id="transporte-confirmar-viaje" class="hidden flex-col -mx-4 px-5 -mt-3 pt-4 pb-6 bg-white min-h-[calc(100vh-120px)] gap-5">
+
+              <!-- Tarjeta oscura: Vehículo asignado, conductor y placa -->
+              <section aria-label="Vehículo asignado y detalles">
+                <article class="w-full rounded-[20px] bg-[#2E2A42] text-white border border-[#484459] p-4 flex flex-col gap-3 shadow-md">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <img id="img-confirmar-viaje-vehiculo" src="img/transporte/viajes.jpg" onerror="this.onerror=null; this.src='img/moto.webp';" alt="Vehículo Pedido Flash" class="w-16 h-16 object-cover rounded-[12px] bg-[#1E1B2E] shrink-0">
+                      <div class="flex flex-col gap-0.5 min-w-0">
+                        <span id="lbl-confirmar-viaje-eta" class="text-[11px] leading-[14px] tracking-[0.2px] text-[#36D1A6] font-bold">
+                          Llega en 4 min
+                        </span>
+                        <h2 id="lbl-confirmar-viaje-modelo" class="text-[16px] leading-[22px] font-semibold text-white truncate">
+                          Carro Flash • Estándar
+                        </h2>
+                        <span id="lbl-confirmar-viaje-conductor" class="text-[13px] leading-[18px] text-[#B8B4C8] truncate">
+                          Conductor verificado • 4.9 ★
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-[#484459] pt-3 flex items-center justify-between gap-3">
+                    <div class="flex flex-col">
+                      <span id="lbl-confirmar-viaje-placa-label" class="text-[11px] leading-[14px] text-[#B8B4C8]">
+                        Tipo de tarifa
+                      </span>
+                      <span id="lbl-confirmar-viaje-placa" class="text-[16px] leading-[22px] font-bold text-white tabular-nums">
+                        Urbano Nirgua
+                      </span>
+                    </div>
+
+                    <span id="badge-confirmar-viaje-puestos" class="inline-flex items-center gap-1 rounded-full bg-[#1E1B2E] text-white px-3 py-1 border border-[#484459] text-[11px] font-medium shrink-0">
+                      <span class="material-symbols-outlined text-[#36D1A6] text-[16px]" aria-hidden="true">airline_seat_recline_normal</span>
+                      <span>4 puestos • A/C</span>
+                    </span>
+                  </div>
+                </article>
+              </section>
+
+              <!-- Tarjeta suave: Datos del viaje y monto -->
+              <section aria-label="Datos del viaje y monto" class="flex flex-col gap-3">
+                <h2 class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                  Datos del viaje y monto
+                </h2>
+
+                <div class="rounded-[20px] bg-[#F4F3F8] p-4 flex flex-col gap-3">
+                  <div class="flex items-center gap-3">
+                    <span class="w-3.5 h-3.5 rounded-full border-4 border-[#36D1A6] bg-white shrink-0" aria-hidden="true"></span>
+                    <div class="flex flex-col min-w-0">
+                      <span class="text-[11px] font-medium text-[#484459]">Origen</span>
+                      <span id="lbl-confirmar-viaje-origen" class="text-[15px] font-semibold text-[#0B0B0B] truncate">Tu ubicación actual</span>
+                    </div>
+                  </div>
+
+                  <div id="row-confirmar-viaje-parada" class="hidden flex items-center gap-3">
+                    <span class="w-3 h-3 rounded-full bg-[#36D1A6] shrink-0" aria-hidden="true"></span>
+                    <div class="flex flex-col min-w-0">
+                      <span class="text-[11px] font-medium text-[#484459]">Parada adicional</span>
+                      <span id="lbl-confirmar-viaje-parada" class="text-[14px] font-semibold text-[#0B0B0B] truncate"></span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-3">
+                    <span class="material-symbols-outlined text-[#E91E63] text-[18px] -ml-0.5 shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">location_on</span>
+                    <div class="flex flex-col min-w-0">
+                      <span class="text-[11px] font-medium text-[#484459]">Destino</span>
+                      <span id="lbl-confirmar-viaje-destino" class="text-[15px] font-semibold text-[#0B0B0B] truncate">Plaza Bolívar de Nirgua</span>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-[#484459]/20 pt-3 flex items-center justify-between gap-4">
+                    <div class="flex flex-col">
+                      <span class="text-[13px] font-medium text-[#484459]">
+                        Monto a pagar al llegar <span id="lbl-confirmar-viaje-distancia" class="font-bold text-[#0B0B0B]"></span>
+                      </span>
+                      <span class="text-[11px] font-medium text-[#00513D]">
+                        Pagas cuando llegues a tu destino
+                      </span>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span id="lbl-confirmar-viaje-monto" class="block text-[22px] leading-[28px] font-bold text-[#0B0B0B] tabular-nums">
+                        $0.70
+                      </span>
+                      <span id="lbl-confirmar-viaje-bs" class="block text-[11px] font-semibold text-[#484459]"></span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Método de pago -->
+              <section aria-label="Método de pago" class="flex flex-col gap-3">
+                <h2 class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                  ¿Cómo vas a pagar al llegar?
+                </h2>
+
+                <div class="flex flex-col gap-2.5" role="radiogroup" aria-label="Método de pago">
+                  <button id="btn-conf-pago-movil" onclick="seleccionarMetodoPagoConfirmarViaje('pago_movil')" type="button" role="radio" aria-checked="true" class="btn-tactil w-full rounded-[16px] bg-[#2E2A42] text-white border-2 border-[#36D1A6] p-3.5 flex items-center justify-between gap-3 text-left transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-9 h-9 rounded-full bg-[#1E1B2E] text-[#36D1A6] inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                        <span class="material-symbols-outlined text-[20px]">smartphone</span>
+                      </span>
+                      <div class="flex flex-col min-w-0">
+                        <span class="text-[15px] font-semibold text-white">Pago Móvil</span>
+                        <span class="text-[11px] text-[#B8B4C8] truncate">N58 o Provincial • Pagas al llegar</span>
+                      </div>
+                    </div>
+                    <span id="icon-conf-pago-movil" class="material-symbols-outlined text-[#36D1A6] text-[22px] shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+                  </button>
+
+                  <!-- Datos de Pago Móvil -->
+                  <div id="conf-pago-movil-datos" class="rounded-[16px] bg-[#2E2A42] text-white border border-[#484459] p-3.5 flex flex-col gap-2.5">
+                    <span class="text-[11px] text-[#36D1A6] font-bold">
+                      Datos para Pago Móvil (al llegar)
+                    </span>
+
+                    <button type="button" onclick="copiarDatosPagoMovilTransporte('n58')" class="btn-tactil w-full text-left rounded-[12px] bg-[#1E1B2E] p-3 flex items-center justify-between gap-2 border border-[#484459] hover:border-[#36D1A6] transition-colors">
+                      <div class="flex flex-col gap-0.5 min-w-0">
+                        <span class="text-[13px] text-white font-semibold">Banco N58</span>
+                        <span class="text-[11px] text-[#B8B4C8] tabular-nums">
+                          Tel: 04262566854 • C.I: 31060250
+                        </span>
+                      </div>
+                      <span class="material-symbols-outlined text-[#36D1A6] text-[18px] shrink-0" aria-hidden="true">content_copy</span>
+                    </button>
+
+                    <button type="button" onclick="copiarDatosPagoMovilTransporte('provincial')" class="btn-tactil w-full text-left rounded-[12px] bg-[#1E1B2E] p-3 flex items-center justify-between gap-2 border border-[#484459] hover:border-[#36D1A6] transition-colors">
+                      <div class="flex flex-col gap-0.5 min-w-0">
+                        <span class="text-[13px] text-white font-semibold">Banco Provincial</span>
+                        <span class="text-[11px] text-[#B8B4C8] tabular-nums">
+                          Tel: 04144205169 • C.I: 31060250
+                        </span>
+                      </div>
+                      <span class="material-symbols-outlined text-[#36D1A6] text-[18px] shrink-0" aria-hidden="true">content_copy</span>
+                    </button>
+                  </div>
+
+                  <button id="btn-conf-efectivo" onclick="seleccionarMetodoPagoConfirmarViaje('efectivo')" type="button" role="radio" aria-checked="false" class="btn-tactil w-full rounded-[16px] bg-[#F4F3F8] text-[#0B0B0B] border-2 border-transparent p-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:opacity-95">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-9 h-9 rounded-full bg-white text-[#0B0B0B] inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                        <span class="material-symbols-outlined text-[20px]">payments</span>
+                      </span>
+                      <div class="flex flex-col min-w-0">
+                        <span class="text-[15px] font-semibold text-[#0B0B0B]">Efectivo</span>
+                        <span class="text-[11px] text-[#484459]">Pagas al llegar a tu destino</span>
+                      </div>
+                    </div>
+                    <span id="icon-conf-efectivo" class="material-symbols-outlined text-[#484459] text-[22px] shrink-0">radio_button_unchecked</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Datos de contacto rápidos (solo visibles si aún no están guardados) -->
+              <section id="conf-viaje-cliente-box" class="hidden rounded-[16px] bg-[#F4F3F8] p-3.5 flex-col gap-2 border border-[#E6E4EE]">
+                <span class="text-[12px] font-bold text-[#484459]">Tus datos para que el conductor te contacte</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="conf-viaje-cliente-nombre" type="text" placeholder="Tu nombre" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFDCE8] text-[13px] text-[#0B0B0B] placeholder-[#7B768F] outline-none focus:border-[#2E2A42]">
+                  <input id="conf-viaje-cliente-tel" type="tel" placeholder="Teléfono (0412...)" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFDCE8] text-[13px] text-[#0B0B0B] placeholder-[#7B768F] outline-none focus:border-[#2E2A42]">
+                </div>
+              </section>
+
+              <!-- Botón principal en la parte inferior -->
+              <div class="mt-auto pt-2">
+                <button id="btn-confirmar-viaje-final" onclick="confirmarViajeFinal()" type="button" class="btn-tactil w-full rounded-full bg-[#36D1A6] text-[#002117] py-3.5 text-center text-[15px] font-bold shadow-lg hover:opacity-95 transition-opacity">
+                  Confirmar viaje
+                </button>
+              </div>
+            </div>
+
+            <!-- ENVÍOS PASO 1 DE 3: Dónde buscar y llevar -->
+            <div id="transporte-envios-paso1" class="hidden flex-col -mx-4 px-5 -mt-3 pt-4 pb-6 bg-white min-h-[calc(100vh-120px)] gap-5">
+              <!-- Bloque oscuro: Dónde buscarlo y dónde llevarlo -->
+              <section aria-label="Ruta del envío" class="flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                    ¿Dónde lo buscamos y a dónde va?
+                  </h2>
+                  <span class="text-[11px] font-medium text-[#00513D] bg-[#F4F3F8] px-2.5 py-1 rounded-full shrink-0">
+                    Paso 1 de 3
+                  </span>
+                </div>
+
+                <div class="rounded-[20px] bg-[#2E2A42] text-white p-4 flex flex-col gap-4 border border-[#484459] shadow-md">
+                  <!-- Punto 1: Dónde buscarlo (Recogida) -->
+                  <div class="flex items-start gap-3">
+                    <div class="w-6 pt-3.5 flex flex-col items-center justify-center shrink-0" aria-hidden="true">
+                      <span class="w-4 h-4 rounded-full border-4 border-[#36D1A6] bg-[#2E2A42]"></span>
+                    </div>
+
+                    <div class="flex-1 flex flex-col gap-2">
+                      <div class="relative rounded-[16px] border border-white bg-[#1E1B2E] px-4 py-3 flex items-center justify-between gap-2">
+                        <label for="envios-pickup-input" class="text-[13px] leading-[18px] font-medium text-[#36D1A6] bg-[#1E1B2E] px-1.5 -top-2.5 left-3 absolute">
+                          Dónde buscarlo
+                        </label>
+                        <input id="envios-pickup-input" type="text" value="Tu ubicación actual" autocomplete="off" oninput="manejarInputDireccionEnvios('origen')" placeholder="Escribe dirección de recogida" class="w-full bg-transparent border-0 p-0 text-[14px] text-white placeholder-[#B8B4C8] focus:ring-0 outline-none">
+                        <button type="button" onclick="usarGpsEnviosPickup()" aria-label="Usar GPS actual" title="Usar GPS actual" class="text-[#36D1A6] hover:text-white shrink-0 transition-colors">
+                          <span class="material-symbols-outlined text-[18px]">my_location</span>
+                        </button>
+                        <button id="envios-clear-pickup-btn" onclick="limpiarInputEnvios('origen')" type="button" aria-label="Limpiar dirección de recogida" class="text-[#B8B4C8] hover:text-white shrink-0 transition-colors">
+                          <span class="material-symbols-outlined text-[18px]">close</span>
+                        </button>
+                        <div id="sugerencias-envios-origen" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-50 bg-[#1E1B2E] border border-[#484459] rounded-[14px] shadow-2xl overflow-hidden max-h-52 overflow-y-auto"></div>
+                      </div>
+
+                      <div class="rounded-[12px] bg-[#3A3550] px-3 py-2 flex items-center gap-2 border border-[#484459]">
+                        <span class="material-symbols-outlined text-[#36D1A6] text-[16px] shrink-0" aria-hidden="true">person</span>
+                        <input id="envios-pickup-contact" type="text" placeholder="Entrega: Nombre y teléfono (ej: Rafael • 0414...)" aria-label="Persona que entrega" class="w-full bg-transparent border-0 p-0 text-[13px] text-white placeholder-[#B8B4C8] focus:ring-0 outline-none">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Punto 2: Dónde llevarlo (Entrega) -->
+                  <div class="flex items-start gap-3">
+                    <div class="w-6 pt-3.5 flex flex-col items-center justify-center shrink-0" aria-hidden="true">
+                      <span class="material-symbols-outlined text-[#E91E63] text-[22px]" style="font-variation-settings: 'FILL' 1;">location_on</span>
+                    </div>
+
+                    <div class="flex-1 flex flex-col gap-2">
+                      <div class="relative rounded-[16px] border border-[#484459] bg-[#3A3550] px-4 py-3 flex items-center justify-between gap-2 focus-within:border-white">
+                        <label for="envios-dropoff-input" class="text-[13px] leading-[18px] font-medium text-[#B8B4C8] bg-[#3A3550] px-1.5 -top-2.5 left-3 absolute">
+                          Dónde llevarlo
+                        </label>
+                        <input id="envios-dropoff-input" type="text" autocomplete="off" oninput="manejarInputDireccionEnvios('destino')" placeholder="Escribe la dirección de entrega" class="w-full bg-transparent border-0 p-0 text-[14px] text-white placeholder-[#B8B4C8] focus:ring-0 outline-none">
+                        <button onclick="limpiarInputEnvios('destino')" type="button" aria-label="Limpiar dirección de entrega" class="text-[#B8B4C8] hover:text-white shrink-0 transition-colors">
+                          <span class="material-symbols-outlined text-[18px]">close</span>
+                        </button>
+                        <div id="sugerencias-envios-destino" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-50 bg-[#1E1B2E] border border-[#484459] rounded-[14px] shadow-2xl overflow-hidden max-h-52 overflow-y-auto"></div>
+                      </div>
+
+                      <div class="rounded-[12px] bg-[#3A3550] px-3 py-2 flex items-center gap-2 border border-[#484459]">
+                        <span class="material-symbols-outlined text-[#E91E63] text-[16px] shrink-0" aria-hidden="true">call</span>
+                        <input id="envios-dropoff-contact" type="text" placeholder="Recibe: Nombre y teléfono (ej: María • 0412...)" aria-label="Persona que recibe" class="w-full bg-transparent border-0 p-0 text-[13px] text-white placeholder-[#B8B4C8] focus:ring-0 outline-none">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Qué envías -->
+              <section aria-label="Tipo de paquete" class="flex flex-col gap-3">
+                <h2 class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                  ¿Qué vas a enviar?
+                </h2>
+
+                <div class="flex items-center gap-2.5 flex-wrap" role="radiogroup" aria-label="Tipo de paquete">
+                  <button id="envios-chip-paquete" onclick="seleccionarTipoPaqueteEnvios('Paquete pequeño')" type="button" role="radio" aria-checked="true" class="btn-tactil inline-flex items-center gap-1.5 rounded-full bg-[#36D1A6] text-[#002117] px-4 py-2 text-[13px] font-bold transition-colors">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">inventory_2</span>
+                    <span>Paquete pequeño</span>
+                  </button>
+
+                  <button id="envios-chip-docs" onclick="seleccionarTipoPaqueteEnvios('Documentos')" type="button" role="radio" aria-checked="false" class="btn-tactil inline-flex items-center gap-1.5 rounded-full bg-[#F4F3F8] text-[#484459] px-4 py-2 text-[13px] font-medium transition-colors hover:opacity-90">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">description</span>
+                    <span>Documentos</span>
+                  </button>
+                </div>
+
+                <div class="rounded-[16px] bg-[#F4F3F8] p-3.5 flex flex-col gap-1.5">
+                  <label for="envios-package-note" class="text-[13px] font-semibold text-[#0B0B0B]">
+                    Nota para el repartidor (opcional)
+                  </label>
+                  <input id="envios-package-note" type="text" placeholder="Ej: Frágil, tocar timbre, preguntar por..." class="w-full bg-white rounded-[12px] border border-[#484459]/20 px-3 py-2.5 text-[14px] text-[#0B0B0B] placeholder-[#484459] focus:ring-1 focus:ring-[#36D1A6] outline-none">
+                </div>
+              </section>
+
+              <!-- Botón CTA -->
+              <div class="mt-auto pt-2">
+                <button id="btn-envios-paso1-continuar" onclick="continuarEnviosAPaso2Mapa()" type="button" class="btn-tactil w-full rounded-full bg-[#36D1A6] text-[#002117] py-3.5 text-center text-[15px] font-bold shadow-lg hover:opacity-95 transition-opacity">
+                  Confirmar puntos en el mapa
+                </button>
+              </div>
+            </div>
+
+            <!-- ENVÍOS PASO 2 DE 3: Confirma la ruta del envío en mapa -->
+            <div id="transporte-envios-paso2" class="hidden flex-col -mx-4 -mt-3 relative bg-[#F4F3F8] h-[calc(100vh-148px)] min-h-[500px] overflow-hidden">
+              <!-- Mapa interactivo -->
+              <div id="mapa-envios-ruta" class="w-full h-full z-0"></div>
+
+              <!-- Selector superior flotante para ajustar punto tocando el mapa -->
+              <div class="absolute top-3 left-3 right-16 z-20 flex items-center gap-1.5 pointer-events-auto">
+                <button id="btn-envios-editar-buscar" onclick="setModoPinEnvios('origen')" type="button" class="btn-tactil px-3 py-1.5 rounded-full text-[11px] font-bold bg-[#36D1A6] text-[#002117] shadow-md flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-[#002117]"></span>
+                  <span>Mover recogida</span>
+                </button>
+                <button id="btn-envios-editar-llevar" onclick="setModoPinEnvios('destino')" type="button" class="btn-tactil px-3 py-1.5 rounded-full text-[11px] font-bold bg-white text-[#484459] shadow-md flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-[#E91E63]"></span>
+                  <span>Mover entrega</span>
+                </button>
+              </div>
+
+              <!-- Botón centrar -->
+              <button type="button" onclick="centrarMapaEnviosRuta()" aria-label="Centrar ruta en el mapa" class="btn-tactil absolute top-3 right-3 w-10 h-10 rounded-full bg-white border border-[#484459]/40 text-[#0B0B0B] shadow-md inline-flex items-center justify-center z-20 hover:bg-[#F4F3F8]">
+                <span class="material-symbols-outlined text-[20px]">my_location</span>
+              </button>
+
+              <!-- Tarjeta resumen inferior sobre el mapa -->
+              <div class="absolute bottom-20 inset-x-0 px-4 z-20">
+                <div class="rounded-[20px] bg-[#2E2A42] text-white border border-[#484459] p-4 flex flex-col gap-2 shadow-xl">
+                  <div class="flex items-center justify-between gap-2">
+                    <span id="lbl-envios-paso2-distancia" class="text-[12px] font-bold text-[#36D1A6]">
+                      Calculando distancia...
+                    </span>
+                    <span id="lbl-envios-paso2-tipo" class="text-[11px] font-medium text-[#B8B4C8]">
+                      Paquete pequeño
+                    </span>
+                  </div>
+
+                  <div class="flex items-center gap-2.5">
+                    <span class="w-3 h-3 rounded-full border-2 border-[#36D1A6] bg-[#2E2A42] shrink-0" aria-hidden="true"></span>
+                    <span id="lbl-envios-paso2-origen" class="text-[13px] font-medium text-white truncate">
+                      Buscar: Tu ubicación actual
+                    </span>
+                  </div>
+
+                  <div class="flex items-center gap-2.5">
+                    <span class="material-symbols-outlined text-[#E91E63] text-[16px] -ml-0.5 shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">location_on</span>
+                    <span id="lbl-envios-paso2-destino" class="text-[13px] font-medium text-white truncate">
+                      Llevar: Toca el mapa para fijar entrega
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Botón principal fijo -->
+              <div class="absolute bottom-4 inset-x-0 px-4 z-30">
+                <button id="btn-envios-paso2-continuar" onclick="abrirEnviosPaso3()" type="button" class="btn-tactil w-full rounded-full bg-[#36D1A6] text-[#002117] py-3.5 text-center text-[15px] font-bold shadow-xl hover:opacity-95 transition-opacity">
+                  Continuar al resumen y pago
+                </button>
+              </div>
+            </div>
+
+            <!-- ENVÍOS PASO 3 DE 3: Confirmar envío y pagar -->
+            <div id="transporte-envios-paso3" class="hidden flex-col -mx-4 px-5 -mt-3 pt-4 pb-6 bg-white min-h-[calc(100vh-120px)] gap-5">
+              <!-- Tarjeta oscura: Repartidor asignado y placa -->
+              <section aria-label="Repartidor asignado">
+                <article class="w-full rounded-[20px] bg-[#2E2A42] text-white border border-[#484459] p-4 flex flex-col gap-3 shadow-md">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <img src="img/transporte/envios.jpg" onerror="this.onerror=null; this.src='img/moto.webp';" alt="Moto Envíos Flash" class="w-16 h-16 object-cover rounded-[12px] bg-[#1E1B2E] shrink-0">
+                      <div class="flex flex-col gap-0.5 min-w-0">
+                        <span class="text-[11px] font-bold text-[#36D1A6]">
+                          Busca el paquete en 4 min
+                        </span>
+                        <h2 class="text-[16px] font-semibold text-white truncate">
+                          Envío Flash Motorizado
+                        </h2>
+                        <span class="text-[13px] text-[#B8B4C8] truncate">
+                          Repartidor verificado • 4.9 ★
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-[#484459] pt-3 flex items-center justify-between gap-3">
+                    <div class="flex flex-col">
+                      <span class="text-[11px] text-[#B8B4C8]">
+                        Modalidad de servicio
+                      </span>
+                      <span class="text-[15px] font-bold text-white">
+                        Entrega puerta a puerta
+                      </span>
+                    </div>
+
+                    <span id="badge-envios-paso3-tipo" class="inline-flex items-center gap-1 rounded-full bg-[#1E1B2E] text-white px-3 py-1 border border-[#484459] text-[11px] font-medium shrink-0">
+                      <span class="material-symbols-outlined text-[#36D1A6] text-[16px]" aria-hidden="true">inventory_2</span>
+                      <span id="lbl-envios-paso3-tipo-paquete">Paquete pequeño</span>
+                    </span>
+                  </div>
+                </article>
+              </section>
+
+              <!-- Tarjeta suave: Dónde buscarlo, dónde llevarlo y monto -->
+              <section aria-label="Detalles del envío y monto" class="flex flex-col gap-3">
+                <h2 class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                  Detalles del envío y monto
+                </h2>
+
+                <div class="rounded-[20px] bg-[#F4F3F8] p-4 flex flex-col gap-3">
+                  <div class="flex items-start gap-3">
+                    <span class="w-3.5 h-3.5 mt-1 rounded-full border-4 border-[#36D1A6] bg-white shrink-0" aria-hidden="true"></span>
+                    <div class="flex flex-col min-w-0">
+                      <span class="text-[11px] font-medium text-[#484459]">Dónde buscarlo</span>
+                      <span id="lbl-envios-paso3-origen" class="text-[15px] font-semibold text-[#0B0B0B] truncate">Tu ubicación actual</span>
+                      <span id="lbl-envios-paso3-entrega-contacto" class="text-[12px] text-[#484459] truncate"></span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-start gap-3">
+                    <span class="material-symbols-outlined text-[#E91E63] text-[18px] mt-0.5 -ml-0.5 shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">location_on</span>
+                    <div class="flex flex-col min-w-0">
+                      <span class="text-[11px] font-medium text-[#484459]">Dónde llevarlo</span>
+                      <span id="lbl-envios-paso3-destino" class="text-[15px] font-semibold text-[#0B0B0B] truncate">Destino</span>
+                      <span id="lbl-envios-paso3-recibe-contacto" class="text-[12px] text-[#484459] truncate"></span>
+                    </div>
+                  </div>
+
+                  <div id="row-envios-paso3-nota" class="hidden rounded-xl bg-white/80 px-3 py-2 text-[12px] text-[#484459] border border-[#DFDCE8]"></div>
+
+                  <div class="border-t border-[#484459]/20 pt-3 flex items-center justify-between gap-4">
+                    <div class="flex flex-col">
+                      <span class="text-[13px] font-medium text-[#484459]">
+                        Monto del envío (al entregar)
+                      </span>
+                      <span class="text-[11px] font-medium text-[#00513D]">
+                        Pagas cuando el paquete sea entregado
+                      </span>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span id="lbl-envios-paso3-monto" class="block text-[22px] leading-[28px] font-bold text-[#0B0B0B] tabular-nums">
+                        $0.70
+                      </span>
+                      <span id="lbl-envios-paso3-bs" class="block text-[11px] font-semibold text-[#484459]"></span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Método de pago -->
+              <section aria-label="Método de pago del envío" class="flex flex-col gap-3">
+                <h2 class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                  ¿Cómo vas a pagar al entregar?
+                </h2>
+
+                <div class="flex flex-col gap-2.5" role="radiogroup" aria-label="Método de pago envío">
+                  <button id="btn-envios-pago-movil" onclick="seleccionarMetodoPagoEnvios('pago_movil')" type="button" role="radio" aria-checked="true" class="btn-tactil w-full rounded-[16px] bg-[#2E2A42] text-white border-2 border-[#36D1A6] p-3.5 flex items-center justify-between gap-3 text-left transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-9 h-9 rounded-full bg-[#1E1B2E] text-[#36D1A6] inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                        <span class="material-symbols-outlined text-[20px]">smartphone</span>
+                      </span>
+                      <div class="flex flex-col min-w-0">
+                        <span class="text-[15px] font-semibold text-white">Pago Móvil</span>
+                        <span class="text-[11px] text-[#B8B4C8] truncate">N58 o Provincial • Pagas al entregar</span>
+                      </div>
+                    </div>
+                    <span id="icon-envios-pago-movil" class="material-symbols-outlined text-[#36D1A6] text-[22px] shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+                  </button>
+
+                  <!-- Datos de Pago Móvil -->
+                  <div id="envios-pago-movil-datos" class="rounded-[16px] bg-[#2E2A42] text-white border border-[#484459] p-3.5 flex flex-col gap-2.5">
+                    <span class="text-[11px] text-[#36D1A6] font-bold">
+                      Datos para Pago Móvil (al entregar)
+                    </span>
+
+                    <button type="button" onclick="copiarDatosPagoMovilTransporte('n58')" class="btn-tactil w-full text-left rounded-[12px] bg-[#1E1B2E] p-3 flex items-center justify-between gap-2 border border-[#484459] hover:border-[#36D1A6] transition-colors">
+                      <div class="flex flex-col gap-0.5 min-w-0">
+                        <span class="text-[13px] text-white font-semibold">Banco N58</span>
+                        <span class="text-[11px] text-[#B8B4C8] tabular-nums">
+                          Tel: 04262566854 • C.I: 31060250
+                        </span>
+                      </div>
+                      <span class="material-symbols-outlined text-[#36D1A6] text-[18px] shrink-0" aria-hidden="true">content_copy</span>
+                    </button>
+
+                    <button type="button" onclick="copiarDatosPagoMovilTransporte('provincial')" class="btn-tactil w-full text-left rounded-[12px] bg-[#1E1B2E] p-3 flex items-center justify-between gap-2 border border-[#484459] hover:border-[#36D1A6] transition-colors">
+                      <div class="flex flex-col gap-0.5 min-w-0">
+                        <span class="text-[13px] text-white font-semibold">Banco Provincial</span>
+                        <span class="text-[11px] text-[#B8B4C8] tabular-nums">
+                          Tel: 04144205169 • C.I: 31060250
+                        </span>
+                      </div>
+                      <span class="material-symbols-outlined text-[#36D1A6] text-[18px] shrink-0" aria-hidden="true">content_copy</span>
+                    </button>
+                  </div>
+
+                  <button id="btn-envios-efectivo" onclick="seleccionarMetodoPagoEnvios('efectivo')" type="button" role="radio" aria-checked="false" class="btn-tactil w-full rounded-[16px] bg-[#F4F3F8] text-[#0B0B0B] border-2 border-transparent p-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:opacity-95">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-9 h-9 rounded-full bg-white text-[#0B0B0B] inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                        <span class="material-symbols-outlined text-[20px]">payments</span>
+                      </span>
+                      <div class="flex flex-col min-w-0">
+                        <span class="text-[15px] font-semibold text-[#0B0B0B]">Efectivo</span>
+                        <span class="text-[11px] text-[#484459]">Pagas al entregar el paquete</span>
+                      </div>
+                    </div>
+                    <span id="icon-envios-efectivo" class="material-symbols-outlined text-[#484459] text-[22px] shrink-0">radio_button_unchecked</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Datos rápidos si aún no están guardados -->
+              <section id="envios-cliente-box" class="hidden rounded-[16px] bg-[#F4F3F8] p-3.5 flex-col gap-2 border border-[#E6E4EE]">
+                <span class="text-[12px] font-bold text-[#484459]">Tus datos para confirmar el envío</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="envios-cliente-nombre" type="text" placeholder="Tu nombre" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFDCE8] text-[13px] text-[#0B0B0B] placeholder-[#7B768F] outline-none focus:border-[#2E2A42]">
+                  <input id="envios-cliente-tel" type="tel" placeholder="Teléfono (0412...)" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFDCE8] text-[13px] text-[#0B0B0B] placeholder-[#7B768F] outline-none focus:border-[#2E2A42]">
+                </div>
+              </section>
+
+              <!-- Botón principal fijo -->
+              <div class="mt-auto pt-2">
+                <button id="btn-envios-paso3-confirmar" onclick="confirmarEnvioFinal()" type="button" class="btn-tactil w-full rounded-full bg-[#36D1A6] text-[#002117] py-3.5 text-center text-[15px] font-bold shadow-lg hover:opacity-95 transition-opacity">
+                  Confirmar envío
+                </button>
+              </div>
+            </div>
+
+            <!-- PANTALLA PROGRAMAR PASO 1 DE 2: Fecha, hora y ruta -->
+            <div id="transporte-programar-paso1" class="hidden flex-col -mx-4 px-5 -mt-3 pt-4 pb-6 bg-white min-h-[calc(100vh-120px)] gap-5">
+              <!-- Fecha y hora de recogida -->
+              <section aria-labelledby="prog-cuando-heading" class="flex flex-col gap-3">
+                <h2 id="prog-cuando-heading" class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                  ¿Cuándo te buscamos?
+                </h2>
+
+                <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Día del viaje">
+                  <button id="btn-prog-dia-hoy" onclick="seleccionarDiaProgramar('hoy')" type="button" role="radio" aria-checked="false" class="btn-tactil rounded-full bg-[#F4F3F8] text-[#484459] py-2 px-3 text-center text-[13px] font-medium transition-colors hover:opacity-90">
+                    Hoy
+                  </button>
+                  <button id="btn-prog-dia-manana" onclick="seleccionarDiaProgramar('manana')" type="button" role="radio" aria-checked="true" class="btn-tactil rounded-full bg-[#36D1A6] text-[#002117] py-2 px-3 text-center text-[13px] font-bold transition-colors">
+                    Mañana
+                  </button>
+                  <button id="btn-prog-dia-otro" onclick="seleccionarDiaProgramar('otro')" type="button" role="radio" aria-checked="false" class="btn-tactil rounded-full bg-[#F4F3F8] text-[#484459] py-2 px-3 text-center text-[13px] font-medium transition-colors hover:opacity-90">
+                    Otro día
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div class="rounded-[16px] bg-[#F4F3F8] p-3.5 flex flex-col gap-1">
+                    <label for="input-prog-fecha" class="text-[11px] font-medium text-[#484459]">
+                      Fecha
+                    </label>
+                    <div class="flex items-center gap-2">
+                      <span class="material-symbols-outlined text-[#00513D] text-[18px] shrink-0" aria-hidden="true">calendar_today</span>
+                      <input id="input-prog-fecha" type="date" class="w-full bg-transparent border-0 p-0 text-[14px] font-semibold text-[#0B0B0B] tabular-nums focus:ring-0 outline-none">
+                    </div>
+                  </div>
+
+                  <div class="rounded-[16px] bg-[#F4F3F8] p-3.5 flex flex-col gap-1">
+                    <label for="input-prog-hora" class="text-[11px] font-medium text-[#484459]">
+                      Hora exacta
+                    </label>
+                    <div class="flex items-center gap-2">
+                      <span class="material-symbols-outlined text-[#00513D] text-[18px] shrink-0" aria-hidden="true">schedule</span>
+                      <input id="input-prog-hora" type="time" value="07:30" class="w-full bg-transparent border-0 p-0 text-[14px] font-semibold text-[#0B0B0B] tabular-nums focus:ring-0 outline-none">
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Vehículo preferido -->
+              <section aria-labelledby="prog-vehiculo-heading" class="flex flex-col gap-3">
+                <h2 id="prog-vehiculo-heading" class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                  ¿En qué quieres viajar?
+                </h2>
+
+                <div class="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Tipo de vehículo">
+                  <button id="btn-prog-veh-carro" onclick="seleccionarVehiculoProgramar('carro')" type="button" role="radio" aria-checked="true" class="btn-tactil rounded-[16px] bg-[#2E2A42] text-white border-2 border-[#36D1A6] p-3 flex items-center gap-3 text-left transition-colors">
+                    <img src="img/transporte/viajes.jpg" onerror="this.onerror=null; this.src='img/taxi icon.webp';" alt="Carro Pedido Flash" class="w-11 h-11 object-cover rounded-[10px] shrink-0 bg-[#1E1B2E]">
+                    <div class="flex flex-col min-w-0">
+                      <span id="lbl-prog-veh-carro-nombre" class="text-[14px] font-bold text-white">Carro</span>
+                      <span id="lbl-prog-veh-carro-precio" class="text-[11px] text-[#B8B4C8] tabular-nums">Desde $2.50</span>
+                    </div>
+                  </button>
+
+                  <button id="btn-prog-veh-moto" onclick="seleccionarVehiculoProgramar('moto')" type="button" role="radio" aria-checked="false" class="btn-tactil rounded-[16px] bg-[#F4F3F8] text-[#0B0B0B] border-2 border-transparent p-3 flex items-center gap-3 text-left transition-colors hover:opacity-95">
+                    <img src="img/transporte/moto.jpg" onerror="this.onerror=null; this.src='img/moto.webp';" alt="Moto Pedido Flash" class="w-11 h-11 object-cover rounded-[10px] shrink-0 bg-white">
+                    <div class="flex flex-col min-w-0">
+                      <span id="lbl-prog-veh-moto-nombre" class="text-[14px] font-bold text-[#0B0B0B]">Moto</span>
+                      <span id="lbl-prog-veh-moto-precio" class="text-[11px] text-[#484459] tabular-nums">Desde $0.70</span>
+                    </div>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Bloque oscuro: Origen y destino -->
+              <section aria-labelledby="prog-ruta-heading" class="flex flex-col gap-3">
+                <h2 id="prog-ruta-heading" class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                  Ruta del viaje
+                </h2>
+
+                <div class="rounded-[20px] bg-[#2E2A42] text-white p-4 flex flex-col gap-4 border border-[#484459] shadow-md">
+                  <div class="relative flex items-center gap-3">
+                    <div class="w-6 flex flex-col items-center justify-center shrink-0" aria-hidden="true">
+                      <span class="w-4 h-4 rounded-full border-4 border-[#36D1A6] bg-[#2E2A42]"></span>
+                    </div>
+
+                    <div class="relative flex-1 rounded-[16px] border border-white bg-[#1E1B2E] px-4 py-3 flex items-center justify-between gap-2">
+                      <label for="input-prog-origen" class="text-[12px] font-medium text-[#36D1A6] bg-[#1E1B2E] px-1.5 -top-2.5 left-3 absolute">
+                        Origen
+                      </label>
+                      <input id="input-prog-origen" type="text" value="Tu ubicación actual" autocomplete="off" oninput="manejarInputDireccionProgramar('origen')" class="w-full bg-transparent border-0 p-0 text-[14px] text-white placeholder-[#B8B4C8] focus:ring-0 outline-none">
+                      <button type="button" onclick="limpiarInputProgramar('origen')" aria-label="Limpiar origen" class="text-[#B8B4C8] hover:text-white shrink-0 transition-colors">
+                        <span class="material-symbols-outlined text-[18px]">close</span>
+                      </button>
+                      <div id="sugerencias-prog-origen" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-50 bg-[#1E1B2E] border border-[#484459] rounded-[14px] shadow-2xl overflow-hidden max-h-52 overflow-y-auto"></div>
+                    </div>
+                  </div>
+
+                  <div class="relative flex items-center gap-3">
+                    <div class="w-6 flex flex-col items-center justify-center shrink-0" aria-hidden="true">
+                      <span class="material-symbols-outlined text-[#E91E63] text-[22px]" style="font-variation-settings: 'FILL' 1;">location_on</span>
+                    </div>
+
+                    <div class="relative flex-1 rounded-[16px] border border-[#484459] bg-[#3A3550] px-4 py-3 flex items-center justify-between gap-2 focus-within:border-white">
+                      <label for="input-prog-destino" class="text-[12px] font-medium text-[#B8B4C8] bg-[#3A3550] px-1.5 -top-2.5 left-3 absolute">
+                        Destino
+                      </label>
+                      <input id="input-prog-destino" type="text" placeholder="¿A dónde vas?" autocomplete="off" oninput="manejarInputDireccionProgramar('destino')" class="w-full bg-transparent border-0 p-0 text-[14px] text-white placeholder-[#B8B4C8] focus:ring-0 outline-none">
+                      <button type="button" onclick="limpiarInputProgramar('destino')" aria-label="Limpiar destino" class="text-[#B8B4C8] hover:text-white shrink-0 transition-colors">
+                        <span class="material-symbols-outlined text-[18px]">close</span>
+                      </button>
+                      <div id="sugerencias-prog-destino" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-50 bg-[#1E1B2E] border border-[#484459] rounded-[14px] shadow-2xl overflow-hidden max-h-52 overflow-y-auto"></div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Botón principal inferior -->
+              <div class="mt-auto pt-2">
+                <button id="btn-prog-paso1-continuar" onclick="continuarProgramarAPaso2()" type="button" class="btn-tactil w-full rounded-full bg-[#36D1A6] text-[#002117] py-3.5 text-center text-[15px] font-bold shadow-lg hover:opacity-95 transition-opacity">
+                  Continuar
+                </button>
+              </div>
+            </div>
+
+            <!-- PANTALLA PROGRAMAR PASO 2 DE 2: Confirmar reserva y pagar -->
+            <div id="transporte-programar-paso2" class="hidden flex-col -mx-4 px-5 -mt-3 pt-4 pb-6 bg-white min-h-[calc(100vh-120px)] gap-5">
+              <!-- Tarjeta oscura: Resumen de reserva -->
+              <section aria-label="Reserva programada">
+                <article class="w-full rounded-[20px] bg-[#2E2A42] text-white border border-[#484459] p-4 flex flex-col gap-3 shadow-md">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <img id="img-prog-paso2-vehiculo" src="img/transporte/viajes.jpg" onerror="this.onerror=null; this.src='img/taxi icon.webp';" alt="Vehículo reservado Pedido Flash" class="w-16 h-16 object-cover rounded-[12px] bg-[#1E1B2E] shrink-0">
+                    <div class="flex flex-col gap-0.5 min-w-0">
+                      <span class="text-[11px] font-bold text-[#36D1A6]">
+                        Reserva programada
+                      </span>
+                      <h2 id="lbl-prog-paso2-fecha-hora" class="text-[16px] leading-[22px] font-semibold text-white truncate">
+                        Mañana • 07:30 AM
+                      </h2>
+                      <span id="lbl-prog-paso2-servicio" class="text-[13px] leading-[18px] text-[#B8B4C8] truncate">
+                        Servicio en Carro • Asignación garantizada
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-[#484459] pt-3 flex items-center justify-between gap-3">
+                    <span class="text-[11px] font-medium text-[#B8B4C8]">
+                      Te avisamos 15 min antes de salir
+                    </span>
+
+                    <span class="inline-flex items-center gap-1 rounded-full bg-[#1E1B2E] text-white px-3 py-1 border border-[#484459] text-[11px] font-medium shrink-0">
+                      <span class="material-symbols-outlined text-[#36D1A6] text-[16px]" aria-hidden="true">notifications_active</span>
+                      <span>Con aviso</span>
+                    </span>
+                  </div>
+                </article>
+              </section>
+
+              <!-- Tarjeta suave: Ruta y monto -->
+              <section aria-labelledby="prog-resumen-heading" class="flex flex-col gap-3">
+                <h2 id="prog-resumen-heading" class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                  Datos del viaje y monto
+                </h2>
+
+                <div class="rounded-[20px] bg-[#F4F3F8] p-4 flex flex-col gap-3">
+                  <div class="flex items-center gap-3">
+                    <span class="w-3.5 h-3.5 rounded-full border-4 border-[#36D1A6] bg-white shrink-0" aria-hidden="true"></span>
+                    <div class="flex flex-col min-w-0">
+                      <span class="text-[11px] font-medium text-[#484459]">Origen</span>
+                      <span id="lbl-prog-paso2-origen" class="text-[15px] font-semibold text-[#0B0B0B] truncate">Tu ubicación actual</span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-3">
+                    <span class="material-symbols-outlined text-[#E91E63] text-[18px] -ml-0.5 shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">location_on</span>
+                    <div class="flex flex-col min-w-0">
+                      <span class="text-[11px] font-medium text-[#484459]">Destino</span>
+                      <span id="lbl-prog-paso2-destino" class="text-[15px] font-semibold text-[#0B0B0B] truncate">Terminal de Nirgua</span>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-[#484459]/20 pt-3 flex items-center justify-between gap-4">
+                    <div class="flex flex-col">
+                      <span class="text-[13px] font-medium text-[#484459]">
+                        Monto a pagar al llegar
+                      </span>
+                      <span class="text-[11px] font-medium text-[#00513D]">
+                        Pagas cuando llegues a tu destino
+                      </span>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span id="lbl-prog-paso2-monto" class="block text-[22px] leading-[28px] font-bold text-[#0B0B0B] tabular-nums">
+                        $2.50
+                      </span>
+                      <span id="lbl-prog-paso2-bs" class="block text-[11px] font-semibold text-[#484459]"></span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Método de pago -->
+              <section aria-labelledby="prog-pago-heading" class="flex flex-col gap-3">
+                <h2 id="prog-pago-heading" class="text-[16px] leading-[22px] font-semibold text-[#0B0B0B]">
+                  ¿Cómo vas a pagar al llegar?
+                </h2>
+
+                <div class="flex flex-col gap-2.5" role="radiogroup" aria-label="Método de pago reserva">
+                  <button id="btn-prog-pago-movil" onclick="seleccionarMetodoPagoProgramar('pago_movil')" type="button" role="radio" aria-checked="true" class="btn-tactil w-full rounded-[16px] bg-[#2E2A42] text-white border-2 border-[#36D1A6] p-3.5 flex items-center justify-between gap-3 text-left transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-9 h-9 rounded-full bg-[#1E1B2E] text-[#36D1A6] inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                        <span class="material-symbols-outlined text-[20px]">smartphone</span>
+                      </span>
+                      <div class="flex flex-col min-w-0">
+                        <span class="text-[15px] font-semibold text-white">Pago Móvil</span>
+                        <span class="text-[11px] text-[#B8B4C8] truncate">N58 o Provincial • Pagas al llegar</span>
+                      </div>
+                    </div>
+                    <span id="icon-prog-pago-movil" class="material-symbols-outlined text-[#36D1A6] text-[22px] shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+                  </button>
+
+                  <!-- Datos de Pago Móvil -->
+                  <div id="prog-pago-movil-datos" class="rounded-[16px] bg-[#2E2A42] text-white border border-[#484459] p-3.5 flex flex-col gap-2.5">
+                    <span class="text-[11px] text-[#36D1A6] font-bold">
+                      Datos para Pago Móvil (al llegar)
+                    </span>
+
+                    <button type="button" onclick="copiarDatosPagoMovilTransporte('n58')" class="btn-tactil w-full text-left rounded-[12px] bg-[#1E1B2E] p-3 flex items-center justify-between gap-2 border border-[#484459] hover:border-[#36D1A6] transition-colors">
+                      <div class="flex flex-col gap-0.5 min-w-0">
+                        <span class="text-[13px] text-white font-semibold">Banco N58</span>
+                        <span class="text-[11px] text-[#B8B4C8] tabular-nums">
+                          Tel: 04262566854 • C.I: 31060250
+                        </span>
+                      </div>
+                      <span class="material-symbols-outlined text-[#36D1A6] text-[18px] shrink-0" aria-hidden="true">content_copy</span>
+                    </button>
+
+                    <button type="button" onclick="copiarDatosPagoMovilTransporte('provincial')" class="btn-tactil w-full text-left rounded-[12px] bg-[#1E1B2E] p-3 flex items-center justify-between gap-2 border border-[#484459] hover:border-[#36D1A6] transition-colors">
+                      <div class="flex flex-col gap-0.5 min-w-0">
+                        <span class="text-[13px] text-white font-semibold">Banco Provincial</span>
+                        <span class="text-[11px] text-[#B8B4C8] tabular-nums">
+                          Tel: 04144205169 • C.I: 31060250
+                        </span>
+                      </div>
+                      <span class="material-symbols-outlined text-[#36D1A6] text-[18px] shrink-0" aria-hidden="true">content_copy</span>
+                    </button>
+                  </div>
+
+                  <button id="btn-prog-efectivo" onclick="seleccionarMetodoPagoProgramar('efectivo')" type="button" role="radio" aria-checked="false" class="btn-tactil w-full rounded-[16px] bg-[#F4F3F8] text-[#0B0B0B] border-2 border-transparent p-3.5 flex items-center justify-between gap-3 text-left transition-colors hover:opacity-95">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-9 h-9 rounded-full bg-white text-[#0B0B0B] inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                        <span class="material-symbols-outlined text-[20px]">payments</span>
+                      </span>
+                      <div class="flex flex-col min-w-0">
+                        <span class="text-[15px] font-semibold text-[#0B0B0B]">Efectivo</span>
+                        <span class="text-[11px] text-[#484459]">Pagas al llegar a tu destino</span>
+                      </div>
+                    </div>
+                    <span id="icon-prog-efectivo" class="material-symbols-outlined text-[#484459] text-[22px] shrink-0">radio_button_unchecked</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Datos rápidos si aún no están guardados -->
+              <section id="prog-cliente-box" class="hidden rounded-[16px] bg-[#F4F3F8] p-3.5 flex-col gap-2 border border-[#E6E4EE]">
+                <span class="text-[12px] font-bold text-[#484459]">Tus datos para la reserva programada</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="prog-cliente-nombre" type="text" placeholder="Tu nombre" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFDCE8] text-[13px] text-[#0B0B0B] placeholder-[#7B768F] outline-none focus:border-[#2E2A42]">
+                  <input id="prog-cliente-tel" type="tel" placeholder="Teléfono (0412...)" class="w-full px-3 py-2 rounded-xl bg-white border border-[#DFDCE8] text-[13px] text-[#0B0B0B] placeholder-[#7B768F] outline-none focus:border-[#2E2A42]">
+                </div>
+              </section>
+
+              <!-- Botón principal inferior -->
+              <div class="mt-auto pt-2">
+                <button id="btn-prog-paso2-confirmar" onclick="confirmarReservaProgramarFinal()" type="button" class="btn-tactil w-full rounded-full bg-[#36D1A6] text-[#002117] py-3.5 text-center text-[15px] font-bold shadow-lg hover:opacity-95 transition-opacity">
+                  Programar viaje
+                </button>
+              </div>
+            </div>
+
+            <!-- PANTALLA BUSCANDO CONDUCTOR (Radar sobre mapa + panel oscuro inferior) -->
+            <div id="transporte-buscando-conductor" class="hidden flex-col -mx-4 -mt-3 bg-white min-h-[calc(100vh-80px)] overflow-hidden">
+              <!-- Mapa claro con radar de búsqueda -->
+              <div class="flex-1 relative bg-[#F4F3F8] min-h-[340px] overflow-hidden">
+                <svg class="absolute inset-0 w-full h-full" viewBox="0 0 390 420" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <rect width="390" height="420" fill="#F4F3F8"></rect>
+                  <path d="M-20 300 L140 210 L260 140 L410 60" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"></path>
+                  <path d="M120 -10 L175 200 L235 340 L270 430" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"></path>
+                  <path d="M295 100 L265 240 L340 360" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"></path>
+                  <path d="M90 150 L295 155 M105 190 L290 195 M115 230 L285 235" stroke="#E2E0EC" stroke-width="3"></path>
+                  <path d="M145 125 L140 300 M185 120 L180 310 M225 125 L220 315" stroke="#E2E0EC" stroke-width="3"></path>
+                </svg>
+
+                <!-- Conductores cercanos en el mapa (estrictamente del modo activo) -->
+                <div class="absolute top-[28%] left-[22%] w-8 h-8 rounded-full bg-[#2E2A42] text-[#36D1A6] border border-[#484459] inline-flex items-center justify-center z-10" aria-hidden="true">
+                  <span id="buscando-unidad-icon-1" class="material-symbols-outlined text-[16px]">directions_car</span>
+                </div>
+                <div class="absolute top-[34%] right-[20%] w-8 h-8 rounded-full bg-[#2E2A42] text-[#36D1A6] border border-[#484459] inline-flex items-center justify-center z-10" aria-hidden="true">
+                  <span id="buscando-unidad-icon-2" class="material-symbols-outlined text-[16px]">directions_car</span>
+                </div>
+                <div class="absolute bottom-[26%] left-[28%] w-8 h-8 rounded-full bg-[#2E2A42] text-[#36D1A6] border border-[#484459] inline-flex items-center justify-center z-10" aria-hidden="true">
+                  <span id="buscando-unidad-icon-3" class="material-symbols-outlined text-[16px]">directions_car</span>
+                </div>
+
+                <!-- Pin central con ondas de radar -->
+                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center z-20">
+                  <span class="radar-ring absolute w-24 h-24 rounded-full bg-[#36D1A6]/35 border border-[#36D1A6]/60 pointer-events-none" aria-hidden="true"></span>
+                  <span class="radar-ring-delayed absolute w-24 h-24 rounded-full bg-[#36D1A6]/35 border border-[#36D1A6]/60 pointer-events-none" aria-hidden="true"></span>
+                  <div class="w-11 h-11 rounded-full bg-[#36D1A6]/25 flex items-center justify-center">
+                    <div class="w-6 h-6 rounded-full bg-[#36D1A6] flex items-center justify-center">
+                      <span class="w-2.5 h-2.5 rounded-full bg-white"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Panel inferior oscuro: Estado de espera y detalles -->
+              <section aria-label="Estado de la solicitud" class="bg-[#2E2A42] text-white rounded-t-[20px] border-t border-[#484459] px-5 pt-5 pb-6 flex flex-col gap-4 z-30 shadow-2xl">
+                <!-- Barra de progreso animada -->
+                <div class="w-full h-1.5 rounded-full bg-[#1E1B2E] overflow-hidden" role="progressbar" aria-label="Buscando conductor cercano">
+                  <div class="scan-bar w-2/5 h-full rounded-full bg-[#36D1A6]"></div>
+                </div>
+
+                <div class="flex items-center justify-between gap-3">
+                  <div class="flex flex-col gap-0.5 min-w-0">
+                    <span id="lbl-buscando-subtitulo" class="text-[11px] font-bold text-[#36D1A6]">
+                      Conectando con conductores en Nirgua
+                    </span>
+                    <h2 id="wait-status-title" class="text-[18px] leading-[24px] tracking-[-0.1px] font-bold text-white">
+                      Esperando que un chofer acepte...
+                    </h2>
+                    <p id="lbl-buscando-detalle" class="text-[13px] leading-[18px] text-[#B8B4C8]">
+                      Te avisaremos apenas se asigne tu unidad y placa.
+                    </p>
+                  </div>
+                  <span class="w-12 h-12 rounded-full bg-[#1E1B2E] border border-[#484459] text-[#36D1A6] inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                    <span class="material-symbols-outlined text-[24px]">radar</span>
+                  </span>
+                </div>
+
+                <!-- Resumen compacto de la ruta y pago -->
+                <div class="rounded-[16px] bg-[#1E1B2E] border border-[#484459] p-3.5 flex flex-col gap-2">
+                  <div class="flex items-center gap-2.5">
+                    <span class="w-3 h-3 rounded-full border-2 border-[#36D1A6] bg-[#1E1B2E] shrink-0" aria-hidden="true"></span>
+                    <span id="lbl-buscando-origen" class="text-[13px] font-medium text-white truncate">
+                      Origen: Tu ubicación actual
+                    </span>
+                  </div>
+
+                  <div class="flex items-center gap-2.5">
+                    <span class="material-symbols-outlined text-[#E91E63] text-[16px] -ml-0.5 shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">location_on</span>
+                    <span id="lbl-buscando-destino" class="text-[13px] font-medium text-white truncate">
+                      Destino: Tu destino seleccionado
+                    </span>
+                  </div>
+
+                  <div class="border-t border-[#484459] pt-2.5 flex items-center justify-between gap-2">
+                    <span id="lbl-buscando-pago" class="text-[11px] font-medium text-[#B8B4C8]">
+                      Pago Móvil • Pagas al llegar
+                    </span>
+                    <span id="lbl-buscando-monto" class="text-[16px] font-bold text-[#36D1A6] tabular-nums">
+                      $0.70
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Botón para cancelar -->
+                <button id="btn-cancel-search" onclick="cancelarBusquedaConductorDesdeVista()" type="button" class="btn-tactil w-full rounded-full bg-[#1E1B2E] text-white border border-[#484459] py-3 text-center text-[15px] font-semibold hover:bg-[#3A3550] transition-colors">
+                  <span id="cancel-label">Cancelar solicitud</span>
+                </button>
+              </section>
+            </div>
+
+            <!-- FLUJO INTERACTIVO DE MAPA Y SOLICITUD -->
+            <div id="transporte-flujo-mapa" class="hidden flex-col w-full space-y-3">
+
+              <!-- Contexto de servicio especial (Envíos / Programar / Viaja otro / Mascotas) -->
+              <div id="transporte-servicio-especial-box" class="hidden bg-[#2E2A42] text-white rounded-2xl p-3 border border-[#484459] space-y-2 mt-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span id="transporte-especial-icono" class="material-symbols-outlined text-[18px] text-[#36D1A6] shrink-0">info</span>
+                    <span id="transporte-especial-titulo" class="text-xs font-bold truncate">Detalle del servicio</span>
+                  </div>
+                  <button type="button" onclick="volverAlHubTransporte()" class="text-[11px] font-bold text-[#36D1A6] hover:underline shrink-0">Cambiar</button>
+                </div>
+                <div id="transporte-especial-programar" class="hidden grid grid-cols-2 gap-2">
+                  <input id="input-transporte-fecha-prog" type="date" aria-label="Fecha programada" class="w-full p-2 rounded-xl bg-[#1E1B2E] border border-[#484459] text-xs text-white focus:border-[#36D1A6] outline-none">
+                  <input id="input-transporte-hora-prog" type="time" aria-label="Hora programada" class="w-full p-2 rounded-xl bg-[#1E1B2E] border border-[#484459] text-xs text-white focus:border-[#36D1A6] outline-none">
+                </div>
+                <div id="transporte-especial-otro" class="hidden grid grid-cols-2 gap-2">
+                  <input id="input-transporte-otro-nombre" type="text" placeholder="Nombre de quien viaja" class="w-full p-2 rounded-xl bg-[#1E1B2E] border border-[#484459] text-xs text-white placeholder-[#B8B4C8] focus:border-[#36D1A6] outline-none">
+                  <input id="input-transporte-otro-tel" type="tel" placeholder="Teléfono (ej: 0412...)" class="w-full p-2 rounded-xl bg-[#1E1B2E] border border-[#484459] text-xs text-white placeholder-[#B8B4C8] focus:border-[#36D1A6] outline-none">
+                </div>
+                <div id="transporte-especial-nota" class="hidden">
+                  <input id="input-transporte-especial-detalle" type="text" placeholder="Detalle del envío o mascota..." class="w-full p-2 rounded-xl bg-[#1E1B2E] border border-[#484459] text-xs text-white placeholder-[#B8B4C8] focus:border-[#36D1A6] outline-none">
+                </div>
+              </div>
 
             <!-- Mapa Interactivo Leaflet Ampliado -->
             <div class="relative -mx-4 h-[430px] sm:h-[480px] overflow-hidden bg-[#eaf0f8] border-b border-surface-container-high/70 shadow-inner">
@@ -1475,8 +2808,8 @@
               </div>
 
               <!-- 3. Tarifas Rápidas por Tipo de Carrera -->
-              <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm space-y-2.5">
-                <div>
+              <div id="transporte-tarifas-wrapper" class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm space-y-2.5">
+                <div id="tarifa-wrap-moto">
                   <span class="text-[10px] font-extrabold uppercase tracking-wider text-secondary block mb-1">Tarifas Moto Flash</span>
                   <div id="opciones-tarifa-moto" class="grid grid-cols-3 gap-1.5">
                     <button type="button" onclick="seleccionarTarifaEspecifica('moto', 'moto_corta', 'Moto Corta / Urbana')" id="btn-tarifa-moto_corta" class="btn-tarifa-unidad btn-tactil p-2 rounded-xl border-2 border-primary bg-primary/10 text-on-surface text-center flex flex-col items-center justify-center gap-0.5 shadow-sm">
@@ -1497,7 +2830,7 @@
                   </div>
                 </div>
 
-                <div>
+                <div id="tarifa-wrap-carro">
                   <span class="text-[10px] font-extrabold uppercase tracking-wider text-secondary block mb-1">Tarifas Carro Flash</span>
                   <div id="opciones-tarifa-carro" class="grid grid-cols-2 gap-2">
                     <button type="button" onclick="seleccionarTarifaEspecifica('carro', 'carro_corto', 'Carro Corto / Estándar')" id="btn-tarifa-carro_corto" class="btn-tarifa-unidad btn-tactil p-2.5 rounded-xl border border-slate-200 bg-white text-secondary text-center flex flex-col items-center justify-center gap-0.5">
@@ -1530,7 +2863,7 @@
               </div>
 
               <!-- Vehículo Preferido toggle -->
-              <div class="flex items-center justify-between gap-2">
+              <div id="transporte-rural-vehiculo-wrap" class="flex items-center justify-between gap-2">
                 <span class="text-xs font-extrabold text-on-surface flex items-center gap-1">
                   <span class="material-symbols-outlined text-[16px] text-primary">directions_bike</span>
                   Vehículo Preferido:
@@ -1674,6 +3007,7 @@
                   <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
                 </div>
               </button>
+            </div>
             </div>
           </div>
 
@@ -2346,7 +3680,7 @@
 
           <div id="checkout-delivery-row" class="flex items-center justify-between text-xs">
             <div class="flex items-center gap-1.5">
-              <span class="font-medium text-[#64748B]">Delivery Nirgua Centro</span>
+              <span id="checkout-delivery-label" class="font-medium text-[#64748B]">Delivery Nirgua Centro</span>
               <span class="text-[10px] text-[#64748B] bg-[#F8F9FD] border border-[#EAEFF7] px-1.5 py-0.5 rounded font-bold">Moto</span>
             </div>
             <span id="checkout-delivery-val" class="font-bold text-[#111827]">$0.70</span>
