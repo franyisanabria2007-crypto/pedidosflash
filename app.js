@@ -151,23 +151,21 @@ async function actualizarPedidoEnPocketBase(idOOrden, datosUpdate) {
 }
 
 // Sincronización en tiempo real de Tiendas y Productos de Tiendas desde PocketBase
-const _normImgWebp = (r, fb = 'img/logo.webp') => (typeof normalizarRutaImagenWebp === 'function' ? normalizarRutaImagenWebp(r, fb) : (r || fb));
 async function sincronizarTiendasDesdePocketBase() {
   if (!pbActivo || !pb) return;
   try {
     const aplicarTiendaPB = (t) => {
       if (!t) return;
       const tid = t.firebase_id || t.slug || t.clave || t.id;
-      const logoUrlRaw = t.logo && !String(t.logo).startsWith('http') && !String(t.logo).startsWith('img/')
+      const logoUrl = t.logo && !String(t.logo).startsWith('http') && !String(t.logo).startsWith('img/')
         ? pb.files.getURL(t, t.logo)
-        : (t.logo || (infoLocales[tid] && infoLocales[tid].logo) || 'img/logo.webp');
-      const logoUrl = _normImgWebp(logoUrlRaw, 'img/logo.webp');
+        : (t.logo || (infoLocales[tid] && infoLocales[tid].logo) || 'img/logo.jfif');
       infoLocales[tid] = {
         ...(infoLocales[tid] || {}),
         ...t,
         id: tid,
         logo: logoUrl,
-        portada: _normImgWebp(t.portada || logoUrl, logoUrl)
+        portada: t.portada || logoUrl
       };
     };
     const listaTiendas = await pb.collection('tiendas').getFullList({ perPage: 500 });
@@ -210,7 +208,7 @@ async function sincronizarTiendasDesdePocketBase() {
         nombre: pt.nombre || 'Producto',
         descripcion: pt.descripcion || pt.desc || '',
         desc: pt.descripcion || pt.desc || '',
-        imagen: _normImgWebp(imgFinal || 'img/logo.webp', 'img/logo.webp'),
+        imagen: imgFinal || 'img/logo.jfif',
         precioBase: parseFloat(pt.precioBase ?? pt.precio ?? 0) || 0,
         disponible: pt.disponible !== false
       };
@@ -273,15 +271,9 @@ async function sincronizarCatalogoFlashDesdePocketBase() {
       const catDestino = itemFB.categoria || itemExistente.categoria;
       const precioEfectivo = (catDestino === 'farmacia' || catDestino === 'ferreteria') ? 0 : (!isNaN(nuevoPrecio) ? nuevoPrecio : 0);
       if (!isNaN(precioEfectivo)) itemExistente.precioBase = precioEfectivo;
-      if (itemFB.nombre) {
-        itemExistente.nombre = itemFB.nombre;
-        itemExistente._nombreNorm = typeof normalizarTexto === 'function' ? normalizarTexto(itemFB.nombre) : itemFB.nombre.toLowerCase();
-      }
+      if (itemFB.nombre) itemExistente.nombre = itemFB.nombre;
       if (itemFB.badge !== undefined) itemExistente.badge = itemFB.badge;
-      if (itemFB.imagen) itemExistente.imagen = _normImgWebp(itemFB.imagen, 'img/logo.webp');
-      delete itemExistente._metaViveres;
-      delete itemExistente._metaBebida;
-      delete itemExistente._metaCarnes;
+      if (itemFB.imagen) itemExistente.imagen = itemFB.imagen;
       if (itemFB.sub !== undefined) itemExistente.sub = itemFB.sub;
       if (itemFB.esGranel !== undefined) itemExistente.esGranel = !!itemFB.esGranel;
       if (itemFB.disponible !== undefined) itemExistente.disponible = itemFB.disponible !== false;
@@ -304,8 +296,7 @@ async function sincronizarCatalogoFlashDesdePocketBase() {
         categoria: cat,
         sub: itemFB.sub || '',
         badge: itemFB.badge || '',
-        imagen: _normImgWebp(itemFB.imagen || 'img/logo.webp', 'img/logo.webp'),
-        _nombreNorm: typeof normalizarTexto === 'function' ? normalizarTexto(itemFB.nombre || 'Nuevo Producto') : '',
+        imagen: itemFB.imagen || 'img/logo.jfif',
         esGranel: !!itemFB.esGranel,
         disponible: itemFB.disponible !== false
       };
@@ -322,13 +313,9 @@ async function sincronizarCatalogoFlashDesdePocketBase() {
     items.forEach(it => { if (aplicarItemCatalogoPB(it)) huboCambio = true; });
     if (huboCambio) renderizarCatalogo(false);
 
-    let _pbCatalogoTimer = null;
     pb.collection('catalogo_flash').subscribe('*', (e) => {
       if (aplicarItemCatalogoPB(e.record, e.action === 'delete')) {
-        clearTimeout(_pbCatalogoTimer);
-        _pbCatalogoTimer = setTimeout(() => {
-          renderizarCatalogo(false);
-        }, 250);
+        renderizarCatalogo(false);
       }
     });
   } catch (err) {
@@ -1938,14 +1925,7 @@ window.seleccionarFiltroHome = seleccionarFiltroHome;
 
 // ================= RENDERIZADO DEL CATÁLOGO & TIENDAS (BAJO DEMANDA ULTRARRÁPIDO) =================
 const categoriasRenderizadas = {};
-const categoriasSucias = {};
 const CATEGORIAS_CATALOGO = ['viveres', 'charcuteria', 'carnes', 'verduras', 'bebidas', 'limpieza', 'farmacia', 'ferreteria', 'panaderia'];
-const VIVERES_BATCH_SIZE = 24;
-let viveresFiltradosActuales = [];
-let viveresMostradosCount = 0;
-let viveresObserver = null;
-const GENERICO_BATCH_SIZE = 24;
-const estadoBatchGenerico = {};
 
 function renderizarCategoriaIndividual(cat) {
   if (cat === 'panaderia') {
@@ -1981,43 +1961,11 @@ function renderizarCategoriaIndividual(cat) {
   }
   const sec = document.getElementById(`grid-${cat}`);
   if (sec && productos[cat]) {
-    const lista = productos[cat].filter(p => !p.eliminado);
-    if (lista.length > GENERICO_BATCH_SIZE) {
-      estadoBatchGenerico[cat] = { lista, mostrados: 0 };
-      sec.innerHTML = '';
-      cargarMasCategoriaGenerica(cat);
-    } else {
-      sec.innerHTML = lista.map(crearTarjetaProductoHTML).join('');
-      if (window.lucide) lucide.createIcons({ root: sec });
-    }
+    sec.innerHTML = productos[cat].map(crearTarjetaProductoHTML).join('');
     categoriasRenderizadas[cat] = true;
-    categoriasSucias[cat] = false;
+    if (window.lucide) lucide.createIcons({ root: sec });
   }
 }
-
-function cargarMasCategoriaGenerica(cat) {
-  const sec = document.getElementById(`grid-${cat}`);
-  const est = estadoBatchGenerico[cat];
-  if (!sec || !est) return;
-  const oldBtn = document.getElementById(`btn-mas-${cat}`);
-  if (oldBtn) oldBtn.remove();
-  const lote = est.lista.slice(est.mostrados, est.mostrados + GENERICO_BATCH_SIZE);
-  if (lote.length === 0) return;
-  sec.insertAdjacentHTML('beforeend', lote.map(crearTarjetaProductoHTML).join(''));
-  est.mostrados += lote.length;
-  if (window.lucide) lucide.createIcons({ root: sec });
-  const restantes = est.lista.length - est.mostrados;
-  if (restantes > 0) {
-    sec.insertAdjacentHTML('beforeend', `
-      <div id="btn-mas-${cat}" class="col-span-2 py-2 flex justify-center">
-        <button type="button" onclick="cargarMasCategoriaGenerica('${cat}')" class="btn-tactil px-5 py-2.5 rounded-full bg-[#0B1B3D] text-white text-xs font-bold shadow-sm">
-          Ver más productos (${restantes} restantes)
-        </button>
-      </div>
-    `);
-  }
-}
-window.cargarMasCategoriaGenerica = cargarMasCategoriaGenerica;
 
 // ================= SECCIÓN: FARMACIA & SALUD 24H =================
 function crearTarjetaFarmaciaHTML(item) {
@@ -2030,51 +1978,53 @@ function crearTarjetaFarmaciaHTML(item) {
   const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
 
   const badgeHTML = meta.badgeCfg
-    ? `<div class="absolute top-2 left-2 z-10">
-         <span class="px-2 py-0.5 ${meta.badgeCfg.clase} border text-[9.5px] font-extrabold rounded-md uppercase tracking-wide">${meta.badgeCfg.texto}</span>
-       </div>`
+    ? `<span class="inline-flex items-center px-1.5 py-0.5 ${meta.badgeCfg.clase} border text-[9px] font-bold rounded-md uppercase tracking-wide shrink-0">${meta.badgeCfg.texto}</span>`
     : '';
 
   const refBs = tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Pago móvil / Divisas';
   const precioHTML = esConsultar
-    ? `<div class="flex flex-col"><span class="text-[12px] font-extrabold text-[#0B1B3D] leading-none">A consultar</span><span class="text-[10px] text-secondary font-medium">Cotiza el chofer</span></div>`
-    : `<div class="flex flex-col"><span class="text-[15px] font-extrabold text-[#0B1B3D] leading-none">$${precioNum.toFixed(2)}</span><span class="text-[10px] text-secondary font-medium">${refBs}</span></div>`;
+    ? `<span class="text-[13px] font-extrabold text-slate-900 tabular-nums leading-none">A consultar</span><span class="text-[10.5px] text-slate-500 font-medium leading-none">Cotiza el chofer</span>`
+    : `<span class="text-[15px] font-extrabold text-slate-900 tabular-nums leading-none">$${precioNum.toFixed(2)}</span><span class="text-[10.5px] text-slate-500 font-medium tabular-nums leading-none">${refBs}</span>`;
 
   let controlHTML = '';
   if (estaAgotado) {
-    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>`;
+    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1 rounded-full text-[10px] border border-rose-200 shrink-0">Agotado</span>`;
   } else if (cantEnCarrito > 0) {
     controlHTML = `
-      <div onclick="event.stopPropagation()" class="flex items-center bg-[#F1F3F8] rounded-full p-0.5 shadow-inner">
-        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-6 h-6 rounded-full bg-white text-[#0B1B3D] flex items-center justify-center shadow-xs active:bg-gray-200">
-          <span class="material-symbols-outlined text-[13px] font-bold">remove</span>
+      <div onclick="event.stopPropagation()" class="flex items-center bg-slate-900 text-white rounded-full p-1 gap-1 shadow-sm shrink-0">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-[16px] font-bold">remove</span>
         </button>
-        <span class="text-[12px] px-2 text-[#0B1B3D] font-bold">${cantEnCarrito}</span>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-6 h-6 rounded-full bg-[#D82D1C] text-white flex items-center justify-center shadow-xs active:scale-95">
-          <span class="material-symbols-outlined text-[13px] font-bold">add</span>
+        <span class="text-[13px] min-w-[18px] text-center font-extrabold tabular-nums">${cantEnCarrito}</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-8 h-8 rounded-full bg-[#FF4B3A] hover:bg-[#D82D1C] text-white flex items-center justify-center active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-[16px] font-bold">add</span>
         </button>
       </div>`;
   } else {
     controlHTML = `
-      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar al carrito" class="w-8 h-8 rounded-full bg-[#D82D1C] hover:bg-[#B82213] text-white flex items-center justify-center shadow-sm active:scale-90 transition-transform">
-        <span class="material-symbols-outlined text-[17px] font-bold">add</span>
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar al carrito" class="pf-add-circle bg-[#FF4B3A] hover:bg-[#D82D1C] text-white shadow-sm active:scale-95">
+        <span class="material-symbols-outlined text-[21px] font-bold">add</span>
       </button>`;
   }
 
   return `
-    <div class="item-producto bg-white p-2.5 rounded-2xl border border-[#ECEEF5] shadow-[0_4px_16px_rgba(11,27,61,0.04)] flex flex-col justify-between relative group hover:shadow-[0_8px_22px_rgba(11,27,61,0.08)] transition-shadow cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
-      ${badgeHTML}
-      <div class="w-full h-28 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center mb-2 p-1.5">
-        <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+    <div class="item-producto pf-product-row rounded-2xl p-2.5 flex items-center gap-3 relative group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
+      <div class="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 shrink-0 relative">
+        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
       </div>
-      <div class="flex flex-col">
-        <span class="text-[10px] text-secondary font-semibold uppercase tracking-wider truncate">${meta.marca}</span>
-        <h3 class="text-[13px] text-[#0B1B3D] font-bold leading-tight line-clamp-2 mt-0.5">${item.nombre}</h3>
-        <span class="text-[11px] text-secondary line-clamp-1 mt-0.5">${meta.desc}</span>
-      </div>
-      <div class="mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between gap-1">
-        ${precioHTML}
-        ${controlHTML}
+      <div class="flex-1 min-w-0 flex flex-col justify-between self-stretch py-0.5">
+        <div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10px] text-slate-500 font-semibold uppercase tracking-wider truncate">${meta.marca}</span>
+            ${badgeHTML}
+          </div>
+          <h3 class="text-[14px] text-slate-900 font-bold leading-snug line-clamp-1 mt-0.5">${item.nombre}</h3>
+          <p class="text-[12px] text-slate-500 line-clamp-1 mt-0.5">${meta.desc}</p>
+        </div>
+        <div class="flex items-center justify-between gap-2 mt-1.5">
+          <div class="flex flex-col gap-0.5 min-w-0">${precioHTML}</div>
+          ${controlHTML}
+        </div>
       </div>
     </div>
   `;
@@ -2133,26 +2083,10 @@ function filtrarFarmacia() {
 window.filtrarFarmacia = filtrarFarmacia;
 
 function actualizarBarraCarritoFarmacia() {
-  const barra = document.getElementById('farmacia-barra-carrito');
   const dot = document.getElementById('farmacia-header-dot');
-  const { total, cant } = calcularTotal();
-
+  const { cant } = calcularTotal();
   if (dot) dot.classList.toggle('hidden', cant === 0);
-  if (!barra) return;
-
-  if (seccionActual === 'farmacia' && cant > 0) {
-    barra.classList.remove('hidden');
-    const bEl = document.getElementById('farmacia-cart-badge');
-    const cEl = document.getElementById('farmacia-cart-count');
-    const tEl = document.getElementById('farmacia-cart-total');
-    const bsEl = document.getElementById('farmacia-cart-bs');
-    if (bEl) bEl.innerText = cant;
-    if (cEl) cEl.innerText = `${cant} ${cant === 1 ? 'artículo' : 'artículos'} • Farmacia 24H`;
-    if (tEl) tEl.innerText = total > 0 ? `$${total.toFixed(2)}` : 'Por consultar';
-    if (bsEl) bsEl.innerText = (total > 0 && tasaBCVActual > 0) ? `(${Math.round(total * tasaBCVActual)} Bs)` : '';
-  } else {
-    barra.classList.add('hidden');
-  }
+  actualizarBarraCarritoUnificada();
 }
 
 // ================= SECCIÓN: FERRETERÍA & CONSTRUCCIÓN =================
@@ -2166,45 +2100,53 @@ function crearTarjetaFerreteriaHTML(item) {
   const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
 
   const badgeHTML = meta.badgeCfg
-    ? `<span class="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md ${meta.badgeCfg.clase} text-[9.5px] font-bold shadow-sm uppercase">${meta.badgeCfg.texto}</span>`
+    ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md ${meta.badgeCfg.clase} text-[9px] font-bold uppercase shrink-0">${meta.badgeCfg.texto}</span>`
     : '';
 
   const refBs = tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Pago móvil / Divisas';
   const precioHTML = esConsultar
-    ? `<div class="flex flex-col"><span class="text-[12px] font-extrabold text-[#0B1B3D] leading-none">A consultar</span><span class="text-[10px] text-secondary font-medium">Cotiza el chofer</span></div>`
-    : `<div class="flex flex-col"><span class="text-sm font-extrabold text-[#0B1B3D] leading-none">$${precioNum.toFixed(2)}</span><span class="text-[10px] text-secondary font-medium">${refBs}</span></div>`;
+    ? `<span class="text-[13px] font-extrabold text-slate-900 tabular-nums leading-none">A consultar</span><span class="text-[10.5px] text-slate-500 font-medium leading-none">Cotiza el chofer</span>`
+    : `<span class="text-[15px] font-extrabold text-slate-900 tabular-nums leading-none">$${precioNum.toFixed(2)}</span><span class="text-[10.5px] text-slate-500 font-medium tabular-nums leading-none">${refBs}</span>`;
 
   let controlHTML = '';
   if (estaAgotado) {
-    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>`;
+    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1 rounded-full text-[10px] border border-rose-200 shrink-0">Agotado</span>`;
   } else if (cantEnCarrito > 0) {
     controlHTML = `
-      <div onclick="event.stopPropagation()" class="flex items-center bg-[#E7E8EE] rounded-full p-0.5 shadow-sm">
-        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-7 h-7 rounded-full bg-white text-[#0B1B3D] font-bold flex items-center justify-center active:scale-95">-</button>
-        <span class="px-2 text-xs text-[#0B1B3D] font-bold">${cantEnCarrito}</span>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-7 h-7 rounded-full bg-[#D82D1C] text-white font-bold flex items-center justify-center active:scale-95">+</button>
+      <div onclick="event.stopPropagation()" class="flex items-center bg-slate-900 text-white rounded-full p-1 gap-1 shadow-sm shrink-0">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-[16px] font-bold">remove</span>
+        </button>
+        <span class="text-[13px] min-w-[18px] text-center font-extrabold tabular-nums">${cantEnCarrito}</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-8 h-8 rounded-full bg-[#FF4B3A] hover:bg-[#D82D1C] text-white flex items-center justify-center active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-[16px] font-bold">add</span>
+        </button>
       </div>`;
   } else {
     controlHTML = `
-      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar" class="w-9 h-9 rounded-full bg-[#D82D1C] hover:bg-[#B82213] text-white flex items-center justify-center shadow-md active:scale-90 transition-transform">
-        <span class="material-symbols-outlined text-[20px]">add</span>
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar" class="pf-add-circle bg-[#FF4B3A] hover:bg-[#D82D1C] text-white shadow-sm active:scale-95">
+        <span class="material-symbols-outlined text-[21px] font-bold">add</span>
       </button>`;
   }
 
   return `
-    <article class="item-producto bg-white rounded-2xl p-3 flex flex-col justify-between shadow-sm border border-[#EEF2F6] relative group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
-      ${badgeHTML}
-      <div class="w-full h-32 rounded-xl bg-[#F3F3F9] overflow-hidden relative mb-2.5 flex items-center justify-center p-1.5">
-        <img src="${item.imagen || 'img/ferreteria.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+    <article class="item-producto pf-product-row rounded-2xl p-2.5 flex items-center gap-3 relative group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
+      <div class="w-20 h-20 rounded-xl bg-slate-100 overflow-hidden shrink-0">
+        <img src="${item.imagen || 'img/ferreteria.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
       </div>
-      <div>
-        <span class="text-[10px] text-[#D82D1C] uppercase font-bold tracking-wider block truncate">${meta.marca}</span>
-        <h2 class="text-[13px] font-bold text-[#191c20] line-clamp-2 mt-0.5 leading-tight">${item.nombre}</h2>
-        <p class="text-[11px] text-secondary line-clamp-1 mt-0.5">${meta.desc}</p>
-      </div>
-      <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 gap-1">
-        ${precioHTML}
-        ${controlHTML}
+      <div class="flex-1 min-w-0 flex flex-col justify-between self-stretch py-0.5">
+        <div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10px] text-[#D82D1C] uppercase font-bold tracking-wider truncate">${meta.marca}</span>
+            ${badgeHTML}
+          </div>
+          <h2 class="text-[14px] font-bold text-slate-900 line-clamp-1 mt-0.5 leading-snug">${item.nombre}</h2>
+          <p class="text-[12px] text-slate-500 line-clamp-1 mt-0.5">${meta.desc}</p>
+        </div>
+        <div class="flex items-center justify-between gap-2 mt-1.5">
+          <div class="flex flex-col gap-0.5 min-w-0">${precioHTML}</div>
+          ${controlHTML}
+        </div>
       </div>
     </article>
   `;
@@ -2260,26 +2202,10 @@ function filtrarFerreteria() {
 window.filtrarFerreteria = filtrarFerreteria;
 
 function actualizarBarraCarritoFerreteria() {
-  const barra = document.getElementById('ferreteria-barra-carrito');
   const dot = document.getElementById('ferreteria-header-dot');
-  const { total, cant } = calcularTotal();
-
+  const { cant } = calcularTotal();
   if (dot) dot.classList.toggle('hidden', cant === 0);
-  if (!barra) return;
-
-  if (seccionActual === 'ferreteria' && cant > 0) {
-    barra.classList.remove('hidden');
-    const bEl = document.getElementById('ferreteria-cart-badge');
-    const cEl = document.getElementById('ferreteria-cart-count');
-    const tEl = document.getElementById('ferreteria-cart-total');
-    const bsEl = document.getElementById('ferreteria-cart-bs');
-    if (bEl) bEl.innerText = cant;
-    if (cEl) cEl.innerText = `${cant} ${cant === 1 ? 'material' : 'materiales'} • Ferretería Central`;
-    if (tEl) tEl.innerText = total > 0 ? `$${total.toFixed(2)}` : 'Por consultar';
-    if (bsEl) bsEl.innerText = (total > 0 && tasaBCVActual > 0) ? `Ref. ${Math.round(total * tasaBCVActual)} Bs` : '';
-  } else {
-    barra.classList.add('hidden');
-  }
+  actualizarBarraCarritoUnificada();
 }
 
 // ================= SECCIÓN: PANADERÍA & PASTELERÍA =================
@@ -2294,51 +2220,55 @@ function crearTarjetaPanaderiaHTML(item) {
   const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
 
   const badgeHTML = meta.badgeCfg
-    ? `<span class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full ${meta.badgeCfg.clase} font-bold text-[10px] tracking-wide shadow-sm flex items-center gap-1">
-         <span class="material-symbols-outlined text-[11px]">${meta.badgeCfg.icon}</span> ${meta.badgeCfg.texto}
+    ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md ${meta.badgeCfg.clase} font-bold text-[9px] uppercase tracking-wide shrink-0">
+         <span class="material-symbols-outlined text-[10px]">${meta.badgeCfg.icon}</span> ${meta.badgeCfg.texto}
        </span>`
     : '';
 
   const refBs = tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Recién horneado';
   const precioHTML = esConsultar
-    ? `<div class="min-w-0"><p class="text-[12px] font-extrabold text-[#0B1E36] leading-none">A consultar</p><p class="text-[10px] font-medium text-slate-400 truncate mt-0.5">Cotiza el chofer</p></div>`
-    : `<div class="min-w-0"><p class="text-[16px] font-extrabold text-[#0B1E36] leading-none">$${precioNum.toFixed(2)}</p><p class="text-[11px] font-medium text-slate-400 truncate mt-0.5">${refBs}</p></div>`;
+    ? `<span class="text-[13px] font-extrabold text-slate-900 tabular-nums leading-none">A consultar</span><span class="text-[10.5px] font-medium text-slate-500 leading-none">Cotiza el chofer</span>`
+    : `<span class="text-[15px] font-extrabold text-slate-900 tabular-nums leading-none">$${precioNum.toFixed(2)}</span><span class="text-[10.5px] font-medium text-slate-500 tabular-nums leading-none">${refBs}</span>`;
 
   let controlHTML = '';
   if (estaAgotado) {
-    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>`;
+    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1 rounded-full text-[10px] border border-rose-200 shrink-0">Agotado</span>`;
   } else if (cantEnCarrito > 0) {
     controlHTML = `
-      <div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C]/10 border border-[#D82D1C]/30 rounded-full px-1 py-1 gap-1.5 shadow-sm shrink-0">
-        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-6 h-6 flex items-center justify-center rounded-full bg-[#D82D1C] text-white shadow-sm active:scale-90 transition-transform">
-          <span class="material-symbols-outlined text-[13px]">remove</span>
+      <div onclick="event.stopPropagation()" class="flex items-center bg-slate-900 text-white rounded-full p-1 gap-1 shadow-sm shrink-0">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-8 h-8 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-[16px]">remove</span>
         </button>
-        <span class="text-[12px] font-bold text-[#0B1E36] px-1">${cantEnCarrito}</span>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-6 h-6 flex items-center justify-center rounded-full bg-[#D82D1C] text-white shadow-sm active:scale-90 transition-transform">
-          <span class="material-symbols-outlined text-[13px]">add</span>
+        <span class="text-[13px] font-extrabold text-white min-w-[18px] text-center tabular-nums">${cantEnCarrito}</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-8 h-8 flex items-center justify-center rounded-full bg-[#FF4B3A] hover:bg-[#D82D1C] text-white active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-[16px]">add</span>
         </button>
       </div>`;
   } else {
     controlHTML = `
-      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar" class="w-8 h-8 rounded-full bg-[#D82D1C] text-white flex items-center justify-center shadow-md hover:bg-[#B82213] active:scale-90 transition-transform shrink-0">
-        <span class="material-symbols-outlined text-[18px]">add</span>
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar" class="pf-add-circle bg-[#FF4B3A] hover:bg-[#D82D1C] text-white shadow-sm active:scale-95">
+        <span class="material-symbols-outlined text-[21px]">add</span>
       </button>`;
   }
 
   return `
-    <article class="item-producto w-full bg-white rounded-2xl p-3 shadow-sm border border-slate-100/90 flex flex-col justify-between transition-all hover:shadow-md cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
-      <div>
-        <div class="relative w-full h-28 rounded-xl overflow-hidden bg-slate-100 mb-2.5 flex items-center justify-center p-1">
-          <img alt="${item.nombre}" loading="lazy" decoding="async" class="w-full h-full object-contain transition-transform duration-300 hover:scale-105" src="${item.imagen || 'img/pan.webp'}" onerror="this.onerror=null; this.src='img/logo.webp';">
-          ${badgeHTML}
-        </div>
-        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">${meta.marca}</p>
-        <h3 class="text-[14px] font-bold text-slate-800 line-clamp-2 mt-0.5 leading-snug">${item.nombre}</h3>
-        <p class="text-[12px] text-slate-500 truncate mt-0.5">${meta.desc}</p>
+    <article class="item-producto pf-product-row w-full rounded-2xl p-2.5 flex items-center gap-3 group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
+      <div class="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 shrink-0">
+        <img alt="${item.nombre}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" src="${item.imagen || 'img/pan.webp'}" onerror="this.onerror=null; this.src='img/logo.jfif';">
       </div>
-      <div class="flex items-end justify-between mt-3 gap-1">
-        ${precioHTML}
-        ${controlHTML}
+      <div class="flex-1 min-w-0 flex flex-col justify-between self-stretch py-0.5">
+        <div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">${meta.marca}</p>
+            ${badgeHTML}
+          </div>
+          <h3 class="text-[14px] font-bold text-slate-900 line-clamp-1 mt-0.5 leading-snug">${item.nombre}</h3>
+          <p class="text-[12px] text-slate-500 truncate mt-0.5">${meta.desc}</p>
+        </div>
+        <div class="flex items-center justify-between gap-2 mt-1.5">
+          <div class="flex flex-col gap-0.5 min-w-0">${precioHTML}</div>
+          ${controlHTML}
+        </div>
       </div>
     </article>
   `;
@@ -2390,27 +2320,10 @@ function filtrarPanaderia() {
 window.filtrarPanaderia = filtrarPanaderia;
 
 function actualizarBarraCarritoPanaderia() {
-  const barra = document.getElementById('panaderia-barra-carrito');
   const dot = document.getElementById('panaderia-header-dot');
-  const { total, cant } = calcularTotal();
-
+  const { cant } = calcularTotal();
   if (dot) dot.classList.toggle('hidden', cant === 0);
-  if (!barra) return;
-
-  if (seccionActual === 'panaderia' && cant > 0) {
-    barra.classList.remove('hidden');
-    const bEl = document.getElementById('panaderia-cart-badge');
-    const cEl = document.getElementById('panaderia-cart-count');
-    const rEl = document.getElementById('panaderia-cart-resumen');
-    if (bEl) bEl.innerText = cant;
-    if (cEl) cEl.innerHTML = `${cant} en pedido • <span id="panaderia-cart-total" class="text-[#FF4B3A] font-extrabold">$${total.toFixed(2)}</span>`;
-    if (rEl) {
-      const nombres = Object.values(carrito).slice(0, 2).map(i => `${i.cantidad > 1 ? i.cantidad + 'x ' : ''}${i.nombre.split(' ').slice(0, 2).join(' ')}`).join(' + ');
-      rEl.innerText = `${nombres}${Object.keys(carrito).length > 2 ? '...' : ''} • Pago al recibir`;
-    }
-  } else {
-    barra.classList.add('hidden');
-  }
+  actualizarBarraCarritoUnificada();
 }
 
 function crearTarjetaBebidaHTML(item) {
@@ -2424,62 +2337,58 @@ function crearTarjetaBebidaHTML(item) {
   const esFav = !!favoritosBebidas[item.id];
 
   const badgeHTML = meta.badgeCfg
-    ? `<div class="absolute top-2.5 left-2.5 z-10 flex items-center gap-1 ${meta.badgeCfg.clase} font-extrabold text-[9px] px-2 py-0.5 rounded-full shadow-sm">
-         <span class="material-symbols-outlined text-[11px]">${meta.badgeCfg.icon}</span>
+    ? `<span class="inline-flex items-center gap-0.5 ${meta.badgeCfg.clase} font-bold text-[9px] px-1.5 py-0.5 rounded-md shrink-0">
+         <span class="material-symbols-outlined text-[10px]">${meta.badgeCfg.icon}</span>
          <span>${meta.badgeCfg.texto}</span>
-       </div>`
+       </span>`
     : '';
 
   const precioHTML = esConsultar
-    ? `<div>
-         <span class="text-xs font-extrabold text-[#0B1E36] tracking-tight">Consultar</span>
-         <span class="block text-[9px] font-semibold text-slate-400">Precio en tienda</span>
-       </div>`
-    : `<div>
-         <span class="text-sm font-extrabold text-[#0B1E36] tracking-tight">$${precioNum.toFixed(2)}</span>
-         <span class="block text-[9px] font-semibold text-slate-400">${tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Pago móvil / Divisas'}</span>
-       </div>`;
+    ? `<span class="text-[13px] font-extrabold text-slate-900 tabular-nums leading-none">A consultar</span><span class="text-[10.5px] font-medium text-slate-500 leading-none">Precio en tienda</span>`
+    : `<span class="text-[15px] font-extrabold text-slate-900 tabular-nums leading-none">$${precioNum.toFixed(2)}</span><span class="text-[10.5px] font-medium text-slate-500 tabular-nums leading-none">${tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : 'Pago móvil / Divisas'}</span>`;
 
   let controlHTML = '';
   if (estaAgotado) {
-    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>`;
+    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1 rounded-full text-[10px] border border-rose-200 shrink-0">Agotado</span>`;
   } else if (cantEnCarrito > 0) {
     controlHTML = `
-      <div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C] text-white rounded-xl shadow-sm px-1.5 py-1 gap-1.5">
-        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 active:scale-90 transition-transform">
-          <span class="material-symbols-outlined text-[13px] font-bold">remove</span>
+      <div onclick="event.stopPropagation()" class="flex items-center bg-slate-900 text-white rounded-full p-1 gap-1 shadow-sm shrink-0">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-8 h-8 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-[16px] font-bold">remove</span>
         </button>
-        <span class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar cantidad" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 active:scale-90 transition-transform">
-          <span class="material-symbols-outlined text-[13px] font-bold">add</span>
+        <span class="text-[13px] font-extrabold min-w-[18px] text-center tabular-nums">${cantEnCarrito}</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar cantidad" class="w-8 h-8 flex items-center justify-center rounded-full bg-[#FF4B3A] hover:bg-[#D82D1C] text-white active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-[16px] font-bold">add</span>
         </button>
       </div>`;
   } else {
     controlHTML = `
-      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar ${item.nombre} al carrito" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-[#D82D1C] hover:text-white text-slate-800 flex items-center justify-center active:scale-90 transition-all shadow-sm">
-        <span class="material-symbols-outlined text-[18px]">add</span>
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar ${item.nombre} al carrito" class="pf-add-circle bg-[#FF4B3A] hover:bg-[#D82D1C] text-white shadow-sm active:scale-95">
+        <span class="material-symbols-outlined text-[21px]">add</span>
       </button>`;
   }
 
   return `
-    <div class="item-producto bg-white rounded-2xl p-3 flex flex-col justify-between shadow-subtle-card relative group hover:shadow-hover-card transition-shadow border border-[#EEF2F6] ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}">
-      ${badgeHTML}
-      <button type="button" onclick="toggleFavoritoBebida('${item.id}', event)" aria-label="Favorito" class="absolute top-2.5 right-2.5 z-10 w-6 h-6 rounded-full bg-white/90 backdrop-blur flex items-center justify-center ${esFav ? 'text-[#D82D1C]' : 'text-slate-500 hover:text-[#D82D1C]'} shadow-sm transition-colors">
-        <span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' ${esFav ? 1 : 0};">favorite</span>
-      </button>
-      <div onclick="puyarProductoAgregar('${item.id}', event)" class="cursor-pointer">
-        <div class="w-full h-32 rounded-xl bg-slate-50 flex items-center justify-center overflow-hidden mb-2.5 p-1.5 relative">
-          <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
-        </div>
-        <div class="space-y-0.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider ${meta.colorMarca} block truncate">${meta.marca}</span>
-          <h3 class="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2">${item.nombre}</h3>
-          <p class="text-[10px] text-slate-500 font-medium truncate">${meta.desc}</p>
-        </div>
+    <div class="item-producto pf-product-row rounded-2xl p-2.5 flex items-center gap-3 relative group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
+      <div class="w-20 h-20 rounded-xl bg-slate-100 overflow-hidden shrink-0 relative">
+        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        <button type="button" onclick="toggleFavoritoBebida('${item.id}', event)" aria-label="Favorito" class="absolute top-1 left-1 w-6 h-6 rounded-full bg-white/95 backdrop-blur flex items-center justify-center ${esFav ? 'text-[#D82D1C]' : 'text-slate-500 hover:text-[#D82D1C]'} shadow-sm transition-colors">
+          <span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' ${esFav ? 1 : 0};">favorite</span>
+        </button>
       </div>
-      <div class="pt-3 flex items-center justify-between gap-1.5">
-        ${precioHTML}
-        ${controlHTML}
+      <div class="flex-1 min-w-0 flex flex-col justify-between self-stretch py-0.5">
+        <div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10px] font-bold uppercase tracking-wider ${meta.colorMarca} truncate">${meta.marca}</span>
+            ${badgeHTML}
+          </div>
+          <h3 class="text-[14px] font-bold text-slate-900 leading-snug line-clamp-1 mt-0.5">${item.nombre}</h3>
+          <p class="text-[12px] text-slate-500 font-medium truncate mt-0.5">${meta.desc}</p>
+        </div>
+        <div class="flex items-center justify-between gap-2 mt-1.5">
+          <div class="flex flex-col gap-0.5 min-w-0">${precioHTML}</div>
+          ${controlHTML}
+        </div>
       </div>
     </div>
   `;
@@ -2547,24 +2456,7 @@ function toggleFavoritoBebida(id, event) {
 window.toggleFavoritoBebida = toggleFavoritoBebida;
 
 function actualizarBarraCarritoBebidas() {
-  const barra = document.getElementById('bebidas-barra-carrito');
-  if (!barra) return;
-  const { total, cant } = calcularTotal();
-
-  if (seccionActual === 'bebidas' && cant > 0) {
-    barra.classList.remove('hidden');
-    const txtCant = document.getElementById('bebidas-cart-count');
-    const txtTotal = document.getElementById('bebidas-cart-total');
-    const txtRes = document.getElementById('bebidas-cart-resumen');
-    if (txtCant) txtCant.innerText = `${cant} ${cant === 1 ? 'producto' : 'productos'} en pedido`;
-    if (txtTotal) txtTotal.innerText = `$${total.toFixed(2)}`;
-    if (txtRes) {
-      const nombres = Object.values(carrito).slice(0, 2).map(i => i.nombre).join(' + ');
-      txtRes.innerText = `${nombres}${Object.keys(carrito).length > 2 ? '...' : ''} • Pago móvil / Divisas`;
-    }
-  } else {
-    barra.classList.add('hidden');
-  }
+  actualizarBarraCarritoUnificada();
 }
 
 function crearTarjetaViveresHTML(item) {
@@ -2577,206 +2469,84 @@ function crearTarjetaViveresHTML(item) {
   const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
 
   const badgeHTML = meta.badgeCfg
-    ? `<span class="absolute top-2 left-2 z-10 text-[9px] font-bold px-2 py-0.5 rounded-full border ${meta.badgeCfg.clase}">
+    ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-md border ${meta.badgeCfg.clase} shrink-0">
          ${meta.badgeCfg.texto}
        </span>`
     : '';
 
   const precioHTML = esConsultar
-    ? `<span class="text-[11px] font-extrabold text-[#0B1B3D]">A consultar</span>`
-    : `<span class="text-sm font-extrabold text-[#0B1B3D]">$${precioNum.toFixed(2)}</span>`;
+    ? `<span class="text-[13px] font-extrabold text-slate-900 tabular-nums leading-none">A consultar</span>`
+    : `<span class="text-[15px] font-extrabold text-slate-900 tabular-nums leading-none">$${precioNum.toFixed(2)}</span><span class="text-[10.5px] font-medium text-slate-500 tabular-nums leading-none">${tasaBCVActual > 0 ? `Ref. ${Math.round(precioNum * tasaBCVActual)} Bs` : meta.presentacion}</span>`;
 
   let controlHTML = '';
   if (estaAgotado) {
-    controlHTML = `<span class="text-[9px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">Agotado</span>`;
+    controlHTML = `<span class="text-[10px] font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200 shrink-0">Agotado</span>`;
   } else if (cantEnCarrito > 0) {
     controlHTML = `
-      <div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C] text-white rounded-full shadow-sm px-1.5 py-0.5 gap-1.5">
-        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-black/10 active:scale-90 transition">
-          <i class="ph-bold ph-minus text-[10px]"></i>
+      <div onclick="event.stopPropagation()" class="flex items-center bg-slate-900 text-white rounded-full shadow-sm p-1 gap-1 shrink-0">
+        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-8 h-8 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white active:scale-95 transition-transform">
+          <i class="ph-bold ph-minus text-xs"></i>
         </button>
-        <span class="text-[11px] font-black min-w-[10px] text-center">${cantEnCarrito}</span>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar cantidad" class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-black/10 active:scale-90 transition">
-          <i class="ph-bold ph-plus text-[10px]"></i>
+        <span class="text-[13px] font-extrabold min-w-[18px] text-center tabular-nums">${cantEnCarrito}</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar cantidad" class="w-8 h-8 flex items-center justify-center rounded-full bg-[#FF4B3A] hover:bg-[#D82D1C] text-white active:scale-95 transition-transform">
+          <i class="ph-bold ph-plus text-xs"></i>
         </button>
       </div>`;
   } else {
     controlHTML = `
-      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Añadir ${item.nombre}" class="w-7 h-7 rounded-full bg-[#D82D1C] text-white flex items-center justify-center active:scale-90 hover:bg-[#B82213] transition shadow-sm">
-        <i class="ph-bold ph-plus text-xs"></i>
+      <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Añadir ${item.nombre}" class="pf-add-circle bg-[#FF4B3A] hover:bg-[#D82D1C] text-white shadow-sm active:scale-95">
+        <i class="ph-bold ph-plus text-base"></i>
       </button>`;
   }
 
-  const imgSrc = _normImgWebp(item.imagen || 'img/logo.webp', 'img/logo.webp');
-  const nombreNorm = item._nombreNorm || normalizarTexto(item.nombre);
   return `
-    <article class="item-producto bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex flex-col justify-between relative cursor-pointer ${estaAgotado ? 'opacity-70' : ''}" data-id="${item.id}" data-nombre="${nombreNorm}" data-sub="${meta.grupo}" onclick="puyarProductoAgregar('${item.id}', event)">
-      ${badgeHTML}
-      <div class="w-full h-28 bg-slate-50 rounded-xl mb-2 flex items-center justify-center p-2 overflow-hidden">
-        <img src="${imgSrc}" loading="lazy" decoding="async" fetchpriority="low" alt="${item.nombre}" class="object-contain h-full w-full rounded-lg" onerror="this.onerror=null; this.src='img/logo.webp';">
+    <article class="item-producto pf-product-row rounded-2xl p-2.5 flex items-center gap-3 relative group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.grupo}" onclick="puyarProductoAgregar('${item.id}', event)">
+      <div class="w-20 h-20 bg-slate-100 rounded-xl shrink-0 overflow-hidden">
+        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
       </div>
-      <div class="flex-1 flex flex-col justify-between">
+      <div class="flex-1 min-w-0 flex flex-col justify-between self-stretch py-0.5">
         <div>
-          <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block truncate">${meta.etiqueta}</span>
-          <h3 class="text-xs font-bold text-slate-800 line-clamp-2 leading-tight mt-0.5">${item.nombre}</h3>
-          <span class="text-[11px] text-slate-500 font-medium block mt-0.5">${meta.presentacion}</span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider truncate">${meta.etiqueta}</span>
+            ${badgeHTML}
+          </div>
+          <h3 class="text-[14px] font-bold text-slate-900 line-clamp-1 leading-snug mt-0.5">${item.nombre}</h3>
+          <span class="text-[12px] text-slate-500 font-medium block truncate mt-0.5">${meta.presentacion}</span>
         </div>
-        <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-100">
-          ${precioHTML}
-          <div class="pf-ctrl-slot" data-ctrl-id="${item.id}">${controlHTML}</div>
+        <div class="flex items-center justify-between gap-2 mt-1.5">
+          <div class="flex flex-col gap-0.5 min-w-0">${precioHTML}</div>
+          ${controlHTML}
         </div>
       </div>
     </article>
   `;
 }
 
-function generarControlTarjetaViveres(item) {
-  if (!item) return '';
-  if (item.disponible === false) {
-    return `<span class="text-[9px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">Agotado</span>`;
-  }
-  const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
-  if (cantEnCarrito > 0) {
-    return `
-      <div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C] text-white rounded-full shadow-sm px-1.5 py-0.5 gap-1.5">
-        <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir cantidad" class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-black/10 active:scale-90 transition">
-          <i class="ph-bold ph-minus text-[10px]"></i>
-        </button>
-        <span class="text-[11px] font-black min-w-[10px] text-center">${cantEnCarrito}</span>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar cantidad" class="w-5 h-5 flex items-center justify-center rounded-full hover:bg-black/10 active:scale-90 transition">
-          <i class="ph-bold ph-plus text-[10px]"></i>
-        </button>
-      </div>`;
-  }
-  return `
-    <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Añadir ${item.nombre}" class="w-7 h-7 rounded-full bg-[#D82D1C] text-white flex items-center justify-center active:scale-90 hover:bg-[#B82213] transition shadow-sm">
-      <i class="ph-bold ph-plus text-xs"></i>
-    </button>`;
-}
-
-function sincronizarControlesViveresEnPantalla(idEspecifico = null) {
-  const grid = document.getElementById('grid-viveres');
-  if (!grid) return;
-  if (idEspecifico) {
-    const slot = grid.querySelector(`.pf-ctrl-slot[data-ctrl-id="${idEspecifico}"]`);
-    if (slot && mapaProductos[idEspecifico]) {
-      slot.innerHTML = generarControlTarjetaViveres(mapaProductos[idEspecifico]);
-    }
-    return;
-  }
-  grid.querySelectorAll('.pf-ctrl-slot[data-ctrl-id]').forEach(slot => {
-    const pid = slot.getAttribute('data-ctrl-id');
-    if (pid && mapaProductos[pid]) {
-      slot.innerHTML = generarControlTarjetaViveres(mapaProductos[pid]);
-    }
-  });
-}
-
-function desconectarObserverViveres() {
-  if (viveresObserver) {
-    viveresObserver.disconnect();
-    viveresObserver = null;
-  }
-}
-
-function cargarMasViveres() {
-  const grid = document.getElementById('grid-viveres');
-  if (!grid || !viveresFiltradosActuales.length) return;
-  const prevSentinel = document.getElementById('viveres-sentinel-mas');
-  if (prevSentinel) prevSentinel.remove();
-
-  if (viveresMostradosCount >= viveresFiltradosActuales.length) return;
-
-  const lote = viveresFiltradosActuales.slice(viveresMostradosCount, viveresMostradosCount + VIVERES_BATCH_SIZE);
-  grid.insertAdjacentHTML('beforeend', lote.map(crearTarjetaViveresHTML).join(''));
-  viveresMostradosCount += lote.length;
-
-  const restantes = viveresFiltradosActuales.length - viveresMostradosCount;
-  if (restantes > 0) {
-    grid.insertAdjacentHTML('beforeend', `
-      <div id="viveres-sentinel-mas" class="col-span-2 py-3 flex flex-col items-center gap-2">
-        <button type="button" onclick="cargarMasViveres()" class="btn-tactil px-5 py-2.5 rounded-full bg-[#0B1B3D] hover:bg-[#162A56] text-white text-xs font-bold shadow-sm">
-          Cargar más víveres (${restantes} restantes)
-        </button>
-      </div>
-    `);
-    const sentinel = document.getElementById('viveres-sentinel-mas');
-    const rootScroll = document.getElementById('main-catalogo');
-    if (sentinel && 'IntersectionObserver' in window) {
-      desconectarObserverViveres();
-      viveresObserver = new IntersectionObserver((entries) => {
-        if (entries.some(e => e.isIntersecting)) {
-          cargarMasViveres();
-        }
-      }, {
-        root: rootScroll || null,
-        rootMargin: '260px 0px'
-      });
-      viveresObserver.observe(sentinel);
-    }
-  } else {
-    desconectarObserverViveres();
-  }
-}
-window.cargarMasViveres = cargarMasViveres;
-
-function renderizarSeccionViveres(mantenerScroll = false) {
+function renderizarSeccionViveres() {
   const grid = document.getElementById('grid-viveres');
   if (!grid || !productos.viveres) return;
-
-  desconectarObserverViveres();
 
   const fuente = filtroViveresActual === 'limpieza'
     ? (productos.limpieza || [])
     : productos.viveres;
 
-  viveresFiltradosActuales = fuente.filter(item => {
+  const filtrados = fuente.filter(item => {
     if (item.eliminado) return false;
     if (filtroViveresActual === 'todos' || filtroViveresActual === 'limpieza') return true;
     const meta = typeof obtenerMetadataViveres === 'function' ? obtenerMetadataViveres(item) : { grupo: 'harinas_granos' };
     return meta.grupo === filtroViveresActual;
   });
 
-  if (viveresFiltradosActuales.length === 0) {
-    viveresMostradosCount = 0;
+  if (filtrados.length === 0) {
     grid.innerHTML = `
       <div class="col-span-2 text-center py-10 bg-white rounded-2xl border border-slate-100 shadow-subtle-card space-y-1.5">
         <i class="ph-bold ph-package text-3xl text-slate-300"></i>
         <p class="text-xs font-bold text-slate-600">No hay productos en esta categoría</p>
       </div>
     `;
-  } else if (mantenerScroll && viveresMostradosCount > 0) {
-    const limite = Math.min(viveresMostradosCount, viveresFiltradosActuales.length);
-    viveresMostradosCount = 0;
-    grid.innerHTML = '';
-    const lote = viveresFiltradosActuales.slice(0, limite);
-    grid.insertAdjacentHTML('beforeend', lote.map(crearTarjetaViveresHTML).join(''));
-    viveresMostradosCount = lote.length;
-    const restantes = viveresFiltradosActuales.length - viveresMostradosCount;
-    if (restantes > 0) {
-      grid.insertAdjacentHTML('beforeend', `
-        <div id="viveres-sentinel-mas" class="col-span-2 py-3 flex flex-col items-center gap-2">
-          <button type="button" onclick="cargarMasViveres()" class="btn-tactil px-5 py-2.5 rounded-full bg-[#0B1B3D] hover:bg-[#162A56] text-white text-xs font-bold shadow-sm">
-            Cargar más víveres (${restantes} restantes)
-          </button>
-        </div>
-      `);
-      const sentinel = document.getElementById('viveres-sentinel-mas');
-      const rootScroll = document.getElementById('main-catalogo');
-      if (sentinel && 'IntersectionObserver' in window) {
-        viveresObserver = new IntersectionObserver((entries) => {
-          if (entries.some(e => e.isIntersecting)) cargarMasViveres();
-        }, { root: rootScroll || null, rootMargin: '260px 0px' });
-        viveresObserver.observe(sentinel);
-      }
-    }
   } else {
-    viveresMostradosCount = 0;
-    grid.innerHTML = '';
-    cargarMasViveres();
+    grid.innerHTML = filtrados.map(crearTarjetaViveresHTML).join('');
   }
-  categoriasRenderizadas.viveres = true;
-  categoriasSucias.viveres = false;
   actualizarBarraCarritoViveres();
 }
 
@@ -2801,27 +2571,10 @@ function seleccionarFiltroViveres(grupo) {
 window.seleccionarFiltroViveres = seleccionarFiltroViveres;
 
 function actualizarBarraCarritoViveres() {
-  const barra = document.getElementById('viveres-barra-carrito');
   const dot = document.getElementById('viveres-header-dot');
-  const { total, cant } = calcularTotal();
-
-  if (dot) {
-    if (cant > 0) dot.classList.remove('hidden');
-    else dot.classList.add('hidden');
-  }
-
-  if (!barra) return;
-  if (seccionActual === 'viveres' && cant > 0) {
-    barra.classList.remove('hidden');
-    const badgeEl = document.getElementById('viveres-cart-badge');
-    const countEl = document.getElementById('viveres-cart-count');
-    const totalEl = document.getElementById('viveres-cart-total');
-    if (badgeEl) badgeEl.innerText = cant;
-    if (countEl) countEl.innerText = `${cant} ${cant === 1 ? 'vívere' : 'víveres'} en canasta`;
-    if (totalEl) totalEl.innerText = `$${total.toFixed(2)}`;
-  } else {
-    barra.classList.add('hidden');
-  }
+  const { cant } = calcularTotal();
+  if (dot) dot.classList.toggle('hidden', cant === 0);
+  actualizarBarraCarritoUnificada();
 }
 
 function crearTarjetaCarnesHTML(item) {
@@ -2830,15 +2583,16 @@ function crearTarjetaCarnesHTML(item) {
   const esConsultar = precioNum <= 0;
   const meta = typeof obtenerMetadataCarnes === 'function'
     ? obtenerMetadataCarnes(item)
-    : { sub: 'res', tagTexto: 'RES', tagClase: 'bg-red-600/90 text-white', desc: 'Corte fresco', pesoBadge: '1 kg' };
+    : { sub: 'res', tagTexto: 'RES', tagClase: 'bg-slate-900 text-white', desc: 'Corte fresco', pesoBadge: '1 kg' };
   const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
 
   let bloqueBottom = '';
+  let granelExtra = '';
   if (estaAgotado) {
     bloqueBottom = `
-      <div class="mt-3 pt-2 flex items-center justify-between">
-        <span class="text-xs font-bold text-slate-400 line-through">$${precioNum.toFixed(2)}</span>
-        <span class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1 rounded-xl text-[10px] border border-rose-200">Agotado</span>
+      <div class="flex items-center justify-between gap-2 mt-1.5">
+        <span class="text-[13px] font-bold text-slate-400 line-through tabular-nums">$${precioNum.toFixed(2)}</span>
+        <span class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1 rounded-full text-[10px] border border-rose-200 shrink-0">Agotado</span>
       </div>`;
   } else if (item.esGranel) {
     const defGranel = item.defGranel || 500;
@@ -2851,70 +2605,63 @@ function crearTarjetaCarnesHTML(item) {
     const precioInicial = (precioNum * defGranel) / 1000;
 
     bloqueBottom = `
-      <div class="mt-3 pt-2 flex flex-col gap-2">
-        <div class="bg-slate-100 p-2 rounded-xl flex flex-col gap-1.5">
-          <div class="flex items-center justify-between">
-            <span class="text-[10px] font-semibold text-[#64748B]">Peso:</span>
-            <span class="text-[11px] font-extrabold text-[#111827] px-1.5 py-0.5 bg-white rounded-md shadow-sm" id="label-gramos-${item.id}">${labelPeso}</span>
-          </div>
-          <input type="range" id="slider-${item.id}" min="${minGranel}" max="${maxGranel}" step="${pasoGranel}" value="${defGranel}" oninput="actualizarSliderGranel('${item.id}')" onclick="event.stopPropagation()" class="weight-slider w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#FF4B3A] outline-none">
-          <div class="flex items-center justify-between text-[8px] text-slate-400 font-medium px-0.5">
-            <span>${minLabel}</span><span>${maxLabel}</span>
-          </div>
+      <div class="flex items-center justify-between gap-2 mt-1.5">
+        <div class="flex flex-col gap-0.5 min-w-0">
+          <span class="text-[15px] font-extrabold text-slate-900 tabular-nums leading-none" id="precio-granel-${item.id}">$${precioInicial.toFixed(2)}</span>
+          <span class="text-[10.5px] font-medium text-slate-500 tabular-nums leading-none">Peso: <b id="label-gramos-${item.id}" class="text-slate-800">${labelPeso}</b></span>
         </div>
-        <div class="flex items-center justify-between mt-0.5">
-          <div class="flex flex-col">
-            <span class="text-[9px] text-[#64748B] font-semibold leading-none">Total aprox:</span>
-            <span class="text-sm font-extrabold text-[#D82D1C] tracking-tight mt-0.5" id="precio-granel-${item.id}">$${precioInicial.toFixed(2)}</span>
-          </div>
-          <button type="button" onclick="agregarGranelAlCarrito('${item.id}'); event.stopPropagation();" class="btn-tactil h-8 px-3 rounded-xl bg-[#D82D1C] hover:bg-[#B82213] text-white text-[11px] font-bold flex items-center justify-center gap-1 transition-all shadow-sm">
-            <span class="material-symbols-outlined text-[15px]">shopping_bag</span>
-            <span>Pedir</span>
-          </button>
-        </div>
+        <button type="button" onclick="agregarGranelAlCarrito('${item.id}'); event.stopPropagation();" aria-label="Agregar ${item.nombre}" class="pf-add-circle bg-[#FF4B3A] hover:bg-[#D82D1C] text-white shadow-sm active:scale-95">
+          <span class="material-symbols-outlined text-[21px]">add</span>
+        </button>
+      </div>`;
+
+    granelExtra = `
+      <div class="mt-2 pt-2 border-t border-slate-100 flex items-center gap-2" onclick="event.stopPropagation()">
+        <span class="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0">${minLabel}</span>
+        <input type="range" id="slider-${item.id}" min="${minGranel}" max="${maxGranel}" step="${pasoGranel}" value="${defGranel}" oninput="actualizarSliderGranel('${item.id}')" class="weight-slider flex-1 h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#FF4B3A] outline-none">
+        <span class="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0">${maxLabel}</span>
       </div>`;
   } else {
     const precioTxt = esConsultar
-      ? `<span class="text-xs font-extrabold text-[#0B1E36]">A consultar</span>`
-      : `<span class="text-sm font-extrabold text-[#D82D1C] tracking-tight">$${precioNum.toFixed(2)}</span>`;
+      ? `<span class="text-[13px] font-extrabold text-slate-900 tabular-nums leading-none">A consultar</span>`
+      : `<span class="text-[15px] font-extrabold text-slate-900 tabular-nums leading-none">$${precioNum.toFixed(2)}</span>`;
 
     const accionBtn = cantEnCarrito > 0
-      ? `<div onclick="event.stopPropagation()" class="flex items-center bg-[#D82D1C] text-white rounded-xl shadow-sm px-1.5 py-1 gap-1.5">
-           <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">-</button>
-           <span class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
-           <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">+</button>
+      ? `<div onclick="event.stopPropagation()" class="flex items-center bg-slate-900 text-white rounded-full shadow-sm p-1 gap-1 shrink-0">
+           <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-8 h-8 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 font-bold text-sm active:scale-95">-</button>
+           <span class="text-[13px] font-extrabold min-w-[18px] text-center tabular-nums">${cantEnCarrito}</span>
+           <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-8 h-8 flex items-center justify-center rounded-full bg-[#FF4B3A] hover:bg-[#D82D1C] font-bold text-sm active:scale-95">+</button>
          </div>`
-      : `<button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" class="btn-tactil h-8 px-3 rounded-xl bg-[#D82D1C] hover:bg-[#B82213] text-white text-[11px] font-bold flex items-center justify-center gap-1 transition-all shadow-sm">
-           <span class="material-symbols-outlined text-[15px]">shopping_bag</span>
-           <span>Pedir</span>
+      : `<button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1); event.stopPropagation();" aria-label="Agregar ${item.nombre}" class="pf-add-circle bg-[#FF4B3A] hover:bg-[#D82D1C] text-white shadow-sm active:scale-95">
+           <span class="material-symbols-outlined text-[21px]">add</span>
          </button>`;
 
     bloqueBottom = `
-      <div class="mt-3 pt-2 flex items-center justify-between gap-1.5 border-t border-slate-100">
-        <div class="flex flex-col">
-          <span class="text-[9px] text-[#64748B] font-semibold leading-none">Precio:</span>
-          <div class="mt-0.5">${precioTxt}</div>
-        </div>
+      <div class="flex items-center justify-between gap-2 mt-1.5">
+        <div class="flex flex-col gap-0.5 min-w-0">${precioTxt}</div>
         ${accionBtn}
       </div>`;
   }
 
   return `
-    <div class="item-producto bg-white rounded-2xl p-2.5 shadow-subtle-card flex flex-col justify-between hover:shadow-hover-card transition-all group border border-[#EEF2F6] cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
-      <div>
-        <div class="relative w-full h-32 rounded-xl overflow-hidden mb-2.5 bg-slate-100 flex items-center justify-center">
-          <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
-          <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md ${meta.tagClase} backdrop-blur-sm text-[9px] font-black uppercase tracking-wider">
-            ${meta.tagTexto}
-          </span>
-          <span id="badge-peso-${item.id}" class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md bg-[#0B1E36]/80 text-[10px] font-bold text-white">
+    <div class="item-producto pf-product-row rounded-2xl p-2.5 flex flex-col cursor-pointer group ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${meta.sub}" onclick="puyarProductoAgregar('${item.id}', event)">
+      <div class="flex items-center gap-3">
+        <div class="relative w-20 h-20 rounded-xl overflow-hidden bg-slate-100 shrink-0">
+          <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+          <span id="badge-peso-${item.id}" class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-slate-900/85 text-[9px] font-bold text-white tabular-nums">
             ${meta.pesoBadge}
           </span>
         </div>
-        <h4 class="text-xs font-bold text-[#111827] line-clamp-2 leading-snug">${item.nombre}</h4>
-        <p class="text-[10px] text-[#64748B] font-medium mt-0.5 truncate">${meta.desc}</p>
+        <div class="flex-1 min-w-0 flex flex-col justify-between self-stretch py-0.5">
+          <div>
+            <span class="inline-flex px-1.5 py-0.5 rounded-md ${meta.tagClase} text-[9px] font-bold uppercase tracking-wider">${meta.tagTexto}</span>
+            <h4 class="text-[14px] font-bold text-slate-900 line-clamp-1 leading-snug mt-0.5">${item.nombre}</h4>
+            <p class="text-[12px] text-slate-500 font-medium truncate mt-0.5">${meta.desc}</p>
+          </div>
+          ${bloqueBottom}
+        </div>
       </div>
-      ${bloqueBottom}
+      ${granelExtra}
     </div>
   `;
 }
@@ -2994,21 +2741,7 @@ function filtrarCarnes() {
 window.filtrarCarnes = filtrarCarnes;
 
 function actualizarBarraCarritoCarnes() {
-  const barra = document.getElementById('carnes-barra-carrito');
-  if (!barra) return;
-  const { total, cant } = calcularTotal();
-
-  if ((seccionActual === 'carnes' || seccionActual === 'charcuteria') && cant > 0) {
-    barra.classList.remove('hidden');
-    const badgeEl = document.getElementById('carnes-cart-badge');
-    const countEl = document.getElementById('carnes-cart-count');
-    const totalEl = document.getElementById('carnes-cart-total');
-    if (badgeEl) badgeEl.innerText = cant;
-    if (countEl) countEl.innerText = `${cant} ${cant === 1 ? 'producto' : 'productos'} en pedido`;
-    if (totalEl) totalEl.innerText = `$${total.toFixed(2)}`;
-  } else {
-    barra.classList.add('hidden');
-  }
+  actualizarBarraCarritoUnificada();
 }
 
 function renderizarCatalogo(forzarTodas = false) {
@@ -3020,21 +2753,10 @@ function renderizarCatalogo(forzarTodas = false) {
     });
   } else {
     Object.keys(categoriasRenderizadas).forEach(cat => {
-      if (!categoriasRenderizadas[cat]) return;
-      const esActiva =
-        (cat === seccionActual) ||
-        ((cat === 'carnes' || cat === 'charcuteria') && (seccionActual === 'carnes' || seccionActual === 'charcuteria'));
-      if (esActiva) {
-        if (cat === 'viveres') renderizarSeccionViveres(true);
-        else renderizarCategoriaIndividual(cat);
-      } else {
-        categoriasSucias[cat] = true;
-      }
+      if (categoriasRenderizadas[cat]) renderizarCategoriaIndividual(cat);
     });
   }
-  if (seccionActual === 'comida' || tiendaAbiertaActualId) {
-    renderizarLocalesComerciales();
-  }
+  renderizarLocalesComerciales();
 }
 
 let tiendaAbiertaActualId = null;
@@ -3052,67 +2774,65 @@ function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
 
   let badgeHTML = '';
   if (estaAgotado) {
-    badgeHTML = `<span class="absolute top-1.5 left-1.5 bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-sm">AGOTADO</span>`;
+    badgeHTML = `<span class="absolute top-1 left-1 bg-rose-600 text-white text-[8.5px] font-bold px-1.5 py-0.5 rounded-md">AGOTADO</span>`;
   } else if (item.badge) {
-    const badgeColor = (item.badge === 'TOP' || item.badge === 'DESTACADO' || item.badge === 'POPULAR') ? 'bg-[#D82D1C]' : 'bg-[#0B1B3D]';
-    badgeHTML = `<span class="absolute top-1.5 left-1.5 ${badgeColor} text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-sm">${item.badge}</span>`;
+    const badgeColor = (item.badge === 'TOP' || item.badge === 'DESTACADO' || item.badge === 'POPULAR') ? 'bg-[#D82D1C]' : 'bg-slate-900';
+    badgeHTML = `<span class="absolute top-1 left-1 ${badgeColor} text-white text-[8.5px] font-bold px-1.5 py-0.5 rounded-md">${item.badge}</span>`;
   }
 
   const loc = item.tiendaId && infoLocales[item.tiendaId] ? infoLocales[item.tiendaId] : null;
   const localTagHTML = (mostrarLocal && loc)
-    ? `<span class="text-[10px] font-bold text-[#D82D1C] block truncate mb-0.5">${loc.nombre}</span>`
+    ? `<span class="text-[10px] font-bold text-[#D82D1C] block truncate">${loc.nombre}</span>`
     : '';
 
   const precioHTML = estaAgotado
-    ? `<span class="text-[14px] font-black text-slate-400 line-through">$${precioNum.toFixed(2)}</span>`
+    ? `<span class="text-[13px] font-bold text-slate-400 line-through tabular-nums">$${precioNum.toFixed(2)}</span>`
     : esConsultar
-      ? `<span class="text-[13px] font-black text-[#0B1B3D]">A consultar</span>`
-      : `<span class="text-[15px] font-black text-[#0B1B3D]">$${precioNum.toFixed(2)}</span>`;
+      ? `<span class="text-[13px] font-extrabold text-slate-900 tabular-nums">A consultar</span>`
+      : `<span class="text-[15px] font-extrabold text-slate-900 tabular-nums">$${precioNum.toFixed(2)}</span>`;
 
   let controlHTML = '';
   if (estaAgotado) {
-    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1 rounded-xl text-[10px] border border-rose-200">Agotado</span>`;
+    controlHTML = `<span class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1 rounded-full text-[10px] border border-rose-200 shrink-0">Agotado</span>`;
   } else if (cantEnCarrito > 0) {
     controlHTML = `
-      <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
-        <button type="button" onclick="openCustomizer('${item.id}')" title="Agregar nota" class="w-7 h-7 rounded-lg bg-[#F1F3FF] text-[#505E83] hover:text-[#FF4B3A] flex items-center justify-center active:scale-90 transition">
-          <span class="material-symbols-outlined text-[15px]">tune</span>
+      <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+        <button type="button" onclick="openCustomizer('${item.id}')" title="Agregar nota" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 hover:text-[#FF4B3A] flex items-center justify-center active:scale-95 transition">
+          <span class="material-symbols-outlined text-[16px]">tune</span>
         </button>
-        <div class="flex items-center bg-[#D82D1C] text-white rounded-xl shadow-sm px-1.5 py-1 gap-1.5">
-          <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">-</button>
-          <span class="text-xs font-black min-w-[12px] text-center">${cantEnCarrito}</span>
-          <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-5 h-5 flex items-center justify-center rounded-lg hover:bg-black/10 font-black text-xs">+</button>
+        <div class="flex items-center bg-slate-900 text-white rounded-full shadow-sm p-1 gap-1">
+          <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-7 h-7 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 font-bold text-sm active:scale-95">-</button>
+          <span class="text-[12.5px] font-extrabold min-w-[16px] text-center tabular-nums">${cantEnCarrito}</span>
+          <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-7 h-7 flex items-center justify-center rounded-full bg-[#FF4B3A] hover:bg-[#D82D1C] font-bold text-sm active:scale-95">+</button>
         </div>
       </div>`;
   } else {
     controlHTML = `
-      <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
-        <button type="button" onclick="openCustomizer('${item.id}')" title="Personalizar" class="w-8 h-8 rounded-xl bg-[#F1F3FF] hover:bg-slate-200 text-[#505E83] flex items-center justify-center active:scale-90 transition">
-          <span class="material-symbols-outlined text-[16px]">tune</span>
+      <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+        <button type="button" onclick="openCustomizer('${item.id}')" title="Personalizar" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center active:scale-95 transition">
+          <span class="material-symbols-outlined text-[17px]">tune</span>
         </button>
-        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" class="bg-[#D82D1C] hover:bg-[#B82213] text-white px-3 py-1.5 rounded-xl font-bold text-[12px] flex items-center gap-1 shadow-sm active:scale-95 transition-all">
-          <span class="material-symbols-outlined text-[15px]">add</span>
-          <span>Pedir</span>
+        <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Agregar ${item.nombre}" class="pf-add-circle bg-[#FF4B3A] hover:bg-[#D82D1C] text-white shadow-sm active:scale-95">
+          <span class="material-symbols-outlined text-[21px]">add</span>
         </button>
       </div>`;
   }
 
   return `
-    <div onclick="${mostrarLocal && loc ? `abrirModalLocal('${loc.id || item.tiendaId}')` : `puyarProductoAgregar('${item.id}', event)`}" class="bg-white rounded-3xl p-3 shadow-md border border-slate-100 flex gap-3 relative overflow-hidden group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}">
-      <div class="relative w-28 h-28 flex-shrink-0 rounded-2xl overflow-hidden shadow-inner bg-slate-100">
-        <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+    <div onclick="${mostrarLocal && loc ? `abrirModalLocal('${loc.id || item.tiendaId}')` : `puyarProductoAgregar('${item.id}', event)`}" class="pf-product-row rounded-2xl p-2.5 flex items-center gap-3 relative overflow-hidden group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}">
+      <div class="relative w-20 h-20 flex-shrink-0 rounded-xl overflow-hidden bg-slate-100">
+        <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
         ${badgeHTML}
       </div>
-      <div class="flex-1 flex flex-col justify-between min-w-0">
+      <div class="flex-1 flex flex-col justify-between self-stretch py-0.5 min-w-0">
         <div>
           ${localTagHTML}
-          <h4 class="text-[14px] font-black text-[#0B1B3D] leading-snug truncate">${item.nombre}</h4>
-          <p class="text-[11px] text-[#505E83] font-medium line-clamp-2 mt-0.5 leading-relaxed">${meta.desc}</p>
+          <h4 class="text-[14px] font-bold text-slate-900 leading-snug truncate">${item.nombre}</h4>
+          <p class="text-[12px] text-slate-500 font-medium line-clamp-1 mt-0.5">${meta.desc}</p>
         </div>
-        <div class="flex items-center justify-between mt-2 pt-1 gap-1.5">
+        <div class="flex items-center justify-between mt-1.5 gap-2">
           <div class="min-w-0">
             ${precioHTML}
-            <span class="text-[10px] text-[#00B862] block font-bold leading-none truncate mt-0.5">${meta.notaPie}</span>
           </div>
           ${controlHTML}
         </div>
@@ -3191,7 +2911,7 @@ function renderizarLocalesComerciales() {
         <button type="button" onclick="abrirModalLocal('${idLocal}')" class="${anchoCard} btn-tactil bg-white rounded-2xl p-3 shadow-sm border border-slate-200/70 hover:shadow-md transition-all relative flex flex-col justify-between text-left group">
           <div class="w-full">
             <div class="relative w-full h-28 rounded-xl overflow-hidden bg-slate-100">
-              <img alt="${loc.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" decoding="async" src="${meta.portada}" onerror="this.onerror=null; this.src='${loc.logo || 'img/logo.webp'}';">
+              <img alt="${loc.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" decoding="async" src="${meta.portada}" onerror="this.onerror=null; this.src='${loc.logo || 'img/logo.jfif'}';">
               <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
               ${estadoBadge}
               <span class="absolute top-2 right-2 bg-white/95 backdrop-blur-sm text-[#141C2A] text-[10px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-sm">
@@ -3283,7 +3003,7 @@ function abrirModalLocal(localId) {
 
   const meta = typeof obtenerMetadataLocalComida === 'function'
     ? obtenerMetadataLocalComida(loc)
-    : { portada: loc.logo || 'img/logo.webp', logo: loc.logo || 'img/logo.webp', direccion: loc.sub || 'Nirgua Centro', tiempo: '15-25 min', tarifa: '$1.00', horario: 'Abierto' };
+    : { portada: loc.logo || 'img/logo.jfif', logo: loc.logo || 'img/logo.jfif', direccion: loc.sub || 'Nirgua Centro', tiempo: '15-25 min', tarifa: '$1.00', horario: 'Abierto' };
 
   const headerPrincipal = document.getElementById('header-principal');
   const headerBebidas = document.getElementById('header-bebidas');
@@ -3554,109 +3274,113 @@ function confirmCustomizedItem() {
 window.confirmCustomizedItem = confirmCustomizedItem;
 
 function actualizarBarraCarritoComida() {
-  const barra = document.getElementById('comida-barra-carrito');
   const dotComida = document.getElementById('comida-header-dot');
   const dotLocal = document.getElementById('local-header-dot');
-  const { total, cant } = calcularTotal();
+  const { cant } = calcularTotal();
 
   [dotComida, dotLocal].forEach(d => {
     if (!d) return;
-    if (cant > 0) d.classList.remove('hidden');
-    else d.classList.add('hidden');
+    d.classList.toggle('hidden', cant === 0);
   });
 
-  if (!barra) return;
-  if ((seccionActual === 'comida' || tiendaAbiertaActualId) && cant > 0) {
-    barra.classList.remove('hidden');
-    if (tiendaAbiertaActualId) {
-      barra.classList.remove('bottom-[76px]');
-      barra.classList.add('bottom-3');
-    } else {
-      barra.classList.remove('bottom-3');
-      barra.classList.add('bottom-[76px]');
-    }
-    const badgeEl = document.getElementById('comida-cart-badge');
-    const countEl = document.getElementById('comida-cart-count');
-    const totalEl = document.getElementById('comida-cart-total');
-    if (badgeEl) badgeEl.innerText = cant;
-    if (countEl) countEl.innerText = `${cant} ${cant === 1 ? 'plato seleccionado' : 'platos seleccionados'}`;
-    if (totalEl) totalEl.innerText = `$${total.toFixed(2)}`;
-  } else {
-    barra.classList.add('hidden');
-  }
+  actualizarBarraCarritoUnificada();
 }
 
 function crearTarjetaProductoHTML(item) {
   const estaAgotado = item.disponible === false;
   const esCatConsultar = item.categoria === 'farmacia' || item.categoria === 'ferreteria' || (item.categoria === 'panaderia' && typeof obtenerMetadataPanaderia === 'function' && obtenerMetadataPanaderia(item).sub === 'panes');
   const esConsultar = esCatConsultar || !item.precioBase || parseFloat(item.precioBase) <= 0;
+  const cantEnCarrito = carrito[item.id] ? carrito[item.id].cantidad : 0;
   const precioMostrar = estaAgotado
     ? (esConsultar
-      ? '<span class="text-[10px] font-bold text-slate-400 line-through">Consultar</span>'
-      : `<span class="text-xs font-bold text-slate-400 line-through">$${parseFloat(item.precioBase || 0).toFixed(2)}</span>`)
+      ? '<span class="text-[12px] font-bold text-slate-400 line-through">Consultar</span>'
+      : `<span class="text-[13px] font-bold text-slate-400 line-through tabular-nums">$${parseFloat(item.precioBase || 0).toFixed(2)}</span>`)
     : esConsultar
-      ? '<span class="text-[10px] font-extrabold text-[#0B1E36] bg-[#0B1E36]/5 px-2 py-0.5 rounded-md border border-[#0B1E36]/15">A consultar</span>'
-      : `<span class="text-xs font-extrabold text-[#D82D1C]">$${parseFloat(item.precioBase).toFixed(2)}</span>`;
+      ? '<span class="text-[13px] font-extrabold text-slate-900 tabular-nums">A consultar</span>'
+      : `<span class="text-[15px] font-extrabold text-slate-900 tabular-nums">$${parseFloat(item.precioBase).toFixed(2)}</span>`;
 
   const badgeHTML = estaAgotado
-    ? `<span class="absolute top-2 right-2 bg-rose-600 text-white font-extrabold text-[8px] px-1.5 py-0.5 rounded-md shadow-sm z-10">AGOTADO</span>`
+    ? `<span class="bg-rose-600 text-white font-bold text-[8.5px] px-1.5 py-0.5 rounded-md shrink-0">AGOTADO</span>`
     : item.badge
-      ? `<span class="absolute top-2 right-2 bg-[#0B1E36] text-white font-extrabold text-[8px] px-1.5 py-0.5 rounded-md shadow-sm z-10">${item.badge}</span>`
+      ? `<span class="bg-slate-900 text-white font-bold text-[8.5px] px-1.5 py-0.5 rounded-md shrink-0">${item.badge}</span>`
       : '';
 
   let bloqueControl = '';
+  let granelExtra = '';
   if (estaAgotado) {
     bloqueControl = `
-      <div class="flex items-center justify-between w-full pt-1 gap-1">
+      <div class="flex items-center justify-between gap-2 mt-1.5">
         ${precioMostrar}
-        <span class="bg-rose-50 text-rose-600 font-bold px-2 py-1 rounded-xl text-[9px] border border-rose-200">Agotado</span>
-      </div>
-    `;
+        <span class="bg-rose-50 text-rose-600 font-bold px-2.5 py-1 rounded-full text-[10px] border border-rose-200 shrink-0">Agotado</span>
+      </div>`;
   } else if (item.esGranel) {
     const defGranel = item.defGranel || 500;
     const minGranel = item.minGranel || 200;
     const maxGranel = item.maxGranel || 3000;
     const pasoGranel = item.pasoGranel || 100;
-    const labelPeso = defGranel >= 1000 ? `${(defGranel / 1000).toFixed(1)}kg` : `${defGranel}g`;
+    const labelPeso = defGranel >= 1000 ? `${(defGranel / 1000).toFixed(1)} kg` : `${defGranel} g`;
+    const minLabel = minGranel >= 1000 ? `${(minGranel / 1000).toFixed(1)}kg` : `${minGranel}g`;
+    const maxLabel = maxGranel >= 1000 ? `${(maxGranel / 1000).toFixed(1)}kg` : `${maxGranel}g`;
     const precioInicialGranel = ((parseFloat(item.precioBase) || 0) * defGranel) / 1000;
 
     bloqueControl = `
-      <div class="w-full space-y-1.5 pt-1">
-        <div class="flex justify-between items-center text-[10px] text-slate-600 font-bold px-0.5">
-          <span>Peso: <b id="label-gramos-${item.id}" class="text-[#0B1E36]">${labelPeso}</b></span>
-          <span id="precio-granel-${item.id}" class="text-[#D82D1C] font-extrabold">$${precioInicialGranel.toFixed(2)}</span>
+      <div class="flex items-center justify-between gap-2 mt-1.5">
+        <div class="flex flex-col gap-0.5 min-w-0">
+          <span id="precio-granel-${item.id}" class="text-[15px] font-extrabold text-slate-900 tabular-nums leading-none">$${precioInicialGranel.toFixed(2)}</span>
+          <span class="text-[10.5px] text-slate-500 font-medium tabular-nums leading-none">Peso: <b id="label-gramos-${item.id}" class="text-slate-800">${labelPeso}</b></span>
         </div>
-        <input type="range" id="slider-${item.id}" min="${minGranel}" max="${maxGranel}" step="${pasoGranel}" value="${defGranel}" oninput="actualizarSliderGranel('${item.id}')" onclick="event.stopPropagation()" class="w-full accent-[#D82D1C] h-1.5 bg-slate-200 rounded-lg cursor-pointer">
-        <button onclick="agregarGranelAlCarrito('${item.id}'); event.stopPropagation();" class="btn-tactil w-full bg-[#0B1E36] hover:bg-slate-800 text-white font-extrabold py-1.5 rounded-xl text-[10px] flex items-center justify-center gap-1 shadow-sm">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar
+        <button type="button" onclick="agregarGranelAlCarrito('${item.id}'); event.stopPropagation();" aria-label="Agregar ${item.nombre}" class="pf-add-circle bg-[#FF4B3A] hover:bg-[#D82D1C] text-white shadow-sm active:scale-95">
+          <span class="material-symbols-outlined text-[21px]">add</span>
         </button>
-      </div>
-    `;
+      </div>`;
+
+    granelExtra = `
+      <div class="mt-2 pt-2 border-t border-slate-100 flex items-center gap-2" onclick="event.stopPropagation()">
+        <span class="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0">${minLabel}</span>
+        <input type="range" id="slider-${item.id}" min="${minGranel}" max="${maxGranel}" step="${pasoGranel}" value="${defGranel}" oninput="actualizarSliderGranel('${item.id}')" class="flex-1 accent-[#FF4B3A] h-1.5 bg-slate-200 rounded-lg cursor-pointer">
+        <span class="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0">${maxLabel}</span>
+      </div>`;
   } else {
+    const btnHTML = cantEnCarrito > 0
+      ? `<div onclick="event.stopPropagation()" class="flex items-center bg-slate-900 text-white rounded-full p-1 gap-1 shadow-sm shrink-0">
+           <button type="button" onclick="cambiarCantCarrito('${item.id}', -1)" aria-label="Disminuir" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center font-bold text-sm active:scale-95">-</button>
+           <span class="text-[13px] font-extrabold min-w-[18px] text-center tabular-nums">${cantEnCarrito}</span>
+           <button type="button" onclick="agregarAlCarritoPorId('${item.id}', 1)" aria-label="Aumentar" class="w-8 h-8 rounded-full bg-[#FF4B3A] hover:bg-[#D82D1C] text-white flex items-center justify-center font-bold text-sm active:scale-95">+</button>
+         </div>`
+      : `<button type="button" onclick="agregarAlCarritoPorId('${item.id}'); event.stopPropagation();" aria-label="Agregar ${item.nombre}" class="pf-add-circle bg-[#FF4B3A] hover:bg-[#D82D1C] text-white shadow-sm active:scale-95">
+           <span class="material-symbols-outlined text-[21px]">add</span>
+         </button>`;
+
     bloqueControl = `
-      <div class="flex items-center justify-between w-full pt-1 gap-1">
-        ${precioMostrar}
-        <button onclick="agregarAlCarritoPorId('${item.id}'); event.stopPropagation();" class="btn-tactil bg-[#D82D1C] hover:bg-[#B82213] text-white font-extrabold px-3 py-1.5 rounded-xl text-[10px] flex items-center gap-1 shadow-sm shrink-0">
-          <i data-lucide="plus" class="w-3.5 h-3.5 stroke-[3]"></i> Pedir
-        </button>
-      </div>
-    `;
+      <div class="flex items-center justify-between gap-2 mt-1.5">
+        <div class="flex flex-col gap-0.5 min-w-0">${precioMostrar}</div>
+        ${btnHTML}
+      </div>`;
   }
 
+  const subDesc = item.desc || item.sub || 'Disponible para entrega Flash';
   const cardClases = estaAgotado ? 'opacity-70 grayscale-[25%]' : '';
 
   return `
-    <div class="item-producto cursor-pointer active:scale-[0.98] hover:border-[#FF4B3A]/40 transition-all select-none bg-white border border-[#EEF2F6] p-2.5 rounded-2xl flex flex-col justify-between relative group shadow-subtle-card hover:shadow-hover-card ${cardClases}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${item.sub || ''}" onclick="puyarProductoAgregar('${item.id}', event)">
-      ${badgeHTML}
-      <div class="w-full h-24 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1.5 relative mb-1.5 pointer-events-none">
-        <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
-      </div>
-      <div class="flex-1 flex flex-col justify-between pointer-events-none">
-        <h5 class="text-xs font-bold text-[#111827] leading-tight line-clamp-2 mb-1">${item.nombre}</h5>
-        <div class="pointer-events-auto">
-          ${bloqueControl}
+    <div class="item-producto pf-product-row cursor-pointer select-none rounded-2xl p-2.5 flex flex-col relative group ${cardClases}" data-nombre="${normalizarTexto(item.nombre)}" data-sub="${item.sub || ''}" onclick="puyarProductoAgregar('${item.id}', event)">
+      <div class="flex items-center gap-3">
+        <div class="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 shrink-0 pointer-events-none">
+          <img src="${item.imagen || 'img/logo.jfif'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.jfif';">
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col justify-between self-stretch py-0.5">
+          <div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${badgeHTML}
+            </div>
+            <h5 class="text-[14px] font-bold text-slate-900 leading-snug line-clamp-1 mt-0.5">${item.nombre}</h5>
+            <p class="text-[12px] text-slate-500 truncate mt-0.5">${subDesc}</p>
+          </div>
+          <div class="pointer-events-auto">
+            ${bloqueControl}
+          </div>
         </div>
       </div>
+      ${granelExtra}
     </div>
   `;
 }
@@ -3689,13 +3413,7 @@ function puyarProductoAgregar(id, event) {
   }
 }
 
-let _ultimoCambioSeccion = { sec: '', ts: 0 };
 function cambiarSeccion(seccion) {
-  const ahora = Date.now();
-  if (seccion === _ultimoCambioSeccion.sec && ahora - _ultimoCambioSeccion.ts < 350 && !tiendaAbiertaActualId) {
-    return;
-  }
-  _ultimoCambioSeccion = { sec: seccion, ts: ahora };
   seccionActual = seccion;
   tiendaAbiertaActualId = null;
   document.getElementById('menu-principal-servicios').classList.add('hidden');
@@ -3782,18 +3500,12 @@ function cambiarSeccion(seccion) {
   } else if (seccion === 'comida') {
     renderizarLocalesComerciales();
     categoriasRenderizadas.comida = true;
-  } else if (seccion === 'viveres') {
-    if (!categoriasRenderizadas.viveres || categoriasSucias.viveres) {
-      renderizarSeccionViveres();
-    } else {
-      sincronizarControlesViveresEnPantalla();
-    }
   } else if (!categoriasRenderizadas[seccion] && seccion !== 'transporte') {
-    renderizarCategoriaIndividual(seccion);
-  } else if (categoriasSucias[seccion]) {
     renderizarCategoriaIndividual(seccion);
   } else if (seccion === 'bebidas') {
     renderizarSeccionBebidas();
+  } else if (seccion === 'viveres') {
+    renderizarSeccionViveres();
   } else if (seccion === 'farmacia') {
     renderizarSeccionFarmacia();
   } else if (seccion === 'ferreteria') {
@@ -4477,7 +4189,7 @@ function renderizarResumenConfirmarViaje() {
       this.onerror = null;
       this.src = esCarro ? 'img/taxi icon.webp' : 'img/moto.webp';
     };
-    imgEl.src = esCarro ? 'img/viajes.webp' : 'img/moto.webp';
+    imgEl.src = esCarro ? 'img/transporte/viajes.jpg' : 'img/transporte/moto.jpg';
     imgEl.alt = esCarro ? 'Carro Pedido Flash' : 'Moto Pedido Flash';
   }
   if (etaEl) etaEl.textContent = esCarro ? 'Llega en 4 min' : 'Llega en 3 min';
@@ -5601,7 +5313,7 @@ function abrirProgramarPaso2() {
       this.onerror = null;
       this.src = esCarro ? 'img/taxi icon.webp' : 'img/moto.webp';
     };
-    imgEl.src = esCarro ? 'img/viajes.webp' : 'img/moto.webp';
+    imgEl.src = esCarro ? 'img/transporte/viajes.jpg' : 'img/transporte/moto.jpg';
     imgEl.alt = esCarro ? 'Carro Pedido Flash' : 'Moto Pedido Flash';
   }
   if (lblFH) lblFH.textContent = `${fechaCorta} • ${hora12}`;
@@ -6654,7 +6366,6 @@ function volverAlMenuPrincipal() {
   if (inp) inp.value = "";
   document.getElementById('contenedor-seccion-activa').classList.add('hidden');
   document.getElementById('menu-principal-servicios').classList.remove('hidden');
-  if (typeof desconectarObserverViveres === 'function') desconectarObserverViveres();
   document.querySelectorAll('.item-producto').forEach(card => card.style.display = "flex");
   actualizarNavActivo('inicio');
   document.querySelectorAll('.pill-filtro-home').forEach(btn => {
@@ -6801,7 +6512,7 @@ function procesarTextoDrawerInline() {
   guardarRespaldoCarrito();
 
   const modalFoto = document.getElementById('modal-foto-resultado');
-  document.getElementById('img-preview-foto').src = "img/logo.webp";
+  document.getElementById('img-preview-foto').src = "img/logo.jfif";
   document.getElementById('laser-scan-anim').style.display = 'none';
   document.getElementById('loader-foto-ia').classList.add('hidden');
   modalFoto.classList.remove('hidden');
@@ -6920,7 +6631,7 @@ function procesarTextoPegadoManual() {
   cerrarModalPegarLista();
 
   const modalFoto = document.getElementById('modal-foto-resultado');
-  document.getElementById('img-preview-foto').src = "img/logo.webp";
+  document.getElementById('img-preview-foto').src = "img/logo.jfif";
   document.getElementById('laser-scan-anim').style.display = 'none';
   document.getElementById('loader-foto-ia').classList.add('hidden');
   modalFoto.classList.remove('hidden');
@@ -7357,7 +7068,7 @@ function procesarTextoDesdeModalVoz() {
     const laser = document.getElementById('laser-scan-anim');
     const loader = document.getElementById('loader-foto-ia');
 
-    if (imgPrev) imgPrev.src = "img/logo.webp";
+    if (imgPrev) imgPrev.src = "img/logo.jfif";
     if (laser) laser.style.display = 'none';
     if (loader) loader.classList.add('hidden');
     if (modalFoto) modalFoto.classList.remove('hidden');
@@ -7422,7 +7133,7 @@ function agregarGranelAlCarrito(id) {
       nombre: `${item.nombre} (${etiqueta})`,
       precio: sub,
       cantidad: 1,
-      imagen: item.imagen || 'img/logo.webp',
+      imagen: item.imagen || 'img/logo.jfif',
       tiendaId: item.tiendaId || item.local
     };
   } else {
@@ -7464,7 +7175,7 @@ function agregarAlCarritoDirecto(id, nombre, precio, cantidad = 1, tiendaId = nu
       nombre: esConsultar ? `${nombre} (A consultar)` : nombre,
       precio: precioNum,
       cantidad,
-      imagen: (prodCatalogo && prodCatalogo.imagen) ? prodCatalogo.imagen : 'img/logo.webp',
+      imagen: (prodCatalogo && prodCatalogo.imagen) ? prodCatalogo.imagen : 'img/logo.jfif',
       esPersonalizado: esConsultar,
       tiendaId: tiendaId || null,
       tiendaNombre: tNom
@@ -7601,6 +7312,37 @@ function cambiarCantCarrito(id, delta) {
 
 
 
+function actualizarBarraCarritoUnificada() {
+  const barra = document.getElementById('pf-barra-carrito-unificada');
+  if (!barra) return;
+  const { total, cant } = calcularTotal();
+  const modalRastreo = document.getElementById('modal-rastreo-cliente');
+  const rastreoVisible = !!(modalRastreo && !modalRastreo.classList.contains('hidden'));
+  const navInf = document.getElementById('barra-inferior-cliente');
+  const navOculto = !!(navInf && navInf.classList.contains('hidden'));
+
+  const debeMostrar = cant > 0 && seccionActual !== 'transporte' && !rastreoVisible;
+  barra.classList.toggle('hidden', !debeMostrar);
+  if (!debeMostrar) return;
+
+  barra.classList.toggle('bottom-4', navOculto);
+  barra.classList.toggle('bottom-[82px]', !navOculto);
+
+  const countEl = document.getElementById('pf-cart-count');
+  const usdEl = document.getElementById('pf-cart-total-usd');
+  const bsEl = document.getElementById('pf-cart-total-bs');
+
+  if (countEl) countEl.innerText = cant;
+  if (usdEl) usdEl.innerText = total > 0 ? `$${total.toFixed(2)}` : 'Por consultar';
+  if (bsEl) {
+    if (total > 0 && tasaBCVActual > 0) {
+      bsEl.innerText = `Ref. Bs. ${(total * tasaBCVActual).toFixed(2).replace('.', ',')}`;
+    } else {
+      bsEl.innerText = '';
+    }
+  }
+}
+
 function actualizarTotales() {
   guardarRespaldoCarrito();
   const { total, cant } = calcularTotal();
@@ -7652,45 +7394,39 @@ function actualizarTotales() {
     }
   }
 
-  if (seccionActual === 'bebidas' && categoriasRenderizadas.bebidas) {
+  if (categoriasRenderizadas.bebidas) {
     renderizarSeccionBebidas();
   } else {
-    if (categoriasRenderizadas.bebidas) categoriasSucias.bebidas = true;
     actualizarBarraCarritoBebidas();
   }
 
-  if (seccionActual === 'viveres' && categoriasRenderizadas.viveres) {
-    sincronizarControlesViveresEnPantalla();
-    actualizarBarraCarritoViveres();
+  if (categoriasRenderizadas.viveres) {
+    renderizarSeccionViveres();
   } else {
     actualizarBarraCarritoViveres();
   }
 
-  if ((seccionActual === 'carnes' || seccionActual === 'charcuteria') && (categoriasRenderizadas.carnes || categoriasRenderizadas.charcuteria)) {
+  if (categoriasRenderizadas.carnes || categoriasRenderizadas.charcuteria) {
     renderizarSeccionCarnes();
   } else {
-    if (categoriasRenderizadas.carnes) categoriasSucias.carnes = true;
     actualizarBarraCarritoCarnes();
   }
 
-  if (seccionActual === 'farmacia' && categoriasRenderizadas.farmacia) {
+  if (categoriasRenderizadas.farmacia) {
     renderizarSeccionFarmacia();
   } else {
-    if (categoriasRenderizadas.farmacia) categoriasSucias.farmacia = true;
     actualizarBarraCarritoFarmacia();
   }
 
-  if (seccionActual === 'ferreteria' && categoriasRenderizadas.ferreteria) {
+  if (categoriasRenderizadas.ferreteria) {
     renderizarSeccionFerreteria();
   } else {
-    if (categoriasRenderizadas.ferreteria) categoriasSucias.ferreteria = true;
     actualizarBarraCarritoFerreteria();
   }
 
-  if (seccionActual === 'panaderia' && categoriasRenderizadas.panaderia) {
+  if (categoriasRenderizadas.panaderia) {
     renderizarSeccionPanaderia();
   } else {
-    if (categoriasRenderizadas.panaderia) categoriasSucias.panaderia = true;
     actualizarBarraCarritoPanaderia();
   }
 
@@ -7998,7 +7734,7 @@ function prepararPaso2Datos() {
         (item.productoId && mapaProductos[item.productoId]) ||
         mapaProductos[baseIdSinGramos] ||
         null;
-      const imgSrc = item.imagen || (prodRef && prodRef.imagen) || 'img/logo.webp';
+      const imgSrc = item.imagen || (prodRef && prodRef.imagen) || 'img/logo.jfif';
       const subTxt = item.tiendaNombre ? item.tiendaNombre : (item.esPersonalizado ? 'Bajo pedido' : 'Supermercado Flash');
       const unitTxt = item.esPersonalizado
         ? `<span class="text-xs font-bold text-[#0B1E36]">Variable</span>`
@@ -8006,7 +7742,7 @@ function prepararPaso2Datos() {
 
       listaResumen.innerHTML += `
         <div class="flex items-center gap-3 py-2 bg-slate-50/70 p-2.5 rounded-xl">
-          <img class="w-14 h-14 rounded-lg object-contain bg-white p-1 shrink-0 shadow-sm" src="${imgSrc}" alt="${item.nombre}" onerror="this.onerror=null; this.src='img/logo.webp';">
+          <img class="w-14 h-14 rounded-lg object-contain bg-white p-1 shrink-0 shadow-sm" src="${imgSrc}" alt="${item.nombre}" onerror="this.onerror=null; this.src='img/logo.jfif';">
           <div class="flex-1 min-w-0">
             <h2 class="text-xs sm:text-sm font-bold text-slate-900 truncate">${item.nombre}</h2>
             <span class="text-[11px] text-slate-400 font-medium block truncate">${subTxt}</span>
@@ -8655,68 +8391,39 @@ function reiniciarPuntosRuta() {
   mostrarToast("Puntos de ruta reiniciados", "Mapa", "info");
 }
 
-let _filtroGlobalTimer = null;
 function filtrarProductos() {
-  clearTimeout(_filtroGlobalTimer);
-  _filtroGlobalTimer = setTimeout(_ejecutarFiltroProductosGlobal, 160);
-}
-
-function _ejecutarFiltroProductosGlobal() {
-  const inp = document.getElementById('inputBusqueda');
-  const q = normalizarTexto(inp ? inp.value : '');
+  const q = normalizarTexto(document.getElementById('inputBusqueda').value);
   if (q === "") {
     volverAlMenuPrincipal();
     return;
   }
 
+  CATEGORIAS_CATALOGO.forEach(cat => {
+    if (!categoriasRenderizadas[cat]) renderizarCategoriaIndividual(cat);
+  });
+
   document.getElementById('menu-principal-servicios').classList.add('hidden');
   document.getElementById('contenedor-seccion-activa').classList.remove('hidden');
 
   document.querySelectorAll('.seccion-target').forEach(el => {
-    el.classList.add('hidden');
-    el.classList.remove('flex');
-  });
-
-  const renderMatch = (cat, gridId, secId, creadorFn, maxResultados = 40) => {
-    const lista = (productos[cat] || []).filter(item => {
-      if (item.eliminado) return false;
-      const n = item._nombreNorm || normalizarTexto(item.nombre);
-      return n.includes(q);
-    });
-    const sec = document.getElementById(secId);
-    const grid = document.getElementById(gridId);
-    if (!sec || !grid || lista.length === 0) return false;
-    grid.innerHTML = lista.slice(0, maxResultados).map(creadorFn).join('');
-    sec.classList.remove('hidden');
-    if (window.lucide) lucide.createIcons({ root: grid });
-    categoriasRenderizadas[cat] = true;
-    categoriasSucias[cat] = true; // al volver a la pestaña normal, restaurar lista completa paginada
-    return true;
-  };
-
-  renderMatch('viveres', 'grid-viveres', 'sec-viveres', crearTarjetaViveresHTML, 40);
-  renderMatch('bebidas', 'grid-bebidas', 'sec-bebidas', crearTarjetaBebidaHTML, 40);
-  renderMatch('farmacia', 'grid-farmacia', 'sec-farmacia', crearTarjetaFarmaciaHTML, 30);
-  renderMatch('ferreteria', 'grid-ferreteria', 'sec-ferreteria', crearTarjetaFerreteriaHTML, 30);
-  renderMatch('panaderia', 'grid-panaderia-panamericana', 'sec-panaderia', crearTarjetaPanaderiaHTML, 30);
-  renderMatch('verduras', 'grid-verduras', 'sec-verduras', crearTarjetaProductoHTML, 30);
-  renderMatch('limpieza', 'grid-limpieza', 'sec-limpieza', crearTarjetaProductoHTML, 40);
-
-  const carnesMix = [...(productos.carnes || []), ...(productos.charcuteria || [])].filter(item => {
-    if (item.eliminado) return false;
-    const n = item._nombreNorm || normalizarTexto(item.nombre);
-    return n.includes(q);
-  });
-  if (carnesMix.length > 0) {
-    const secC = document.getElementById('sec-carnes');
-    const gridC = document.getElementById('grid-carnes');
-    if (secC && gridC) {
-      gridC.innerHTML = carnesMix.slice(0, 40).map(crearTarjetaCarnesHTML).join('');
-      secC.classList.remove('hidden');
-      categoriasRenderizadas.carnes = true;
-      categoriasSucias.carnes = true;
+    if (el.id === 'sec-transporte' || el.id === 'sec-comida' || el.id === 'vista-local-comida') {
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+      return;
     }
-  }
+    let tieneCoincidencia = false;
+    el.querySelectorAll('.item-producto').forEach(card => {
+      const nombreCard = card.getAttribute('data-nombre') || '';
+      const coincide = nombreCard.includes(q);
+      card.style.display = coincide ? "flex" : "none";
+      if (coincide) tieneCoincidencia = true;
+    });
+    if (tieneCoincidencia) {
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
 }
 
 // ================= OBTENER UBICACIÓN GPS LIMPIA =================
@@ -9252,12 +8959,9 @@ function sincronizarCatalogoFlashDesdeFirebase() {
             itemExistente.badge = itemFB.badge;
             cambio = true;
           }
-          if (itemFB.imagen) {
-            const imgNorm = _normImgWebp(itemFB.imagen, 'img/logo.webp');
-            if (itemExistente.imagen !== imgNorm) {
-              itemExistente.imagen = imgNorm;
-              cambio = true;
-            }
+          if (itemFB.imagen && itemExistente.imagen !== itemFB.imagen) {
+            itemExistente.imagen = itemFB.imagen;
+            cambio = true;
           }
           if (itemFB.sub !== undefined && itemExistente.sub !== itemFB.sub) {
             itemExistente.sub = itemFB.sub;
@@ -9296,7 +9000,7 @@ function sincronizarCatalogoFlashDesdeFirebase() {
               categoria: cat,
               sub: itemFB.sub || '',
               badge: itemFB.badge || '',
-              imagen: itemFB.imagen || 'img/logo.webp',
+              imagen: itemFB.imagen || 'img/logo.jfif',
               esGranel: !!itemFB.esGranel,
               disponible: itemFB.disponible !== false
             };
@@ -9353,6 +9057,7 @@ function cerrarModalExitoYAbrirRastreo() {
 
 function abrirModalRastreoCliente() {
   document.getElementById('modal-rastreo-cliente').classList.remove('hidden');
+  actualizarBarraCarritoUnificada();
   setTimeout(() => {
     if (typeof L !== 'undefined') {
       if (!mapaRastreoClienteInstance) {
@@ -9387,6 +9092,7 @@ function abrirModalRastreoCliente() {
 
 function cerrarModalRastreoCliente() {
   document.getElementById('modal-rastreo-cliente').classList.add('hidden');
+  actualizarBarraCarritoUnificada();
 }
 
 let ultimoEstadoConocidoPedido = null;
@@ -9394,21 +9100,21 @@ let ultimoChoferNotificado = null;
 
 function actualizarStepperRastreoCliente(p) {
   const stepProgress = document.getElementById('rastreo-stepper-progress');
+  const s1Dot = document.getElementById('rastreo-step-1-dot');
+  const s1Tit = document.getElementById('rastreo-step-1-title');
   const s2Dot = document.getElementById('rastreo-step-2-dot');
   const s2Tit = document.getElementById('rastreo-step-2-title');
-  const s2Bdg = document.getElementById('rastreo-step-2-badge');
   const s2Sub = document.getElementById('rastreo-step-2-sub');
   const s3Dot = document.getElementById('rastreo-step-3-dot');
   const s3Tit = document.getElementById('rastreo-step-3-title');
-  const s3Sub = document.getElementById('rastreo-step-3-sub');
   const s4Dot = document.getElementById('rastreo-step-4-dot');
   const s4Tit = document.getElementById('rastreo-step-4-title');
   const s4Dir = document.getElementById('rastreo-step-4-dir');
   const s4Pago = document.getElementById('rastreo-step-4-pago');
 
-  const clsDoneDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-sm";
-  const clsActDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-[#D82D1C] text-white flex items-center justify-center shadow-sm";
-  const clsIdleDot = "absolute -left-7 top-0 w-6 h-6 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center";
+  const clsDoneDot = "w-6 h-6 rounded-full bg-[#FF4B3A] text-white flex items-center justify-center shadow-xs";
+  const clsActDot = "w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-xs ring-2 ring-[#FF4B3A]/30";
+  const clsIdleDot = "w-6 h-6 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center";
 
   if (s4Dir) s4Dir.innerText = p.direccion || 'Tu dirección en Nirgua';
   if (s4Pago) {
@@ -9419,47 +9125,47 @@ function actualizarStepperRastreoCliente(p) {
   const choferNom = (p.chofer && p.chofer !== 'Sin Asignar') ? p.chofer : 'Tu repartidor';
   const tiendaNom = p.tiendaPublicaCliente || p.tiendaNombre || 'Comercio Flash';
 
+  if (s1Dot) { s1Dot.className = clsDoneDot; s1Dot.innerHTML = '<span class="material-symbols-outlined text-[13px] font-bold">check</span>'; }
+  if (s1Tit) { s1Tit.className = 'text-[11px] font-bold text-slate-900 leading-tight'; s1Tit.innerText = 'Confirmado'; }
+
   if (p.estado === 'pendiente') {
-    if (stepProgress) stepProgress.style.height = '42px';
-    if (s2Dot) { s2Dot.className = clsActDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">inventory_2</span>'; }
-    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#D82D1C]'; s2Tit.innerText = 'Asignando Repartidor'; }
-    if (s2Bdg) { s2Bdg.classList.remove('hidden'); s2Bdg.innerText = 'Ahora'; }
-    if (s2Sub) s2Sub.innerText = `${tiendaNom} preparando solicitud y alertando choferes.`;
-    if (s3Dot) s3Dot.className = clsIdleDot;
-    if (s3Tit) s3Tit.className = 'text-xs font-semibold text-slate-500';
-    if (s3Sub) s3Sub.innerText = 'El conductor se dirigirá hacia tu dirección.';
-    if (s4Dot) s4Dot.className = clsIdleDot;
-    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-500';
+    if (stepProgress) stepProgress.style.width = '14%';
+    if (s2Dot) { s2Dot.className = clsActDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-[13px]">inventory_2</span>'; }
+    if (s2Tit) { s2Tit.className = 'text-[11px] font-bold text-slate-900 leading-tight'; s2Tit.innerText = 'Preparando'; }
+    if (s2Sub) s2Sub.innerText = `${tiendaNom} preparando tu pedido y asignando repartidor.`;
+    if (s3Dot) { s3Dot.className = clsIdleDot; s3Dot.innerHTML = '<span class="material-symbols-outlined text-[13px]">two_wheeler</span>'; }
+    if (s3Tit) { s3Tit.className = 'text-[11px] font-medium text-slate-400 leading-tight'; s3Tit.innerText = 'En camino'; }
+    if (s4Dot) { s4Dot.className = clsIdleDot; s4Dot.innerHTML = '<span class="material-symbols-outlined text-[13px]">pin_drop</span>'; }
+    if (s4Tit) { s4Tit.className = 'text-[11px] font-medium text-slate-400 leading-tight'; s4Tit.innerText = 'Entregado'; }
   } else if (p.estado === 'aceptado' || p.estado === 'en_local') {
-    if (stepProgress) stepProgress.style.height = '82px';
-    if (s2Dot) { s2Dot.className = clsActDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">inventory_2</span>'; }
-    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#D82D1C]'; s2Tit.innerText = p.estado === 'en_local' ? 'Chofer en el Comercio' : 'Preparando tu pedido'; }
-    if (s2Bdg) { s2Bdg.classList.remove('hidden'); s2Bdg.innerText = 'Ahora'; }
-    if (s2Sub) s2Sub.innerText = `${choferNom} verificando y retirando tus productos en ${tiendaNom}.`;
-    if (s3Dot) s3Dot.className = clsIdleDot;
-    if (s3Tit) s3Tit.className = 'text-xs font-semibold text-slate-500';
-    if (s3Sub) s3Sub.innerText = `${choferNom} se dirigirá hacia tu dirección.`;
-    if (s4Dot) s4Dot.className = clsIdleDot;
-    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-500';
+    if (stepProgress) stepProgress.style.width = '38%';
+    if (s2Dot) { s2Dot.className = clsActDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-[13px]">inventory_2</span>'; }
+    if (s2Tit) { s2Tit.className = 'text-[11px] font-bold text-slate-900 leading-tight'; s2Tit.innerText = 'Preparando'; }
+    if (s2Sub) s2Sub.innerText = p.estado === 'en_local'
+      ? `${choferNom} ya está retirando tu pedido en ${tiendaNom}.`
+      : `${choferNom} va hacia ${tiendaNom} para retirar tus productos.`;
+    if (s3Dot) { s3Dot.className = clsIdleDot; s3Dot.innerHTML = '<span class="material-symbols-outlined text-[13px]">two_wheeler</span>'; }
+    if (s3Tit) { s3Tit.className = 'text-[11px] font-medium text-slate-400 leading-tight'; s3Tit.innerText = 'En camino'; }
+    if (s4Dot) { s4Dot.className = clsIdleDot; s4Dot.innerHTML = '<span class="material-symbols-outlined text-[13px]">pin_drop</span>'; }
+    if (s4Tit) { s4Tit.className = 'text-[11px] font-medium text-slate-400 leading-tight'; s4Tit.innerText = 'Entregado'; }
   } else if (p.estado === 'en_camino') {
-    if (stepProgress) stepProgress.style.height = '136px';
-    if (s2Dot) { s2Dot.className = clsDoneDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
-    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#111827]'; s2Tit.innerText = 'Retirado del Comercio'; }
-    if (s2Bdg) s2Bdg.classList.add('hidden');
-    if (s3Dot) s3Dot.className = clsActDot;
-    if (s3Tit) s3Tit.className = 'text-xs font-bold text-[#D82D1C]';
-    if (s3Sub) s3Sub.innerText = `${choferNom} va en camino hacia tu ubicación.`;
-    if (s4Dot) s4Dot.className = clsIdleDot;
-    if (s4Tit) s4Tit.className = 'text-xs font-semibold text-slate-500';
+    if (stepProgress) stepProgress.style.width = '72%';
+    if (s2Dot) { s2Dot.className = clsDoneDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-[13px] font-bold">check</span>'; }
+    if (s2Tit) { s2Tit.className = 'text-[11px] font-bold text-slate-900 leading-tight'; s2Tit.innerText = 'Preparando'; }
+    if (s2Sub) s2Sub.innerText = `${choferNom} va en camino hacia tu dirección.`;
+    if (s3Dot) { s3Dot.className = clsActDot; s3Dot.innerHTML = '<span class="material-symbols-outlined text-[13px]">two_wheeler</span>'; }
+    if (s3Tit) { s3Tit.className = 'text-[11px] font-bold text-[#D82D1C] leading-tight'; s3Tit.innerText = 'En camino'; }
+    if (s4Dot) { s4Dot.className = clsIdleDot; s4Dot.innerHTML = '<span class="material-symbols-outlined text-[13px]">pin_drop</span>'; }
+    if (s4Tit) { s4Tit.className = 'text-[11px] font-medium text-slate-400 leading-tight'; s4Tit.innerText = 'Entregado'; }
   } else if (p.estado === 'entregado') {
-    if (stepProgress) stepProgress.style.height = '185px';
-    if (s2Dot) { s2Dot.className = clsDoneDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
-    if (s2Tit) { s2Tit.className = 'text-xs font-bold text-[#111827]'; s2Tit.innerText = 'Retirado del Comercio'; }
-    if (s2Bdg) s2Bdg.classList.add('hidden');
-    if (s3Dot) { s3Dot.className = clsDoneDot; s3Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
-    if (s3Tit) s3Tit.className = 'text-xs font-bold text-[#111827]';
-    if (s4Dot) { s4Dot.className = clsDoneDot; s4Dot.innerHTML = '<span class="material-symbols-outlined text-sm font-bold">check</span>'; }
-    if (s4Tit) { s4Tit.className = 'text-xs font-bold text-emerald-700'; s4Tit.innerText = '¡Entregado con éxito!'; }
+    if (stepProgress) stepProgress.style.width = '100%';
+    if (s2Dot) { s2Dot.className = clsDoneDot; s2Dot.innerHTML = '<span class="material-symbols-outlined text-[13px] font-bold">check</span>'; }
+    if (s2Tit) { s2Tit.className = 'text-[11px] font-bold text-slate-900 leading-tight'; s2Tit.innerText = 'Preparando'; }
+    if (s2Sub) s2Sub.innerText = 'Pedido entregado en tu dirección. ¡Gracias por elegir Pedidos Flash!';
+    if (s3Dot) { s3Dot.className = clsDoneDot; s3Dot.innerHTML = '<span class="material-symbols-outlined text-[13px] font-bold">check</span>'; }
+    if (s3Tit) { s3Tit.className = 'text-[11px] font-bold text-slate-900 leading-tight'; s3Tit.innerText = 'En camino'; }
+    if (s4Dot) { s4Dot.className = clsDoneDot; s4Dot.innerHTML = '<span class="material-symbols-outlined text-[13px] font-bold">check</span>'; }
+    if (s4Tit) { s4Tit.className = 'text-[11px] font-bold text-[#D82D1C] leading-tight'; s4Tit.innerText = 'Entregado'; }
   }
 
   // Resumen expandible del pedido
@@ -9468,8 +9174,8 @@ function actualizarStepperRastreoCliente(p) {
   const itemsListEl = document.getElementById('itemsList');
   const itemsArr = Array.isArray(p.items) ? p.items : [];
   const totalNum = parseFloat(p.total || 0);
-  if (resTit) resTit.innerText = `Resumen de la Compra (${itemsArr.length || 1} ${itemsArr.length === 1 ? 'artículo' : 'artículos'})`;
-  if (resTot) resTot.innerText = `Total a Pagar al Recibir: $${totalNum.toFixed(2)}`;
+  if (resTit) resTit.innerText = `Detalles del pedido (${itemsArr.length || 1} ${itemsArr.length === 1 ? 'artículo' : 'artículos'})`;
+  if (resTot) resTot.innerText = `Total al recibir: $${totalNum.toFixed(2)}`;
 
   if (itemsListEl) {
     let htmlItems = itemsArr.map(it => {
@@ -9477,34 +9183,34 @@ function actualizarStepperRastreoCliente(p) {
       return `
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0">${it.cantidad || 1}x</span>
+            <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-800 font-bold text-[10px] flex items-center justify-center shrink-0 tabular-nums">${it.cantidad || 1}x</span>
             <span class="truncate">${it.nombre}</span>
           </div>
-          <span class="font-bold text-[#0B1E36] shrink-0">${it.esPersonalizado ? 'Variable' : `$${subItem}`}</span>
+          <span class="font-bold text-slate-900 shrink-0 tabular-nums">${it.esPersonalizado ? 'Variable' : `$${subItem}`}</span>
         </div>`;
     }).join('');
 
     if (p.tipoServicio !== 'transporte') {
       const delCost = p.deliveryGratis ? 'GRATIS ($0.00)' : `$${parseFloat(p.costoDelivery ?? 1).toFixed(2)}`;
       htmlItems += `
-        <div class="flex items-center justify-between text-slate-500 pt-1">
+        <div class="flex items-center justify-between text-slate-600 pt-1">
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-sm text-[#FF4B3A]">electric_moped</span>
             <span>Envío Flash Nirgua</span>
           </div>
-          <span class="font-bold text-[#0B1E36]">${delCost}</span>
+          <span class="font-bold text-slate-900 tabular-nums">${delCost}</span>
         </div>`;
     }
 
     htmlItems += `
-      <div class="mt-2 pt-2.5 bg-[#F8F9FD] rounded-2xl p-2.5 flex items-center justify-between text-[11px]">
+      <div class="mt-2 pt-2.5 bg-slate-100/80 rounded-2xl p-2.5 flex items-center justify-between text-[11px]">
         <div>
-          <span class="text-slate-400 block">Método</span>
-          <span class="font-bold text-[#0B1E36]">${p.metodoPago || 'Pago al recibir'}</span>
+          <span class="text-slate-500 block">Método</span>
+          <span class="font-bold text-slate-900">${p.metodoPago || 'Pago al recibir'}</span>
         </div>
         <div class="text-right">
-          <span class="text-slate-400 block">Total</span>
-          <span class="font-extrabold text-emerald-600">$${totalNum.toFixed(2)}</span>
+          <span class="text-slate-500 block">Total</span>
+          <span class="font-extrabold text-[#D82D1C] tabular-nums">$${totalNum.toFixed(2)}</span>
         </div>
       </div>`;
 
@@ -9527,23 +9233,22 @@ function actualizarVistaRastreoCliente(p) {
 
   const puedeCancelar = (p.estado === 'pendiente' || p.estado === 'aceptado' || p.estado === 'en_local' || p.estado === 'en_camino');
   if (cajaCancelar) {
-    if (puedeCancelar) cajaCancelar.classList.remove('hidden');
-    else cajaCancelar.classList.add('hidden');
+    cajaCancelar.classList.toggle('hidden', !puedeCancelar);
   }
 
   if (p.estado === 'pendiente') {
     if (badgeEst) {
-      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100/80 px-2.5 py-0.5 rounded-full";
+      badgeEst.className = "inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full";
       badgeEst.innerText = "Buscando Chofer...";
     }
     if (txtEst) txtEst.innerText = "Tu orden fue enviada. En breve un chofer autorizado la tomará.";
     if (cajaChofer) cajaChofer.classList.add('hidden');
   } else if (p.estado === 'aceptado') {
     if (badgeEst) {
-      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-blue-800 bg-blue-100/80 px-2.5 py-0.5 rounded-full";
-      badgeEst.innerText = "Chofer Asignado (En Tienda)";
+      badgeEst.className = "inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#D82D1C] bg-[#FF4B3A]/10 px-2.5 py-0.5 rounded-full";
+      badgeEst.innerText = "Chofer Asignado";
     }
-    if (txtEst) txtEst.innerText = `${p.chofer || 'El chofer'} está en el comercio verificando los productos.`;
+    if (txtEst) txtEst.innerText = `${p.chofer || 'El chofer'} está en camino al comercio para verificar tus productos.`;
     if (cajaChofer) cajaChofer.classList.remove('hidden');
 
     if (p.chofer && p.chofer !== 'Sin Asignar' && (estadoAnterior === 'pendiente' || ultimoChoferNotificado !== p.chofer)) {
@@ -9552,8 +9257,8 @@ function actualizarVistaRastreoCliente(p) {
     }
   } else if (p.estado === 'en_local') {
     if (badgeEst) {
-      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-purple-800 bg-purple-100/80 px-2.5 py-0.5 rounded-full";
-      badgeEst.innerText = "Chofer en el Comercio";
+      badgeEst.className = "inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-900 bg-slate-200 px-2.5 py-0.5 rounded-full";
+      badgeEst.innerText = "En el Comercio";
     }
     if (txtEst) txtEst.innerText = `${p.chofer || 'El chofer'} ya llegó a ${p.tiendaNombre || 'la tienda'} y está retirando tus artículos.`;
     if (cajaChofer) cajaChofer.classList.remove('hidden');
@@ -9564,8 +9269,8 @@ function actualizarVistaRastreoCliente(p) {
     }
   } else if (p.estado === 'en_camino') {
     if (badgeEst) {
-      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100/80 px-2.5 py-0.5 rounded-full animate-pulse";
-      badgeEst.innerText = "¡Tu pedido va en camino!";
+      badgeEst.className = "inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white bg-[#FF4B3A] px-2.5 py-0.5 rounded-full";
+      badgeEst.innerText = "En camino";
     }
     if (txtEst) txtEst.innerText = `${p.chofer || 'El chofer'} ya salió hacia tu destino.`;
     if (cajaChofer) cajaChofer.classList.remove('hidden');
@@ -9577,10 +9282,10 @@ function actualizarVistaRastreoCliente(p) {
     }
   } else if (p.estado === 'entregado') {
     if (badgeEst) {
-      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-white bg-emerald-500 px-2.5 py-0.5 rounded-full";
-      badgeEst.innerText = "¡Entregado con Éxito!";
+      badgeEst.className = "inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white bg-slate-900 px-2.5 py-0.5 rounded-full";
+      badgeEst.innerText = "Entregado";
     }
-    if (txtEst) txtEst.innerText = `¡Gracias por tu compra en Pedidos Flash Nirgua! ⭐`;
+    if (txtEst) txtEst.innerText = `¡Gracias por tu compra en Pedidos Flash Nirgua!`;
 
     const dotP = document.getElementById('nav-pulse-dot');
     const dotS = document.getElementById('nav-static-dot');
@@ -9592,8 +9297,8 @@ function actualizarVistaRastreoCliente(p) {
     }
   } else if (p.estado === 'cancelado') {
     if (badgeEst) {
-      badgeEst.className = "inline-block text-[10.5px] font-bold uppercase tracking-wider text-rose-700 bg-rose-100/80 px-2.5 py-0.5 rounded-full";
-      badgeEst.innerText = "Pedido Cancelado ✖";
+      badgeEst.className = "inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full";
+      badgeEst.innerText = "Pedido Cancelado";
     }
     if (txtEst) txtEst.innerText = p.motivoCancelacion ? `Motivo: ${p.motivoCancelacion}` : "Este pedido fue cancelado.";
     if (cajaChofer) cajaChofer.classList.add('hidden');
@@ -9614,7 +9319,9 @@ function actualizarVistaRastreoCliente(p) {
     const nomCh = document.getElementById('rastreo-nombre-chofer');
     if (nomCh) nomCh.innerText = p.chofer;
     const vehCh = document.getElementById('rastreo-vehiculo-chofer');
-    if (vehCh) vehCh.innerText = p.vehiculoRequerido || 'Repartidor';
+    if (vehCh) vehCh.innerText = p.vehiculoRequerido || 'Repartidor verificado';
+    const ratCh = document.getElementById('rastreo-rating-chofer');
+    if (ratCh) ratCh.innerText = p.choferRating || '4.9';
     if (p.choferTelefono) {
       const btnLlamar = document.getElementById('rastreo-btn-llamar-chofer');
       if (btnLlamar) btnLlamar.href = `tel:${p.choferTelefono}`;

@@ -859,6 +859,78 @@ input[type="number"]::-webkit-outer-spin-button {
 #checkout-btn-total,
 #txt-precio-btn-viaje,
 #barra-mapa-monto,
+#pf-cart-count,
+#pf-cart-total-usd,
+#pf-cart-total-bs,
+#rastreo-eta-val,
+#rastreo-resumen-total,
+.pf-product-row span,
 .item-producto span {
   font-variant-numeric: tabular-nums;
+}
+
+/* ================= PÍLDORA UNIFICADA DE CARRITO ================= */
+.pf-cart-pill {
+  transition: opacity 0.24s var(--ease-human), transform 0.28s var(--ease-human);
+}
+
+.pf-cart-pill:not(.hidden) {
+  animation: pfCartPillIn 0.28s var(--ease-human) both;
+}
+
+@keyframes pfCartPillIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* ================= FILAS DE PRODUCTO Y BOTÓN CIRCULAR + ================= */
+.pf-product-row {
+  background-color: #FFFFFF;
+  border: 1px solid #E8EDF5;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+  transition: border-color 0.2s ease, box-shadow 0.22s var(--ease-human), transform 0.14s var(--ease-human);
+}
+
+.pf-product-row:hover {
+  border-color: rgba(255, 75, 58, 0.32);
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.12);
+}
+
+.pf-add-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.14s var(--spring-snap), background-color 0.18s ease, box-shadow 0.2s ease;
+}
+
+.pf-add-circle:active {
+  transform: scale(0.92);
+}
+
+/* ================= TARJETA DE RASTREO (#pf-rastreo-card) ================= */
+#pf-rastreo-card #rastreo-stepper-progress {
+  transition: width 0.55s var(--ease-human);
+}
+
+#pf-rastreo-card #itemsList {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-cart-pill:not(.hidden) {
+    animation: none !important;
+  }
+  #pf-rastreo-card #rastreo-stepper-progress {
+    transition-duration: 0.01ms !important;
+  }
 }
