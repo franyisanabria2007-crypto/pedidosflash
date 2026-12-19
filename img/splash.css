@@ -1,0 +1,365 @@
+/* ==========================================================================
+   PEDIDOS FLASH NIRGUA — SPLASH SCREEN EDITORIAL (RITMO PAUSADO ESTILO RIDERY)
+   Hoja de estilos 100% aislada (no interfiere con style.css ni app.js)
+   ========================================================================== */
+
+:root {
+  --pfs-navy: #0B1B3D;
+  --pfs-navy-deep: #071229;
+  --pfs-coral: #FF4B3A;
+  --pfs-mint: #36D1A6;
+  --pfs-white: #FFFFFF;
+  --pfs-ink-muted: #3D4E6E;
+
+  /* Curvas pausadas y fluidas estilo app nativa premium */
+  --pfs-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --pfs-ease-curtain: cubic-bezier(0.65, 0, 0.25, 1);
+  --pfs-ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Ángulo del rayo de logo.webp (~22.6° respecto a la vertical) */
+  --pfs-bolt-angle: 22.6deg;
+}
+
+.pf-splash {
+  position: absolute;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  background-color: transparent;
+  pointer-events: auto;
+  touch-action: none;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pf-splash.is-exiting {
+  pointer-events: none;
+}
+
+/* Tres capas paralelas que forman la apertura y cortina diagonal */
+.pf-splash__layer {
+  position: absolute;
+  inset: 0;
+  will-change: clip-path;
+  clip-path: polygon(-2% 0%, 138% 0%, 102% 100%, -38% 100%);
+}
+
+/* Capa 1 (fondo base): azul marino profundo estilo Ridery */
+.pf-splash__layer--navy {
+  z-index: 1;
+  background: linear-gradient(158deg, var(--pfs-navy-deep) 0%, var(--pfs-navy) 100%);
+}
+
+/* Capa 2 (filo de acento): destello coral que acompaña el corte */
+.pf-splash__layer--coral {
+  z-index: 2;
+  background-color: var(--pfs-coral);
+  clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
+  animation: pfsStageOpen 0.72s var(--pfs-ease-curtain) 0.14s forwards;
+}
+
+/* Capa 3 (escenario principal): blanco puro que funde logo.webp sin bordes */
+.pf-splash__layer--stage {
+  z-index: 3;
+  background-color: var(--pfs-white);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(env(safe-area-inset-top, 0px), 24px)
+    max(env(safe-area-inset-right, 0px), 24px)
+    max(env(safe-area-inset-bottom, 0px), 28px)
+    max(env(safe-area-inset-left, 0px), 24px);
+  clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
+  animation: pfsStageOpen 0.78s var(--pfs-ease-curtain) 0.24s forwards;
+}
+
+/* Bloque central del logo (balance óptico ligeramente elevado) */
+.pf-splash__brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 340px;
+  transform: translateY(-2.5vh);
+  transition: transform 0.62s var(--pfs-ease-curtain), opacity 0.42s ease;
+}
+
+.pf-splash.is-exiting .pf-splash__brand {
+  opacity: 0;
+  transform: translateY(calc(-2.5vh - 14px)) scale(1.045);
+}
+
+/* Revelación pausada y elegante del logo sincronizada al eje del rayo (22.6°) */
+.pf-splash__logo-mask {
+  position: relative;
+  width: clamp(238px, 74vw, 316px);
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
+  transform: scale(0.92);
+  opacity: 0;
+  animation:
+    pfsLogoReveal 1.05s var(--pfs-ease-out) 0.56s forwards,
+    pfsLogoBreathe 2.8s var(--pfs-ease-soft) 1.65s infinite;
+  will-change: clip-path, transform, opacity;
+}
+
+/* Imagen oficial logo.webp fundida orgánicamente sobre blanco */
+.pf-splash__logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  image-rendering: -webkit-optimize-contrast;
+  pointer-events: none;
+}
+
+/* Barrido lento de luz (destello satinado sobre el rayo y tipografía) */
+.pf-splash__sheen {
+  position: absolute;
+  inset: -28% -45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0) 34%,
+    rgba(255, 255, 255, 0.72) 48%,
+    rgba(255, 75, 58, 0.14) 53%,
+    rgba(255, 255, 255, 0) 68%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-115%, 0, 0) rotate(var(--pfs-bolt-angle));
+  opacity: 0;
+  animation: pfsFlashSheen 1.2s var(--pfs-ease-soft) 1.48s forwards;
+  will-change: transform, opacity;
+}
+
+/* Colofón minimalista anclado al pie */
+.pf-splash__footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(env(safe-area-inset-bottom, 0px), 28px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 0 28px;
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  animation: pfsFooterIn 0.8s var(--pfs-ease-out) 0.92s forwards;
+  transition: opacity 0.34s ease, transform 0.45s var(--pfs-ease-curtain);
+}
+
+.pf-splash.is-exiting .pf-splash__footer {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
+}
+
+.pf-splash__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pfs-ink-muted);
+  line-height: 1;
+}
+
+.pf-splash__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--pfs-mint);
+  flex-shrink: 0;
+  animation: pfsDotPulse 1.9s var(--pfs-ease-soft) 1.0s infinite;
+}
+
+/* Micro-barra de progreso de 2px (GPU pure scaleX) */
+.pf-splash__track {
+  position: relative;
+  width: min(156px, 46vw);
+  height: 2px;
+  background-color: rgba(11, 27, 61, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.pf-splash__bar {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform-origin: left center;
+  transform: scaleX(0.06);
+  background: linear-gradient(
+    90deg,
+    var(--pfs-navy) 0%,
+    var(--pfs-navy) 52%,
+    var(--pfs-coral) 86%,
+    var(--pfs-mint) 100%
+  );
+  transition: transform 0.68s var(--pfs-ease-out);
+  will-change: transform;
+}
+
+/* Secuencia de salida pausada: cortina diagonal en 3 tiempos (blanco -> coral -> marino -> app) */
+.pf-splash.is-exiting .pf-splash__layer--stage {
+  animation: pfsCurtainOut 0.66s var(--pfs-ease-curtain) 0ms forwards;
+}
+
+.pf-splash.is-exiting .pf-splash__layer--coral {
+  animation: pfsCurtainOut 0.7s var(--pfs-ease-curtain) 95ms forwards;
+}
+
+.pf-splash.is-exiting .pf-splash__layer--navy {
+  animation: pfsCurtainOut 0.76s var(--pfs-ease-curtain) 195ms forwards;
+}
+
+/* Keyframes */
+@keyframes pfsStageOpen {
+  0% {
+    clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
+  }
+  100% {
+    clip-path: polygon(-2% 0%, 138% 0%, 102% 100%, -38% 100%);
+  }
+}
+
+@keyframes pfsLogoReveal {
+  0% {
+    opacity: 0.15;
+    transform: scale(0.92);
+    clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    clip-path: polygon(-42% 0%, 142% 0%, 100% 100%, -84% 100%);
+  }
+}
+
+@keyframes pfsLogoBreathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.018);
+  }
+}
+
+@keyframes pfsFlashSheen {
+  0% {
+    opacity: 0;
+    transform: translate3d(-115%, 0, 0) rotate(var(--pfs-bolt-angle));
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(125%, 0, 0) rotate(var(--pfs-bolt-angle));
+  }
+}
+
+@keyframes pfsFooterIn {
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pfsDotPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.76);
+  }
+}
+
+@keyframes pfsCurtainOut {
+  0% {
+    clip-path: polygon(-2% 0%, 138% 0%, 102% 100%, -38% 100%);
+  }
+  100% {
+    clip-path: polygon(138% 0%, 138% 0%, 102% 100%, 102% 100%);
+  }
+}
+
+/* Ajustes para pantallas muy cortas en horizontal o teléfonos compactos */
+@media (max-height: 600px) {
+  .pf-splash__brand {
+    transform: translateY(-4vh);
+  }
+  .pf-splash__logo-mask {
+    width: clamp(190px, 44vh, 250px);
+  }
+  .pf-splash__footer {
+    bottom: max(env(safe-area-inset-bottom, 0px), 16px);
+    gap: 10px;
+  }
+}
+
+/* Accesibilidad: movimiento reducido con transición limpia de opacidad */
+@media (prefers-reduced-motion: reduce) {
+  .pf-splash {
+    transition: opacity 0.35s ease;
+  }
+
+  .pf-splash__layer--navy,
+  .pf-splash__layer--coral,
+  .pf-splash__sheen {
+    display: none !important;
+  }
+
+  .pf-splash__layer--stage {
+    clip-path: none !important;
+    animation: none !important;
+  }
+
+  .pf-splash__logo-mask {
+    animation: none !important;
+    clip-path: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .pf-splash__footer {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .pf-splash__dot {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .pf-splash__bar {
+    transition: transform 0.25s linear;
+  }
+
+  .pf-splash.is-exiting {
+    opacity: 0;
+  }
+
+  .pf-splash.is-exiting .pf-splash__brand,
+  .pf-splash.is-exiting .pf-splash__footer {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

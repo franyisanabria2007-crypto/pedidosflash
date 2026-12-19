@@ -1,0 +1,936 @@
+/* ==========================================================================
+   PEDIDOS FLASH NIRGUA — SISTEMA VISUAL "VIBRANT SPEED" + TÁCTIL
+   ========================================================================== */
+
+:root {
+  --bg-canvas: #F8F9FD;
+  --bg-card: #FFFFFF;
+  --bg-field: #F0F3F9;
+  --brand-navy: #0B1E36;
+  --brand-navy-deep: #0B1B3D;
+  --brand-coral: #FF4B3A;
+  --brand-coral-hover: #E53E2F;
+  --brand-coral-aa: #D82D1C;
+  --brand-coral-aa-hover: #B82213;
+  --flash-cyan: #00f2fe;
+  --flash-magenta: #ff007a;
+  --flash-emerald: #00e676;
+  --flash-amber: #ffb800;
+
+  --spring-snap: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-human: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  background-color: #030712;
+  color: #F8FAFC;
+  caret-color: #D82D1C;
+  touch-action: manipulation;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #D82D1C;
+  outline-offset: 2px;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.safe-top {
+  padding-top: max(env(safe-area-inset-top, 0px), 8px);
+}
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+}
+
+/* ==========================================================================
+   ANIMACIONES Y MICRO-INTERACCIONES
+   ========================================================================== */
+
+@keyframes sheetSlideUp {
+  0% {
+    transform: translateY(28px) scale(0.97);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+.anim-modal {
+  animation: sheetSlideUp 0.28s var(--ease-human) forwards;
+}
+
+@keyframes sheenSweep {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(280%) skewX(-20deg);
+  }
+}
+
+@keyframes boltKinetic {
+  0%, 100% {
+    transform: scale(1) translateY(0);
+    filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.6));
+  }
+  50% {
+    transform: scale(1.12) translateY(-1px);
+    filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.95));
+  }
+}
+
+@keyframes scannerSweep {
+  0% {
+    top: 6%;
+    opacity: 0.85;
+  }
+  50% {
+    top: 92%;
+    opacity: 1;
+    filter: drop-shadow(0 0 12px var(--flash-cyan));
+  }
+  100% {
+    top: 6%;
+    opacity: 0.85;
+  }
+}
+
+.laser-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--flash-cyan), #ffffff, var(--flash-cyan), transparent);
+  box-shadow: 0 0 14px var(--flash-cyan);
+  animation: scannerSweep 2s var(--ease-human) infinite;
+  z-index: 10;
+}
+
+.ia-activo {
+  animation: boltKinetic 1.5s var(--ease-human) infinite;
+}
+
+/* ==========================================================================
+   BOTONES TÁCTILES
+   ========================================================================== */
+
+.btn-tactil {
+  position: relative;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.16s var(--spring-snap),
+              box-shadow 0.2s var(--ease-human),
+              filter 0.18s ease,
+              background-color 0.2s ease;
+  will-change: transform;
+}
+
+.btn-tactil:active {
+  transform: scale(0.96) !important;
+  filter: brightness(0.95);
+}
+
+/* Botones CTA principales para Auth / Transporte / Checkout */
+.btn-login,
+.btn-medio-lleno,
+.btn-liquid-emerald {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  user-select: none;
+  text-align: center;
+  text-decoration: none;
+  transition: transform 0.18s var(--spring-snap),
+              box-shadow 0.22s var(--ease-human),
+              filter 0.18s ease;
+}
+
+.btn-login {
+  width: 100%;
+  padding: 13px 20px;
+  font-size: 13.5px;
+  background: linear-gradient(135deg, #D82D1C 0%, #B82213 100%);
+  box-shadow: 0 10px 24px -4px rgba(11, 27, 61, 0.25);
+}
+
+.btn-medio-lleno {
+  background: linear-gradient(135deg, #D82D1C 0%, #B82213 100%);
+  box-shadow: 0 8px 20px -4px rgba(11, 27, 61, 0.22);
+}
+
+.btn-liquid-emerald {
+  background: linear-gradient(135deg, #059669 0%, #10b981 60%, #0d9488 100%);
+  color: #ffffff !important;
+  box-shadow: 0 8px 24px -4px rgba(5, 150, 105, 0.45);
+}
+
+.btn-login::after,
+.btn-medio-lleno::after,
+.btn-liquid-emerald::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+  transform: translateX(-150%) skewX(-20deg);
+  pointer-events: none;
+}
+
+.btn-login:hover::after,
+.btn-medio-lleno:hover::after,
+.btn-liquid-emerald:hover::after {
+  animation: sheenSweep 0.65s var(--ease-fluid);
+}
+
+button:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+}
+
+/* ==========================================================================
+   TARJETAS DE CATEGORÍAS Y PRODUCTOS (ESTILO VIBRANT SPEED BLANCO)
+   ========================================================================== */
+
+#menu-principal-servicios .card-categoria,
+.item-producto {
+  background-color: #FFFFFF;
+  border: 1px solid #EEF2F6;
+  box-shadow: 0 4px 18px rgba(11, 30, 54, 0.05);
+  transition: transform 0.2s var(--spring-snap),
+              border-color 0.2s ease,
+              box-shadow 0.25s var(--ease-human);
+}
+
+#menu-principal-servicios .card-categoria:hover,
+.item-producto:hover {
+  box-shadow: 0 8px 24px rgba(11, 30, 54, 0.09);
+  border-color: rgba(255, 75, 58, 0.35);
+}
+
+#menu-principal-servicios .card-categoria:active,
+.item-producto:active {
+  transform: scale(0.98);
+}
+
+/* Banner promocional del mockup */
+.hero-banner-gradient {
+  background: linear-gradient(132deg, #FF4B3A 0%, #D8264E 48%, #572A8C 100%);
+}
+
+/* ==========================================================================
+   TIPOGRAFÍA & ELEMENTOS DE TEXTO
+   ========================================================================== */
+
+.texto-rayo {
+  font-weight: 900;
+  letter-spacing: -0.015em;
+  display: inline-block;
+}
+
+.icono-rayo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: boltKinetic 2s var(--ease-human) infinite;
+}
+
+/* ==========================================================================
+   INPUTS DE AUTH GLASSMORPHISM Y BUSCADOR DE TRANSPORTE
+   ========================================================================== */
+
+.login-card .input-group label {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  margin-bottom: 4px;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.login-card .input-group input {
+  width: 100%;
+  padding: 10px 14px;
+  background: rgba(2, 6, 23, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+  transition: all 0.25s ease;
+}
+
+.login-card .input-group input:focus {
+  border-color: #FF4B3A;
+  box-shadow: 0 0 15px rgba(255, 75, 58, 0.35);
+  background: rgba(2, 6, 23, 0.95);
+}
+
+/* Buscador principal blanco (sin overrides oscuros) */
+#inputBusqueda,
+#inputBusquedaBebidas,
+#meat-search,
+#inputBusquedaComida,
+#inputBusquedaLocal {
+  background: transparent;
+  color: #1e293b;
+  border: none;
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   BARRA DE NAVEGACIÓN INFERIOR FROSTED WHITE
+   ========================================================================== */
+
+.nav-inferior-blanca {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid #EEF2F6;
+  box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.06);
+}
+
+/* ==========================================================================
+   PINES DE MAPA DE ALTA PRECISIÓN
+   ========================================================================== */
+
+.pin-persona-cliente {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pin-persona-onda {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(0, 242, 254, 0.25);
+  border: 1.5px solid rgba(0, 242, 254, 0.8);
+  animation: radarPersona 1.9s cubic-bezier(0, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+@keyframes radarPersona {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.pin-persona-cuerpo {
+  position: relative;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #0ea5e9, #2563eb);
+  border: 2px solid #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+.pin-persona-cuerpo svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
+.pin-persona-badge-tu {
+  position: absolute;
+  bottom: -7px;
+  z-index: 3;
+  background: #0f172a;
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 900;
+  padding: 1px 6px;
+  letter-spacing: 0.5px;
+}
+
+.pin-jewel-a,
+.pin-jewel-b,
+.pin-radar-chofer {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  font-weight: 900;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+.pin-jewel-a {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+}
+
+.pin-jewel-b {
+  background: linear-gradient(135deg, #ea580c, #c2410c);
+  color: #ffffff;
+}
+
+.pin-radar-chofer {
+  position: relative;
+  background: #10b981;
+  color: #052e16;
+}
+
+.pin-radar-chofer::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2px solid #10b981;
+  animation: radarPersona 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* ==========================================================================
+   LOGIN CON VIDEO DE FONDO & GLASSMORPHISM
+   ========================================================================== */
+
+.background-video,
+.background-video-auth {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.video-overlay,
+.video-overlay-auth {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at center,
+    rgba(11, 30, 54, 0.65) 0%,
+    rgba(3, 7, 18, 0.92) 85%,
+    rgba(3, 7, 18, 0.98) 100%
+  );
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.login-container {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 400px;
+  margin: auto;
+  padding: 14px;
+}
+
+.login-card {
+  width: 100%;
+  padding: 24px 20px;
+  border-radius: 28px;
+  background: rgba(11, 30, 54, 0.88);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 75, 58, 0.3);
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.85);
+  color: #f8fafc;
+}
+
+.brand-title {
+  font-size: 26px;
+  font-weight: 900;
+  text-align: center;
+  letter-spacing: -0.5px;
+  margin-bottom: 2px;
+}
+
+.brand-subtitle {
+  text-align: center;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.pin-input:focus {
+  border-color: #FF4B3A !important;
+  box-shadow: 0 0 0 3px rgba(255, 75, 58, 0.15) !important;
+  background-color: #FFFFFF !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .anim-check-draw {
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+.material-symbols-outlined {
+  line-height: 1;
+  vertical-align: middle;
+}
+
+/* ==========================================================================
+   MODAL DICTADO POR VOZ INTELIGENTE & MODAL ÉXITO
+   ========================================================================== */
+@keyframes cardEnter {
+  0% { opacity: 0; transform: translateY(14px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes micPulseRing {
+  0% { opacity: 0.55; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.42); }
+}
+
+@keyframes eqBar {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes fadeSlideUp {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes checkDraw {
+  0% { stroke-dashoffset: 32; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes checkBreath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@keyframes ringPulse {
+  0% { opacity: 0.65; transform: scale(0.95); }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+
+@keyframes progressSweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
+.anim-card-enter {
+  animation: cardEnter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-mic-ring {
+  animation: micPulseRing 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.anim-mic-ring-delay {
+  animation: micPulseRing 2s cubic-bezier(0.16, 1, 0.3, 1) 1s infinite;
+}
+
+.anim-mic-ring.is-paused,
+.anim-mic-ring-delay.is-paused {
+  animation: none;
+  opacity: 0;
+}
+
+.eq-bar {
+  transform-origin: center;
+  animation: eqBar 0.9s ease-in-out infinite;
+}
+
+.eq-bar-1 { animation-delay: 0s; }
+.eq-bar-2 { animation-delay: 0.15s; }
+.eq-bar-3 { animation-delay: 0.3s; }
+.eq-bar-4 { animation-delay: 0.18s; }
+.eq-bar-5 { animation-delay: 0.05s; }
+
+.eq-paused .eq-bar {
+  animation: none;
+  transform: scaleY(0.35);
+}
+
+.anim-stagger-1 {
+  animation: fadeSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+}
+
+.anim-stagger-2 {
+  animation: fadeSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both;
+}
+
+.anim-stagger-3 {
+  animation: fadeSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
+}
+
+.anim-stagger-4 {
+  animation: fadeSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) 0.30s both;
+}
+
+.anim-check-draw {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: checkDraw 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+}
+
+.anim-check-breath {
+  animation: checkBreath 2.8s ease-in-out 0.7s infinite;
+}
+
+.anim-ring-pulse {
+  animation: ringPulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.anim-progress-sweep {
+  width: 65% !important;
+  opacity: 0.85;
+  transition: width 0.35s var(--ease-human);
+}
+
+/* ================= ANIMACIONES NOTIFICACIÓN: CHOFER ACEPTÓ ORDEN ================= */
+@keyframes toastDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes motoFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.anim-toast-drop {
+  animation: toastDrop 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-moto-float {
+  animation: motoFloat 2.4s ease-in-out infinite;
+}
+
+
+/* ================= PRELOADER P -> PEDIDO FLASH + BARRIDO CURVO ================= */
+.pf-preloader {
+  position: absolute;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #162A56;
+  overflow: hidden;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+
+.pf-preloader.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.pf-preloader-center {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 24px;
+  transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+}
+
+.pf-preloader.is-lifting .pf-preloader-center {
+  opacity: 0;
+  transform: translateY(-34px);
+}
+
+.pf-wordmark-box {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: clamp(2.15rem, 9.2vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: #FFFFFF;
+}
+
+.pf-letter-p {
+  display: inline-block;
+  color: #FFFFFF;
+  transform: translateX(32px);
+  opacity: 0;
+  animation: pfShowP 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+}
+
+.pf-letter-rest {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transform: translateX(-10px);
+  animation: pfOpenRest 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.82s forwards;
+}
+
+.pf-letter-flash {
+  color: #FF4B3A;
+  font-weight: 900;
+}
+
+.pf-wave-transition {
+  position: absolute;
+  left: -16%;
+  right: -16%;
+  bottom: -112%;
+  height: 122%;
+  background-color: #F8F9FD;
+  border-top-left-radius: 50% 96px;
+  border-top-right-radius: 50% 96px;
+  z-index: 2;
+  transform: translateY(0);
+  transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pf-preloader.is-lifting .pf-wave-transition {
+  transform: translateY(-92%);
+}
+
+@keyframes pfShowP {
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes pfOpenRest {
+  to { max-width: 18ch; opacity: 1; transform: translateX(0); }
+}
+
+/* ================= PULL-TO-REFRESH CON MANO ================= */
+.pf-ptr {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  width: 100%;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 120;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-20px) scale(0.85);
+  transition: opacity 0.2s ease;
+}
+
+.pf-ptr-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #162A56;
+  color: #ffffff;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12.5px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 24px rgba(11, 27, 61, 0.32);
+}
+
+.pf-ptr-logo {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.pf-ptr-hand {
+  display: inline-block;
+  font-size: 16px;
+  transform-origin: center bottom;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pf-ptr.is-ready .pf-ptr-hand {
+  transform: translateY(3px) scale(1.2);
+}
+
+.pf-ptr.is-refreshing .pf-ptr-hand {
+  animation: pfHandSwipeDown 0.65s ease-in-out infinite;
+}
+
+.pf-ptr-bolt {
+  display: inline-block;
+  color: #FF4B3A;
+  font-size: 16px;
+}
+
+.pf-ptr.is-refreshing .pf-ptr-bolt {
+  animation: pfBoltSpin 0.55s ease-in-out infinite;
+}
+
+@keyframes pfHandSwipeDown {
+  0%, 100% { transform: translateY(-2px) scale(1); }
+  50% { transform: translateY(5px) scale(1.18); }
+}
+
+@keyframes pfBoltSpin {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.38) rotate(14deg); }
+}
+
+/* ================= PULIDO ANTI-IA Y PRECIOS TABULARES ================= */
+#txt-widget-monto,
+#total-precio-resumen,
+#checkout-btn-total,
+#txt-precio-btn-viaje,
+#barra-mapa-monto,
+#pf-cart-count,
+#pf-cart-total-usd,
+#pf-cart-total-bs,
+#rastreo-eta-val,
+#rastreo-resumen-total,
+.pf-product-row span,
+.item-producto span {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ================= PÍLDORA UNIFICADA DE CARRITO ================= */
+.pf-cart-pill {
+  transition: opacity 0.24s var(--ease-human), transform 0.28s var(--ease-human);
+}
+
+.pf-cart-pill:not(.hidden) {
+  animation: pfCartPillIn 0.28s var(--ease-human) both;
+}
+
+@keyframes pfCartPillIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* ================= FILAS DE PRODUCTO Y BOTÓN CIRCULAR + ================= */
+.pf-product-row {
+  background-color: #FFFFFF;
+  border: 1px solid #E8EDF5;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+  transition: border-color 0.2s ease, box-shadow 0.22s var(--ease-human), transform 0.14s var(--ease-human);
+}
+
+.pf-product-row:hover {
+  border-color: rgba(255, 75, 58, 0.32);
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.12);
+}
+
+.pf-add-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.14s var(--spring-snap), background-color 0.18s ease, box-shadow 0.2s ease;
+}
+
+.pf-add-circle:active {
+  transform: scale(0.92);
+}
+
+/* ================= TARJETA DE RASTREO (#pf-rastreo-card) ================= */
+#pf-rastreo-card #rastreo-stepper-progress {
+  transition: width 0.55s var(--ease-human);
+}
+
+#pf-rastreo-card #itemsList {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-cart-pill:not(.hidden) {
+    animation: none !important;
+  }
+  #pf-rastreo-card #rastreo-stepper-progress {
+    transition-duration: 0.01ms !important;
+  }
+}
