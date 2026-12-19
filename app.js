@@ -810,7 +810,12 @@ function aplicarSesionUsuario(user) {
   if (!user) return;
   usuarioActivo = user;
   const txtNombre = document.getElementById('txt-header-nombre-usuario');
-  if (txtNombre) txtNombre.innerText = user.nombre || user.telefono || 'Cliente';
+  const nombreCliente = user.nombre ? String(user.nombre).trim() : '';
+  if (txtNombre) {
+    txtNombre.innerText = nombreCliente
+      ? `Bienvenido, ${nombreCliente}`
+      : (user.telefono ? `Bienvenido, ${user.telefono}` : 'Bienvenido a Pedidos Flash');
+  }
   actualizarSaludoTransporte();
 
   const inpNombre = document.getElementById('nombreCliente');
@@ -828,7 +833,7 @@ function cerrarSesionUsuario() {
   localStorage.removeItem('pedidosflash_usuario');
   usuarioActivo = null;
   const txtNombre = document.getElementById('txt-header-nombre-usuario');
-  if (txtNombre) txtNombre.innerText = 'Invitado';
+  if (txtNombre) txtNombre.innerText = 'Bienvenido a Pedidos Flash';
   actualizarSaludoTransporte();
   ['nombreCliente', 'telefonoCliente', 'direccion'].forEach(id => {
     const el = document.getElementById(id);
@@ -1883,38 +1888,54 @@ function actualizarNavActivo(tab) {
   const btnCat = document.getElementById('nav-btn-catalogo');
   const btnTrans = document.getElementById('nav-btn-transporte');
   const lblTrans = document.getElementById('nav-lbl-transporte');
+  const btnRastreo = document.getElementById('nav-btn-rastreo');
 
-  const resetBtn = (btn, iconoSel) => {
-    if (!btn) return;
-    btn.className = "btn-tactil relative flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl text-slate-300 hover:text-white transition-all duration-200";
-    const dot = btn.querySelector('.nav-active-dot');
-    if (dot) dot.classList.add('hidden');
-    if (iconoSel) iconoSel.style.fontVariationSettings = "'FILL' 0";
+  const reiniciarSalto = (el) => {
+    if (!el) return;
+    el.classList.remove('pf-nav-jump');
+    void el.offsetWidth;
+    el.classList.add('pf-nav-jump');
   };
 
-  resetBtn(btnInicio, btnInicio ? btnInicio.querySelector('.material-symbols-outlined') : null);
-  resetBtn(btnCat, btnCat ? btnCat.querySelector('.material-symbols-outlined') : null);
+  const resetBtn = (btn) => {
+    if (!btn) return;
+    btn.classList.remove('is-active', 'pf-nav-jump');
+    btn.removeAttribute('aria-current');
+    const dot = btn.querySelector('.nav-active-dot');
+    if (dot) dot.classList.add('hidden');
+    const ic = btn.querySelector('.material-symbols-outlined');
+    if (ic) ic.style.fontVariationSettings = "'FILL' 0";
+  };
+
+  resetBtn(btnInicio);
+  resetBtn(btnCat);
+  resetBtn(btnRastreo);
+
   if (btnTrans) {
-    btnTrans.className = "btn-tactil w-10 h-10 rounded-full bg-gradient-to-tr from-[#FF4B3A] to-[#ff6a5c] text-white shadow-md shadow-[#FF4B3A]/35 flex items-center justify-center transition-transform duration-200 hover:scale-105 border-2 border-[#0B1B3D] ring-2 ring-[#FF4B3A]/30 relative";
+    btnTrans.classList.remove('is-active', 'pf-nav-jump');
+    btnTrans.removeAttribute('aria-current');
   }
   if (lblTrans) {
-    lblTrans.className = tab === 'transporte'
-      ? "text-[10px] font-bold text-[#FF4B3A] tracking-tight mt-0.5 leading-none"
-      : "text-[10px] font-medium text-slate-300 tracking-tight mt-0.5 leading-none";
+    lblTrans.classList.toggle('is-active', tab === 'transporte');
   }
 
   let objetivo = null;
   if (tab === 'inicio') objetivo = btnInicio;
   if (tab === 'catalogo') objetivo = btnCat;
+  if (tab === 'rastreo') objetivo = btnRastreo;
 
   if (objetivo) {
-    objetivo.className = "btn-tactil relative flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl bg-[#FF4B3A]/15 text-[#FF4B3A] transition-all duration-200";
+    objetivo.classList.add('is-active');
+    objetivo.setAttribute('aria-current', 'page');
     const dot = objetivo.querySelector('.nav-active-dot');
     if (dot) dot.classList.remove('hidden');
     const ic = objetivo.querySelector('.material-symbols-outlined');
     if (ic) ic.style.fontVariationSettings = "'FILL' 1";
+    reiniciarSalto(objetivo);
   } else if (tab === 'transporte' && btnTrans) {
-    btnTrans.className = "btn-tactil w-10 h-10 rounded-full bg-gradient-to-tr from-[#FF4B3A] to-[#ff6a5c] text-white shadow-lg shadow-[#FF4B3A]/60 flex items-center justify-center scale-105 border-2 border-white ring-2 ring-[#FF4B3A]/50 relative";
+    btnTrans.classList.add('is-active');
+    btnTrans.setAttribute('aria-current', 'page');
+    reiniciarSalto(btnTrans);
   }
 }
 
@@ -3099,8 +3120,8 @@ function crearTarjetaPlatoComidaHTML(item, mostrarLocal = false) {
 
   return `
     <div onclick="${mostrarLocal && loc ? `abrirModalLocal('${loc.id || item.tiendaId}')` : `puyarProductoAgregar('${item.id}', event)`}" class="bg-white rounded-3xl p-3 shadow-md border border-slate-100 flex gap-3 relative overflow-hidden group cursor-pointer ${estaAgotado ? 'opacity-70 grayscale-[25%]' : ''}" data-nombre="${normalizarTexto(item.nombre)}">
-      <div class="relative w-28 h-28 flex-shrink-0 rounded-2xl overflow-hidden shadow-inner bg-slate-100">
-        <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+      <div class="relative w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded-2xl overflow-hidden bg-[#F4F6FB] border border-slate-100 flex items-center justify-center p-1">
+        <img src="${item.imagen || 'img/logo.webp'}" loading="lazy" decoding="async" alt="${item.nombre}" class="w-full h-full object-contain group-hover:scale-[1.03] transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
         ${badgeHTML}
       </div>
       <div class="flex-1 flex flex-col justify-between min-w-0">
@@ -3190,24 +3211,21 @@ function renderizarLocalesComerciales() {
       grid.innerHTML += `
         <button type="button" onclick="abrirModalLocal('${idLocal}')" class="${anchoCard} btn-tactil bg-white rounded-2xl p-3 shadow-sm border border-slate-200/70 hover:shadow-md transition-all relative flex flex-col justify-between text-left group">
           <div class="w-full">
-            <div class="relative w-full h-28 rounded-xl overflow-hidden bg-slate-100">
-              <img alt="${loc.nombre}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" decoding="async" src="${meta.portada}" onerror="this.onerror=null; this.src='${loc.logo || 'img/logo.webp'}';">
-              <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+            <div class="relative w-full h-28 rounded-xl overflow-hidden bg-[#F4F6FB] border border-slate-100 flex items-center justify-center p-1">
+              <img alt="${loc.nombre}" class="w-full h-full object-contain group-hover:scale-[1.03] transition-transform duration-300" loading="lazy" decoding="async" src="${meta.portada}" onerror="this.onerror=null; this.src='${loc.logo || 'img/logo.webp'}';">
               ${estadoBadge}
-              <span class="absolute top-2 right-2 bg-white/95 backdrop-blur-sm text-[#141C2A] text-[10px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-sm">
+              <span class="absolute top-2 right-2 bg-white/95 backdrop-blur-sm text-[#141C2A] text-[10px] font-bold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-sm border border-slate-200/70">
                 <span class="material-symbols-outlined text-[12px] text-amber-500" style="font-variation-settings: 'FILL' 1;">star</span> ${meta.rating}
               </span>
-              <div class="absolute bottom-2 left-2 right-2 flex items-center gap-1.5">
-                <span class="bg-white/20 backdrop-blur-md text-white text-[10px] font-semibold px-2 py-0.5 rounded-full border border-white/20 truncate">
-                  ${meta.tag}
-                </span>
-              </div>
             </div>
             <div class="mt-2.5">
               <div class="flex items-center justify-between gap-1">
                 <h3 class="text-[14px] font-bold text-[#141C2A] truncate">${loc.nombre}</h3>
                 <span class="material-symbols-outlined text-[#FF4B3A] text-[16px] shrink-0" style="font-variation-settings: 'FILL' 1;">verified</span>
               </div>
+              <span class="inline-block bg-[#F4F6FB] text-[#0B1B3D] text-[10px] font-semibold px-2 py-0.5 rounded-full mt-1 truncate max-w-full">
+                ${meta.tag}
+              </span>
               <p class="text-[11px] text-[#505E83] truncate mt-0.5">${meta.direccion}</p>
             </div>
           </div>
@@ -7080,16 +7098,16 @@ function renderizarListaDetectadaModal() {
     }
 
     contenedor.innerHTML += `
-      <div class="flex items-center gap-2 bg-slate-950/85 p-2.5 rounded-2xl border ${it.seleccionado ? 'border-indigo-500/50' : 'border-slate-800 opacity-60'}">
-        <button onclick="toggleSeleccionarItemScan(${idx})" class="w-6 h-6 rounded-lg border ${it.seleccionado ? 'bg-accent-cyan text-slate-950' : 'bg-slate-900 text-transparent'} flex items-center justify-center font-black">✓</button>
+      <div class="flex items-center gap-2.5 bg-[#F8F9FD] p-2.5 rounded-2xl border ${it.seleccionado ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 opacity-65'}">
+        <button onclick="toggleSeleccionarItemScan(${idx})" type="button" aria-label="Seleccionar producto" class="btn-tactil w-7 h-7 rounded-lg border shrink-0 ${it.seleccionado ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-slate-300 text-transparent'} flex items-center justify-center font-black text-xs">✓</button>
         <div class="flex-1 min-w-0">
-          <h5 class="text-xs font-bold text-white truncate">${nombre}</h5>
-          <span class="text-[10px] text-accent-yellow font-black">${esProd ? (esConsultarProd ? 'A consultar' : '$' + subtotal.toFixed(2)) : 'Variable'}</span>
+          <h5 class="text-xs font-bold text-[#0B1B3D] truncate">${nombre}</h5>
+          <span class="text-[11px] font-bold tabular-nums ${esConsultarProd || !esProd ? 'text-slate-600' : 'text-[#D82D1C]'}">${esProd ? (esConsultarProd ? 'A consultar' : '$' + subtotal.toFixed(2)) : 'Variable'}</span>
         </div>
-        <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl">
-          <button onclick="ajustarCantItemScan(${idx}, -1)" class="w-5 h-5 bg-slate-800 text-white rounded text-xs">-</button>
-          <span class="text-xs font-bold text-white px-1">${it.cantidad}</span>
-          <button onclick="ajustarCantItemScan(${idx}, 1)" class="w-5 h-5 bg-accent-magenta text-white rounded text-xs">+</button>
+        <div class="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shrink-0">
+          <button onclick="ajustarCantItemScan(${idx}, -1)" type="button" aria-label="Disminuir cantidad" class="btn-tactil w-7 h-7 bg-slate-100 hover:bg-slate-200 text-[#0B1B3D] font-bold rounded-lg text-sm flex items-center justify-center">-</button>
+          <span class="text-xs font-extrabold text-[#0B1B3D] min-w-[20px] text-center tabular-nums">${it.cantidad}</span>
+          <button onclick="ajustarCantItemScan(${idx}, 1)" type="button" aria-label="Aumentar cantidad" class="btn-tactil w-7 h-7 bg-[#D82D1C] hover:bg-[#B82213] text-white font-bold rounded-lg text-sm flex items-center justify-center">+</button>
         </div>
       </div>
     `;
@@ -7768,15 +7786,15 @@ function renderizarModalCarrito() {
   const avisoPromoModal = document.getElementById('modal-carrito-promo-aviso');
   if (avisoPromoModal) {
     if (esDeliveryGratis) {
-      avisoPromoModal.className = "bg-emerald-950/80 border border-emerald-500/50 rounded-xl p-2 text-center text-[10px] text-emerald-300 font-bold";
-      avisoPromoModal.innerHTML = `🎉 ¡Llevas ${cant} productos! ¡Tu delivery es GRATIS ($0.00)!`;
+      avisoPromoModal.className = "bg-emerald-50 border border-emerald-300 rounded-xl p-2.5 text-center text-[11px] text-emerald-800 font-bold";
+      avisoPromoModal.innerHTML = `Llevas ${cant} productos: tu delivery es GRATIS ($0.00)`;
     } else if (cant === 20) {
-      avisoPromoModal.className = "bg-amber-950/80 border border-amber-500/50 rounded-xl p-2 text-center text-[10px] text-amber-300 font-bold";
-      avisoPromoModal.innerHTML = `⚡ ¡Llevas 20 productos! Compra más de 20 productos y el delivery es gratis (¡Falta 1 solo!)`;
+      avisoPromoModal.className = "bg-amber-50 border border-amber-300 rounded-xl p-2.5 text-center text-[11px] text-amber-800 font-bold";
+      avisoPromoModal.innerHTML = `Llevas 20 productos: agrega 1 más para delivery gratis`;
     } else {
       const faltan = 21 - cant;
-      avisoPromoModal.className = "bg-slate-950/90 border border-emerald-500/30 rounded-xl p-2 text-center text-[10px] text-emerald-400 font-medium";
-      avisoPromoModal.innerHTML = `🎁 Compra más de 20 productos y el delivery es gratis (Llevas ${cant}/20, faltan ${faltan})`;
+      avisoPromoModal.className = "bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center text-[11px] text-emerald-800 font-semibold";
+      avisoPromoModal.innerHTML = `Compra más de 20 productos para delivery gratis (${cant}/20, faltan ${faltan})`;
     }
   }
 
@@ -7784,26 +7802,26 @@ function renderizarModalCarrito() {
   Object.keys(carrito).forEach(id => {
     const item = carrito[id];
     const precioTxt = item.esPersonalizado
-      ? `<span class="text-[10px] text-accent-cyan font-bold block">A Pedido (Precio Variable)</span>`
-      : `<span class="text-xs text-accent-yellow font-black">$${(item.cantidad * item.precio).toFixed(2)}</span>`;
+      ? `<span class="text-[11px] text-slate-600 font-semibold block">A pedido (precio variable)</span>`
+      : `<span class="text-xs text-[#D82D1C] font-extrabold tabular-nums">$${(item.cantidad * item.precio).toFixed(2)}</span>`;
 
     const esRestaurante = item.tiendaId && (infoLocales[item.tiendaId] || item.tiendaId === 'moravos' || item.tiendaId === 'fran_chero' || item.tiendaId === 'antons' || item.tiendaId === 'zirus');
     const nomT = (item.tiendaId && infoLocales[item.tiendaId]) ? infoLocales[item.tiendaId].nombre : item.tiendaNombre;
     const tiendaLabel = esRestaurante && nomT
-      ? `<span class="text-[9px] text-amber-400 font-bold block">🏪 ${nomT}</span>`
-      : `<span class="text-[9px] text-cyan-400 font-semibold block">⚡ Supermercado Flash</span>`;
+      ? `<span class="text-[10.5px] text-amber-700 font-semibold block truncate">${nomT}</span>`
+      : `<span class="text-[10.5px] text-slate-500 font-medium block truncate">Supermercado Flash</span>`;
 
     contenedor.innerHTML += `
-      <div class="flex items-center justify-between bg-slate-950/85 p-3 rounded-2xl border border-slate-800">
-        <div class="flex-1 pr-2">
-          <h5 class="text-xs font-bold text-white line-clamp-1">${item.nombre}</h5>
+      <div class="flex items-center justify-between gap-2 bg-[#F8F9FD] p-3 rounded-2xl border border-slate-200/80">
+        <div class="flex-1 min-w-0 pr-1">
+          <h5 class="text-xs font-bold text-[#0B1B3D] line-clamp-1">${item.nombre}</h5>
           ${tiendaLabel}
           ${precioTxt}
         </div>
-        <div class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
-          <button onclick="cambiarCantCarrito('${id}', -1)" type="button" class="btn-tactil w-7 h-7 bg-slate-800 text-white font-black rounded-lg text-xs flex items-center justify-center">-</button>
-          <span class="text-xs font-black text-white w-5 text-center">${item.cantidad}</span>
-          <button onclick="cambiarCantCarrito('${id}', 1)" type="button" class="btn-tactil w-7 h-7 bg-accent-magenta text-white font-black rounded-lg text-xs flex items-center justify-center">+</button>
+        <div class="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shrink-0">
+          <button onclick="cambiarCantCarrito('${id}', -1)" type="button" aria-label="Disminuir cantidad" class="btn-tactil w-8 h-8 bg-slate-100 hover:bg-slate-200 text-[#0B1B3D] font-extrabold rounded-lg text-sm flex items-center justify-center">-</button>
+          <span class="text-xs font-extrabold text-[#0B1B3D] min-w-[22px] text-center tabular-nums">${item.cantidad}</span>
+          <button onclick="cambiarCantCarrito('${id}', 1)" type="button" aria-label="Aumentar cantidad" class="btn-tactil w-8 h-8 bg-[#D82D1C] hover:bg-[#B82213] text-white font-extrabold rounded-lg text-sm flex items-center justify-center">+</button>
         </div>
       </div>
     `;
@@ -10583,32 +10601,18 @@ async function confirmarCancelacionPedido() {
 }
 window.confirmarCancelacionPedido = confirmarCancelacionPedido;
 
-// ================= INICIALIZACIÓN GLOBAL RÁPIDA =================
+// ================= INICIALIZACIÓN GLOBAL RÁPIDA (UNIFICADA CON SPLASH) =================
 function inicializarAppPedidosFlash() {
-  const usuarioGuardado = localStorage.getItem('pedidosflash_usuario');
-  if (usuarioGuardado) {
-    try {
-      aplicarSesionUsuario(JSON.parse(usuarioGuardado));
-    } catch (e) {
-      iniciarFlujoAuth();
-    }
-  } else {
-    iniciarFlujoAuth();
-  }
-
   renderizarCatalogo(false);
-  restaurarRespaldoCarrito();
   actualizarUIPreciosTransporte();
   if (window.lucide) lucide.createIcons();
 
-  setTimeout(() => {
-    sincronizarTiendasDesdePocketBase();
-    sincronizarCatalogoFlashDesdePocketBase();
-    sincronizarConfigYTarifasDesdePocketBase();
-    sincronizarTiendasDesdeFirebase();
-    sincronizarCatalogoFlashDesdeFirebase();
-    sincronizarTarifasTransporteDesdeFirebase();
-    if (firebaseActivo && db) {
+  // Solo sincronizaciones de respaldo Firebase (las de PocketBase corren en iniciarCicloSplash)
+  if (firebaseActivo && db) {
+    setTimeout(() => {
+      sincronizarTiendasDesdeFirebase();
+      sincronizarCatalogoFlashDesdeFirebase();
+      sincronizarTarifasTransporteDesdeFirebase();
       db.ref('configuracion/tasaBCV').on('value', (snap) => {
         const val = parseFloat(snap.val());
         if (!isNaN(val) && val > 0) {
@@ -10618,8 +10622,8 @@ function inicializarAppPedidosFlash() {
           actualizarTotales();
         }
       });
-    }
-  }, 150);
+    }, 150);
+  }
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) guardarRespaldoCarrito();
@@ -10646,12 +10650,6 @@ function inicializarAppPedidosFlash() {
       document.addEventListener('click', () => vidAuth.play(), { once: true });
     });
   }
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', inicializarAppPedidosFlash);
-} else {
-  inicializarAppPedidosFlash();
 }
 
 
@@ -10811,14 +10809,8 @@ function toggleDetalleOrdenExito() {
 window.toggleDetalleOrdenExito = toggleDetalleOrdenExito;
 
 
-// ================= EFECTOS INTEGRADOS: CARGADOR + PULL-TO-REFRESH =================
+// ================= EFECTOS INTEGRADOS: PULL-TO-REFRESH =================
 (function iniciarEfectosPedidosFlash() {
-  const loader = document.getElementById('pf-preloader');
-  if (loader) {
-    setTimeout(() => loader.classList.add('is-lifting'), 2400);
-    setTimeout(() => loader.classList.add('is-done'), 3650);
-  }
-
   const mainCat = document.getElementById('main-catalogo');
   const indicator = document.getElementById('pf-ptr-indicator');
   const ptrHand = document.getElementById('pf-ptr-hand');
@@ -10953,3 +10945,157 @@ function calcularTotal() {
     cant
   };
 }
+
+// ================= CICLO DEL SPLASH SCREEN EDITORIAL (ESTILO RIDERY): PEDIDO FLASH =================
+let _splashOcultado = false;
+const _splashInicioMs = Date.now();
+const _SPLASH_REDUCED = (() => {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (_) {
+    return false;
+  }
+})();
+const _SPLASH_MIN_MS = _SPLASH_REDUCED ? 1000 : 2800;
+const _SPLASH_MAX_MS = 5200;
+const _SPLASH_EXIT_MS = _SPLASH_REDUCED ? 380 : 980;
+let _splashSafetyTimer = null;
+let _splashMinTimer = null;
+
+function _setProgresoSplash(valor) {
+  const splash = document.getElementById('splash-pedidos-flash');
+  const bar = splash ? splash.querySelector('.pf-splash__bar') : null;
+  if (!bar) return;
+  const clamped = Math.max(0.06, Math.min(1, valor));
+  bar.style.transform = `scaleX(${clamped.toFixed(3)})`;
+}
+
+function ocultarSplashPedidosFlash(forzar = false) {
+  if (_splashOcultado) return;
+  const splash = document.getElementById('splash-pedidos-flash');
+  if (!splash) {
+    _splashOcultado = true;
+    return;
+  }
+
+  const ejecutarSalida = () => {
+    if (_splashOcultado) return;
+    _splashOcultado = true;
+    if (_splashSafetyTimer) clearTimeout(_splashSafetyTimer);
+    if (_splashMinTimer) clearTimeout(_splashMinTimer);
+
+    _setProgresoSplash(1);
+    const leadDelay = _SPLASH_REDUCED ? 80 : 160;
+    setTimeout(() => {
+      splash.classList.add('is-exiting', 'is-hiding');
+      setTimeout(() => {
+        splash.classList.add('is-done');
+        try {
+          document.dispatchEvent(new CustomEvent('pf:splash:done'));
+        } catch (_) {}
+      }, _SPLASH_EXIT_MS + 60);
+    }, leadDelay);
+  };
+
+  if (forzar) {
+    ejecutarSalida();
+    return;
+  }
+
+  const transcurrido = Date.now() - _splashInicioMs;
+  const restante = Math.max(0, _SPLASH_MIN_MS - transcurrido);
+  if (restante > 0) {
+    _setProgresoSplash(0.92);
+    if (_splashMinTimer) clearTimeout(_splashMinTimer);
+    _splashMinTimer = setTimeout(ejecutarSalida, restante);
+  } else {
+    ejecutarSalida();
+  }
+}
+window.ocultarSplashPedidosFlash = ocultarSplashPedidosFlash;
+
+(function iniciarCicloSplash() {
+  // Avance progresivo y fluido de la micro-barra de progreso
+  _setProgresoSplash(_SPLASH_REDUCED ? 0.6 : 0.14);
+  if (!_SPLASH_REDUCED) {
+    setTimeout(() => { if (!_splashOcultado) _setProgresoSplash(0.38); }, 650);
+    setTimeout(() => { if (!_splashOcultado) _setProgresoSplash(0.64); }, 1450);
+    setTimeout(() => { if (!_splashOcultado) _setProgresoSplash(0.84); }, 2200);
+  }
+
+  // Seguro anti-cuelgue para APK y conexiones lentas
+  _splashSafetyTimer = setTimeout(() => ocultarSplashPedidosFlash(true), _SPLASH_MAX_MS);
+
+  const esperarLogoSplash = () => new Promise((resolve) => {
+    const splash = document.getElementById('splash-pedidos-flash');
+    const logo = splash ? splash.querySelector('.pf-splash__logo') : null;
+    if (!logo) return resolve();
+    if (logo.complete) {
+      if (typeof logo.decode === 'function') {
+        logo.decode().then(resolve, resolve);
+      } else {
+        resolve();
+      }
+      return;
+    }
+    const listo = () => resolve();
+    logo.addEventListener('load', listo, { once: true });
+    logo.addEventListener('error', listo, { once: true });
+    setTimeout(listo, 1500);
+  });
+
+  const ejecutarInicioUnificado = async () => {
+    try {
+      // a) Restaurar respaldo del carrito
+      if (typeof restaurarRespaldoCarrito === 'function') {
+        restaurarRespaldoCarrito();
+      }
+
+      // b) Aplicar sesión local si existe
+      const usuarioGuardado = localStorage.getItem('pedidosflash_usuario');
+      if (usuarioGuardado) {
+        try {
+          const parsedUser = JSON.parse(usuarioGuardado);
+          if (parsedUser && typeof aplicarSesionUsuario === 'function') {
+            aplicarSesionUsuario(parsedUser);
+          } else if (typeof iniciarFlujoAuth === 'function') {
+            iniciarFlujoAuth();
+          }
+        } catch (e) {
+          if (typeof iniciarFlujoAuth === 'function') iniciarFlujoAuth();
+        }
+      } else if (typeof iniciarFlujoAuth === 'function') {
+        iniciarFlujoAuth();
+      }
+
+      // Inicialización visual de la app (sin duplicar sincronizaciones de PocketBase)
+      if (typeof inicializarAppPedidosFlash === 'function') {
+        inicializarAppPedidosFlash();
+      }
+
+      // c) Sincronización paralela con PocketBase + decodificación del logo
+      const tareasInicio = [esperarLogoSplash()];
+      if (typeof pbActivo !== 'undefined' && pbActivo) {
+        if (typeof sincronizarConfigYTarifasDesdePocketBase === 'function') {
+          tareasInicio.push(sincronizarConfigYTarifasDesdePocketBase());
+        }
+        if (typeof sincronizarCatalogoFlashDesdePocketBase === 'function') {
+          tareasInicio.push(sincronizarCatalogoFlashDesdePocketBase());
+        }
+        if (typeof sincronizarTiendasDesdePocketBase === 'function') {
+          tareasInicio.push(sincronizarTiendasDesdePocketBase());
+        }
+      }
+      await Promise.allSettled(tareasInicio);
+    } finally {
+      // d) Respetar ritmo editorial del splash Ridery con tope de seguridad
+      ocultarSplashPedidosFlash(false);
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ejecutarInicioUnificado, { once: true });
+  } else {
+    ejecutarInicioUnificado();
+  }
+})();

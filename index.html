@@ -20,7 +20,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" defer></script>
 
   <!-- Hoja de Estilos Personalizada -->
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=9">
 
   <!-- Tesseract.js (Diferido: solo se usa al escanear fotos) -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin="anonymous" defer></script>
@@ -126,15 +126,33 @@
   <!-- DISPOSITIVO MÓVIL ANDROID (360–412px x 100dvh / 880px) -->
   <div id="android-phone-shell" class="w-full h-[100dvh] sm:h-[880px] sm:max-h-[94dvh] sm:max-w-[412px] bg-[#F8F9FD] text-[#111827] sm:rounded-[36px] sm:border-[5px] sm:border-slate-800/95 shadow-[0_24px_80px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col relative">
 
-    <!-- PANTALLA DE CARGA INICIAL (P -> PEDIDO FLASH + BARRIDO CURVO) -->
-    <div id="pf-preloader" class="pf-preloader" aria-live="polite">
-      <div class="pf-preloader-center">
-        <div class="pf-wordmark-box">
-          <span class="pf-letter-p">P</span>
-          <span class="pf-letter-rest">edido <span class="pf-letter-flash">Flash</span></span>
+    <!-- SPLASH SCREEN EDITORIAL ESTILO RIDERY (TAMAÑO ANDROID) -->
+    <div id="splash-pedidos-flash" class="pf-splash" role="status" aria-live="polite" aria-label="Cargando Pedido Flash">
+      <!-- Capa 1: Fondo base azul marino profundo -->
+      <div class="pf-splash__layer pf-splash__layer--navy" aria-hidden="true"></div>
+      <!-- Capa 2: Filo diagonal de acento coral -->
+      <div class="pf-splash__layer pf-splash__layer--coral" aria-hidden="true"></div>
+      <!-- Capa 3: Escenario principal blanco puro con logo oficial -->
+      <div class="pf-splash__layer pf-splash__layer--stage">
+        <div class="pf-splash__brand">
+          <div class="pf-splash__logo-mask">
+            <img
+              class="pf-splash__logo"
+              src="img/logo.webp"
+              alt="Pedido Flash"
+              decoding="async"
+              fetchpriority="high"
+            />
+            <span class="pf-splash__sheen" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div class="pf-splash__footer" aria-hidden="true">
+          <div class="pf-splash__track">
+            <div class="pf-splash__bar"></div>
+          </div>
         </div>
       </div>
-      <div class="pf-wave-transition" aria-hidden="true"></div>
     </div>
 
     <!-- INDICADOR PULL-TO-REFRESH CON MANO -->
@@ -412,54 +430,49 @@
     <div id="paso-catalogo" class="flex-1 flex flex-col overflow-hidden relative bg-[#F8F9FD]">
 
       <!-- ENCABEZADO CURVO NAVY (#0B1E36) -->
-      <header id="header-principal" class="relative bg-[#0B1E36] text-white pt-3 sm:pt-5 pb-10 shrink-0 z-30 overflow-hidden safe-top" data-purpose="curved-navy-header">
-        <!-- Luces sutiles de fondo -->
-        <div class="absolute -top-16 -right-16 w-56 h-56 bg-[#FF4B3A]/20 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute top-16 -left-12 w-48 h-48 bg-blue-500/15 rounded-full blur-2xl pointer-events-none"></div>
+      <header id="header-principal" class="relative bg-gradient-to-b from-[#0E2447] to-[#0B1E36] text-white pt-3 sm:pt-4 pb-9 shrink-0 z-30 overflow-hidden safe-top" data-purpose="curved-navy-header">
 
-        <!-- Barra superior compacta: Estado en vivo, Cliente & Acciones -->
-        <div id="barra-usuario-header" class="relative z-10 flex items-center justify-between px-4 py-1" data-purpose="top-navigation-bar">
-          <div class="flex items-center gap-2 min-w-0">
-            <div class="relative w-7 h-7 rounded-full bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
-              <i data-lucide="user" class="w-3.5 h-3.5 text-white"></i>
-              <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 border-2 border-[#0B1E36] rounded-full"></span>
+        <!-- Barra superior compacta: Bienvenida / Cliente & Acciones -->
+        <div id="barra-usuario-header" class="relative z-10 flex items-center justify-between gap-2 px-4 py-1" data-purpose="top-navigation-bar">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="relative w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
+              <i data-lucide="user" class="w-4 h-4 text-white"></i>
             </div>
             <div class="min-w-0">
-              <span class="text-[9px] text-white/60 block leading-none font-semibold">Nirgua • En línea</span>
-              <span id="txt-header-nombre-usuario" class="font-bold text-white text-xs truncate block leading-tight">Invitado</span>
+              <span id="txt-header-nombre-usuario" class="font-bold text-white text-[13px] truncate block leading-tight">Bienvenido a Pedidos Flash</span>
             </div>
           </div>
 
           <div class="flex items-center gap-1.5">
-            <button onclick="abrirModalHistorialPedidos()" type="button" title="Historial de Pedidos" class="btn-tactil bg-white/10 hover:bg-white/20 text-white/95 border border-white/15 px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1">
-              <i data-lucide="history" class="w-3 h-3 text-[#FF4B3A]"></i>
+            <button onclick="abrirModalHistorialPedidos()" type="button" title="Historial de Pedidos" class="btn-tactil min-h-[34px] bg-white/12 hover:bg-white/20 text-white border border-white/18 px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5">
+              <i data-lucide="history" class="w-3.5 h-3.5 text-[#FF6A5C]"></i>
               <span>Historial</span>
             </button>
-            <button onclick="cerrarSesionUsuario()" type="button" title="Cerrar Sesión" class="btn-tactil bg-white/10 hover:bg-[#FF4B3A]/30 text-white/80 hover:text-white border border-white/15 px-2 py-1 rounded-full text-[10px] font-semibold flex items-center gap-1">
-              <i data-lucide="log-out" class="w-3 h-3"></i>
+            <button onclick="cerrarSesionUsuario()" type="button" title="Cerrar Sesión" aria-label="Cerrar sesión" class="btn-tactil w-[34px] h-[34px] bg-white/10 hover:bg-[#D82D1C]/80 text-slate-200 hover:text-white border border-white/15 rounded-full flex items-center justify-center">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
             </button>
           </div>
         </div>
 
         <!-- Barra de Búsqueda Flotante Blanca -->
         <div class="relative z-10 px-4 mt-2.5" data-purpose="header-search-bar">
-          <div class="flex items-center bg-white rounded-2xl px-3.5 py-2.5 shadow-header-search border border-white/90">
-            <div class="w-7 h-7 rounded-xl bg-[#FF4B3A]/10 flex items-center justify-center mr-2.5 shrink-0">
-              <svg aria-hidden="true" class="w-4 h-4 text-[#FF4B3A]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <div class="flex items-center bg-white rounded-2xl pl-3 pr-1.5 py-1.5 shadow-header-search border border-white/95 min-h-[48px]">
+            <div class="w-8 h-8 rounded-xl bg-[#FF4B3A]/10 flex items-center justify-center mr-2 shrink-0">
+              <svg aria-hidden="true" class="w-4 h-4 text-[#D82D1C]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-linecap="round" stroke-linejoin="round"></path>
               </svg>
             </div>
 
-            <input id="inputBusqueda" oninput="filtrarProductos()" class="w-full bg-transparent border-none p-0 text-[13px] font-medium text-slate-800 placeholder-slate-400 focus:ring-0 focus:outline-none" placeholder="¿Qué se te antoja hoy en Nirgua?" type="text">
+            <input id="inputBusqueda" oninput="filtrarProductos()" class="w-full bg-transparent border-none p-0 text-[13.5px] font-medium text-slate-900 placeholder-slate-500 focus:ring-0 focus:outline-none" placeholder="¿Qué se te antoja hoy en Nirgua?" type="text">
 
-            <div class="flex items-center gap-1.5 ml-2 pl-2 border-l border-slate-200 shrink-0">
-              <button data-mic-btn onclick="activarAsistenteVoz()" id="btn-voz-ia" aria-label="Buscar por voz" title="Dictar por voz" class="btn-tactil p-1 rounded-full text-slate-400 hover:text-[#FF4B3A] transition-all" type="button">
-                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <div class="flex items-center gap-0.5 ml-1.5 pl-1.5 border-l border-slate-200 shrink-0">
+              <button data-mic-btn onclick="activarAsistenteVoz()" id="btn-voz-ia" aria-label="Buscar por voz" title="Dictar por voz" class="btn-tactil w-9 h-9 rounded-xl text-slate-500 hover:text-[#D82D1C] hover:bg-slate-100 flex items-center justify-center transition-all" type="button">
+                <svg aria-hidden="true" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" stroke-linecap="round" stroke-linejoin="round"></path>
                 </svg>
               </button>
-              <button onclick="abrirSelectorCapturaLista()" aria-label="Escanear lista o foto" title="Escanear lista o foto" class="btn-tactil p-1 text-slate-400 hover:text-[#FF4B3A] transition-colors" type="button">
-                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <button onclick="abrirSelectorCapturaLista()" aria-label="Escanear lista o foto" title="Escanear lista o foto" class="btn-tactil w-9 h-9 rounded-xl text-slate-500 hover:text-[#D82D1C] hover:bg-slate-100 flex items-center justify-center transition-colors" type="button">
+                <svg aria-hidden="true" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" stroke-linecap="round" stroke-linejoin="round"></path>
                 </svg>
               </button>
@@ -923,195 +936,198 @@
       </div>
 
       <!-- CONTENIDO PRINCIPAL SCROLLEABLE -->
-      <main id="main-catalogo" class="flex-1 px-4 -mt-3.5 space-y-5 overflow-y-auto no-scrollbar pb-36 relative z-20">
+      <main id="main-catalogo" class="flex-1 px-4 -mt-3.5 space-y-4 overflow-y-auto no-scrollbar pb-44 relative z-20">
 
         <!-- BANNER PROMOCIONAL NAVY (#0B1B3D): 20+ PRODUCTOS = ENVÍO GRATIS -->
-        <section id="banner-promo-delivery-gratis" class="rounded-3xl px-4 py-3.5 text-white relative overflow-hidden bg-[#0B1B3D] border border-white/10 mt-1 shadow-[0_12px_28px_-4px_rgba(11,27,61,0.24)]" data-purpose="promotional-banner">
-          <div class="absolute -top-16 -right-16 w-48 h-48 bg-[#FF4B3A]/20 rounded-full blur-3xl pointer-events-none"></div>
-          <div class="absolute -bottom-10 -left-12 w-36 h-36 bg-blue-500/15 rounded-full blur-2xl pointer-events-none"></div>
-
-          <div class="flex items-center justify-between gap-2 relative z-10">
-            <div class="max-w-[63%] space-y-1.5">
-              <h1 class="text-[19px] font-extrabold leading-snug tracking-tight text-white">¡20+ Productos = Envío Gratis!</h1>
-              <p class="text-[11.5px] text-slate-200 leading-tight font-medium">Por la compra de 20 artículos o más, el delivery va por la casa en todo Nirgua</p>
+        <section id="banner-promo-delivery-gratis" class="rounded-3xl px-4 py-3.5 text-white relative overflow-hidden bg-[#0B1B3D] border border-white/10 mt-1 shadow-[0_10px_24px_-6px_rgba(11,27,61,0.28)]" data-purpose="promotional-banner">
+          <div class="flex items-center justify-between gap-2.5 relative z-10">
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <h1 class="text-[18px] font-extrabold leading-snug tracking-tight text-white text-balance">¡20+ Productos = Envío Gratis!</h1>
+              <p class="text-[11.5px] text-slate-200 leading-snug font-medium">Con 20 artículos o más, el delivery es gratis en todo Nirgua</p>
 
               <!-- Barra de progreso en vivo para la promo 20+ -->
               <div class="pt-0.5 space-y-1">
                 <div class="flex items-center gap-2">
-                  <span id="badge-contador-promo-20" class="text-[9px] font-black font-mono bg-white/15 text-white border border-white/20 px-2 py-0.5 rounded-full">0/20</span>
-                  <span id="txt-estado-promo-20" class="text-[10px] text-slate-200 font-medium">Faltan 20</span>
+                  <span id="badge-contador-promo-20" class="text-[10px] font-bold bg-white/15 text-white border border-white/20 px-2 py-0.5 rounded-full">0/20</span>
+                  <span id="txt-estado-promo-20" class="text-[10.5px] text-slate-200 font-medium">Faltan 20</span>
                 </div>
-                <div class="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
-                  <div id="barra-progreso-promo-20" class="bg-gradient-to-r from-[#FF4B3A] to-emerald-400 h-1.5 rounded-full transition-all duration-300" style="width: 0%;"></div>
+                <div class="w-full bg-white/15 rounded-full h-1.5 overflow-hidden">
+                  <div id="barra-progreso-promo-20" class="bg-gradient-to-r from-[#FF5E00] to-emerald-400 h-1.5 rounded-full transition-all duration-300" style="width: 0%;"></div>
                 </div>
               </div>
 
               <div class="pt-1">
-                <button onclick="cambiarSeccion('viveres')" class="btn-tactil inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white text-[#D82D1C] text-xs font-extrabold shadow-md hover:bg-slate-50 transition-all" type="button">
+                <button onclick="cambiarSeccion('viveres')" class="btn-tactil min-h-[36px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white text-[#D82D1C] text-xs font-extrabold shadow-sm hover:bg-slate-50 transition-all" type="button">
                   <span>Ver Ofertas</span>
                   <span class="material-symbols-outlined text-sm leading-none">arrow_forward</span>
                 </button>
               </div>
             </div>
 
-            <div class="w-28 h-28 shrink-0 flex items-center justify-center -my-2 -mr-1 relative z-10">
-              <img alt="Repartidor Pedido Flash" class="w-full h-full object-contain rounded-2xl drop-shadow-md shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCuCrf5xDPZ6sbBwlEVB-W0NIMCaNVuqWsfn38c5FzxrF0kr_Xep5We1SZwMymwH28wUe39W9JVkSfhkncJr-Y6-XGOlZeL069Up0ghcEwUt0jGWDkFgHzhgHiS4kXLLbNeB8jgbpfuMF1vpXRpMtGs8Wq-ryR5hAI8IYEBjv95lW3uWh2HcqaqfGVHeYkOuVVO3MY9AxlI_eXSxXRRiHuK7wnBkmyZCBUaO7VQaL85cCM3yg6-Dvw7" onerror="this.onerror=null; this.src='img/moto.webp';">
+            <div class="w-[100px] h-[100px] shrink-0 flex items-center justify-center relative z-10">
+              <img alt="Repartidor Pedido Flash" class="w-full h-full object-contain rounded-2xl shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCuCrf5xDPZ6sbBwlEVB-W0NIMCaNVuqWsfn38c5FzxrF0kr_Xep5We1SZwMymwH28wUe39W9JVkSfhkncJr-Y6-XGOlZeL069Up0ghcEwUt0jGWDkFgHzhgHiS4kXLLbNeB8jgbpfuMF1vpXRpMtGs8Wq-ryR5hAI8IYEBjv95lW3uWh2HcqaqfGVHeYkOuVVO3MY9AxlI_eXSxXRRiHuK7wnBkmyZCBUaO7VQaL85cCM3yg6-Dvw7" onerror="this.onerror=null; this.src='img/moto.webp';">
             </div>
           </div>
         </section>
 
         <!-- PÍLDORAS DE FILTRO HORIZONTAL -->
-        <section id="home-filter-pills" class="flex items-center overflow-x-auto no-scrollbar py-0.5 -mx-4 px-4 gap-2.5" data-purpose="category-filter-pills">
-          <button id="pill-home-todo" onclick="seleccionarFiltroHome('todo')" class="pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0B1E36] text-white text-xs font-bold shadow-md shadow-[#0B1E36]/20 active:scale-95 transition-all" type="button">
+        <section id="home-filter-pills" class="flex items-center overflow-x-auto no-scrollbar py-0.5 -mx-4 px-4 gap-2" data-purpose="category-filter-pills">
+          <button id="pill-home-todo" onclick="seleccionarFiltroHome('todo')" class="pill-filtro-home min-h-[38px] shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0B1E36] text-white text-xs font-bold shadow-sm active:scale-95 transition-all" type="button">
             <span class="material-symbols-outlined text-[17px] leading-none">apps</span>
             <span>Todo</span>
           </button>
-          <button id="pill-home-comida" onclick="seleccionarFiltroHome('comida')" class="pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200/90 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
-            <span class="material-symbols-outlined text-[17px] text-[#FF4B3A] group-hover:scale-105 transition-transform leading-none">restaurant</span>
+          <button id="pill-home-comida" onclick="seleccionarFiltroHome('comida')" class="pill-filtro-home min-h-[38px] shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
+            <span class="material-symbols-outlined text-[17px] text-[#D82D1C] group-hover:scale-105 transition-transform leading-none">restaurant</span>
             <span>Restaurantes</span>
           </button>
-          <button id="pill-home-viveres" onclick="seleccionarFiltroHome('viveres')" class="pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200/90 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
-            <span class="material-symbols-outlined text-[17px] text-emerald-600 group-hover:scale-105 transition-transform leading-none">shopping_cart</span>
+          <button id="pill-home-viveres" onclick="seleccionarFiltroHome('viveres')" class="pill-filtro-home min-h-[38px] shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
+            <span class="material-symbols-outlined text-[17px] text-emerald-700 group-hover:scale-105 transition-transform leading-none">shopping_cart</span>
             <span>Supermercados</span>
           </button>
-          <button id="pill-home-farmacia" onclick="seleccionarFiltroHome('farmacia')" class="pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200/90 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
-            <span class="material-symbols-outlined text-[17px] text-red-600 group-hover:scale-105 transition-transform leading-none">local_pharmacy</span>
+          <button id="pill-home-farmacia" onclick="seleccionarFiltroHome('farmacia')" class="pill-filtro-home min-h-[38px] shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
+            <span class="material-symbols-outlined text-[17px] text-red-700 group-hover:scale-105 transition-transform leading-none">local_pharmacy</span>
             <span>Farmacia</span>
           </button>
-          <button id="pill-home-bebidas" onclick="seleccionarFiltroHome('bebidas')" class="pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200/90 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
+          <button id="pill-home-bebidas" onclick="seleccionarFiltroHome('bebidas')" class="pill-filtro-home min-h-[38px] shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
             <span class="material-symbols-outlined text-[17px] text-blue-700 group-hover:scale-105 transition-transform leading-none">local_bar</span>
             <span>Licores, Jugos &amp; Bebidas</span>
           </button>
-          <button id="pill-home-transporte" onclick="seleccionarFiltroHome('transporte')" class="pill-filtro-home shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200/90 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
-            <span class="material-symbols-outlined text-[17px] text-amber-500 group-hover:scale-105 transition-transform leading-none">two_wheeler</span>
+          <button id="pill-home-transporte" onclick="seleccionarFiltroHome('transporte')" class="pill-filtro-home min-h-[38px] shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200 shadow-subtle-card hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all group" type="button">
+            <span class="material-symbols-outlined text-[17px] text-amber-600 group-hover:scale-105 transition-transform leading-none">two_wheeler</span>
             <span>Transporte</span>
           </button>
         </section>
 
         <!-- MENÚ PRINCIPAL: CUADROS BLANCOS DE CATEGORÍAS -->
         <div id="menu-principal-servicios" class="space-y-3" data-purpose="categories-grid">
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-2 gap-3 items-stretch">
             <!-- 1. Víveres -->
-            <button onclick="cambiarSeccion('viveres')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
-              <span class="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/95 text-slate-900 text-[9.5px] font-extrabold shadow-sm border border-slate-200/90">
-                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                <span>Envíos 15m</span>
-              </span>
-              <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/1728627033.webp" decoding="async" alt="Víveres" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <button onclick="cambiarSeccion('viveres')" class="card-categoria btn-tactil group relative h-full bg-white rounded-2xl p-2.5 shadow-subtle-card border border-[#E6ECF5] hover:shadow-hover-card transition-all cursor-pointer flex flex-col justify-between text-left">
+              <div class="w-full h-24 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center p-1.5">
+                <img src="img/1728627033.webp" decoding="async" alt="Víveres" class="h-full w-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
               </div>
-              <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Víveres</h2>
-                <p class="text-[10.5px] font-medium text-slate-500 mt-0.5 leading-tight">Despensa, Granos y más</p>
+              <div class="mt-2 px-0.5">
+                <div class="flex items-center justify-between gap-1.5">
+                  <h2 class="text-[13.5px] font-extrabold text-[#0B1E36] tracking-tight leading-tight">Víveres</h2>
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[9.5px] font-bold border border-amber-200/80 shrink-0">15 min</span>
+                </div>
+                <p class="text-[11px] font-medium text-slate-600 mt-0.5 leading-tight">Despensa, Granos y más</p>
               </div>
             </button>
 
             <!-- 2. Bebidas -->
-            <button onclick="cambiarSeccion('bebidas')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
-              <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/bebidas.webp" decoding="async" alt="Bebidas" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <button onclick="cambiarSeccion('bebidas')" class="card-categoria btn-tactil group relative h-full bg-white rounded-2xl p-2.5 shadow-subtle-card border border-[#E6ECF5] hover:shadow-hover-card transition-all cursor-pointer flex flex-col justify-between text-left">
+              <div class="w-full h-24 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center p-1.5">
+                <img src="img/bebidas.webp" decoding="async" alt="Bebidas" class="h-full w-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
               </div>
-              <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Bebidas</h2>
-                <p class="text-[10.5px] font-medium text-slate-500 mt-0.5 leading-tight">Refrescos, Jugos, Licores y más</p>
+              <div class="mt-2 px-0.5">
+                <h2 class="text-[13.5px] font-extrabold text-[#0B1E36] tracking-tight leading-tight">Bebidas</h2>
+                <p class="text-[11px] font-medium text-slate-600 mt-0.5 leading-tight">Refrescos, Jugos, Licores y más</p>
               </div>
             </button>
 
             <!-- 3. Comida Rápida -->
-            <button onclick="cambiarSeccion('comida')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
-              <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/comidarap.webp" decoding="async" alt="Comida Rápida" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <button onclick="cambiarSeccion('comida')" class="card-categoria btn-tactil group relative h-full bg-white rounded-2xl p-2.5 shadow-subtle-card border border-[#E6ECF5] hover:shadow-hover-card transition-all cursor-pointer flex flex-col justify-between text-left">
+              <div class="w-full h-24 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center p-1.5">
+                <img src="img/comidarap.webp" decoding="async" alt="Comida Rápida" class="h-full w-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
               </div>
-              <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Comida Rápida, Almuerzos y Más</h2>
+              <div class="mt-2 px-0.5">
+                <h2 class="text-[13.5px] font-extrabold text-[#0B1E36] tracking-tight leading-tight">Comida Rápida, Almuerzos y Más</h2>
               </div>
             </button>
 
             <!-- 4. Farmacia -->
-            <button onclick="cambiarSeccion('farmacia')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
-              <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/farmacia.webp" decoding="async" alt="Farmacia" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <button onclick="cambiarSeccion('farmacia')" class="card-categoria btn-tactil group relative h-full bg-white rounded-2xl p-2.5 shadow-subtle-card border border-[#E6ECF5] hover:shadow-hover-card transition-all cursor-pointer flex flex-col justify-between text-left">
+              <div class="w-full h-24 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center p-1.5">
+                <img src="img/farmacia.webp" decoding="async" alt="Farmacia" class="h-full w-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
               </div>
-              <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Farmacia</h2>
+              <div class="mt-2 px-0.5">
+                <h2 class="text-[13.5px] font-extrabold text-[#0B1E36] tracking-tight leading-tight">Farmacia</h2>
+                <p class="text-[11px] font-medium text-slate-600 mt-0.5 leading-tight">Salud y récipe 24H</p>
               </div>
             </button>
 
             <!-- 5. Carnes & Pollo -->
-            <button onclick="cambiarSeccion('carnes')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
-              <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/carniceria.webp" loading="lazy" decoding="async" alt="Carnes & Pollo" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <button onclick="cambiarSeccion('carnes')" class="card-categoria btn-tactil group relative h-full bg-white rounded-2xl p-2.5 shadow-subtle-card border border-[#E6ECF5] hover:shadow-hover-card transition-all cursor-pointer flex flex-col justify-between text-left">
+              <div class="w-full h-24 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center p-1.5">
+                <img src="img/carniceria.webp" loading="lazy" decoding="async" alt="Carnes & Pollo" class="h-full w-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
               </div>
-              <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Carnes &amp; Pollo</h2>
+              <div class="mt-2 px-0.5">
+                <h2 class="text-[13.5px] font-extrabold text-[#0B1E36] tracking-tight leading-tight">Carnes &amp; Pollo</h2>
+                <p class="text-[11px] font-medium text-slate-600 mt-0.5 leading-tight">Cortes frescos al peso</p>
               </div>
             </button>
 
             <!-- 6. Charcutería -->
-            <button onclick="cambiarSeccion('charcuteria')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
-              <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/charcuteria.webp" loading="lazy" decoding="async" alt="Charcutería" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <button onclick="cambiarSeccion('charcuteria')" class="card-categoria btn-tactil group relative h-full bg-white rounded-2xl p-2.5 shadow-subtle-card border border-[#E6ECF5] hover:shadow-hover-card transition-all cursor-pointer flex flex-col justify-between text-left">
+              <div class="w-full h-24 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center p-1.5">
+                <img src="img/charcuteria.webp" loading="lazy" decoding="async" alt="Charcutería" class="h-full w-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
               </div>
-              <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Charcutería</h2>
+              <div class="mt-2 px-0.5">
+                <h2 class="text-[13.5px] font-extrabold text-[#0B1E36] tracking-tight leading-tight">Charcutería</h2>
+                <p class="text-[11px] font-medium text-slate-600 mt-0.5 leading-tight">Quesos y embutidos</p>
               </div>
             </button>
 
             <!-- 7. Panadería -->
-            <button onclick="cambiarSeccion('panaderia')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
-              <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/pan.webp" loading="lazy" decoding="async" alt="Panadería" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <button onclick="cambiarSeccion('panaderia')" class="card-categoria btn-tactil group relative h-full bg-white rounded-2xl p-2.5 shadow-subtle-card border border-[#E6ECF5] hover:shadow-hover-card transition-all cursor-pointer flex flex-col justify-between text-left">
+              <div class="w-full h-24 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center p-1.5">
+                <img src="img/pan.webp" loading="lazy" decoding="async" alt="Panadería" class="h-full w-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
               </div>
-              <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Panadería</h2>
+              <div class="mt-2 px-0.5">
+                <h2 class="text-[13.5px] font-extrabold text-[#0B1E36] tracking-tight leading-tight">Panadería</h2>
+                <p class="text-[11px] font-medium text-slate-600 mt-0.5 leading-tight">Recién horneado hoy</p>
               </div>
             </button>
 
             <!-- 8. Verduras -->
-            <button onclick="cambiarSeccion('verduras')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
-              <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/verdura.webp" loading="lazy" decoding="async" alt="Verduras" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <button onclick="cambiarSeccion('verduras')" class="card-categoria btn-tactil group relative h-full bg-white rounded-2xl p-2.5 shadow-subtle-card border border-[#E6ECF5] hover:shadow-hover-card transition-all cursor-pointer flex flex-col justify-between text-left">
+              <div class="w-full h-24 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center p-1.5">
+                <img src="img/verdura.webp" loading="lazy" decoding="async" alt="Verduras" class="h-full w-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
               </div>
-              <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Verduras</h2>
+              <div class="mt-2 px-0.5">
+                <h2 class="text-[13.5px] font-extrabold text-[#0B1E36] tracking-tight leading-tight">Verduras</h2>
+                <p class="text-[11px] font-medium text-slate-600 mt-0.5 leading-tight">Frutas y vegetales frescos</p>
               </div>
             </button>
 
             <!-- 9. Limpieza -->
-            <button onclick="cambiarSeccion('limpieza')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
-              <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/limpieza.webp" loading="lazy" decoding="async" alt="Limpieza" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <button onclick="cambiarSeccion('limpieza')" class="card-categoria btn-tactil group relative h-full bg-white rounded-2xl p-2.5 shadow-subtle-card border border-[#E6ECF5] hover:shadow-hover-card transition-all cursor-pointer flex flex-col justify-between text-left">
+              <div class="w-full h-24 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center p-1.5">
+                <img src="img/limpieza.webp" loading="lazy" decoding="async" alt="Limpieza" class="h-full w-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
               </div>
-              <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Limpieza</h2>
+              <div class="mt-2 px-0.5">
+                <h2 class="text-[13.5px] font-extrabold text-[#0B1E36] tracking-tight leading-tight">Limpieza</h2>
+                <p class="text-[11px] font-medium text-slate-600 mt-0.5 leading-tight">Hogar e higiene</p>
               </div>
             </button>
 
             <!-- 10. Ferretería -->
-            <button onclick="cambiarSeccion('ferreteria')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex flex-col justify-between text-left">
-              <div class="w-full h-24 my-1 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                <img src="img/ferreteria.webp" loading="lazy" decoding="async" alt="Ferretería" class="h-full w-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <button onclick="cambiarSeccion('ferreteria')" class="card-categoria btn-tactil group relative h-full bg-white rounded-2xl p-2.5 shadow-subtle-card border border-[#E6ECF5] hover:shadow-hover-card transition-all cursor-pointer flex flex-col justify-between text-left">
+              <div class="w-full h-24 rounded-xl overflow-hidden bg-[#F4F6FB] flex items-center justify-center p-1.5">
+                <img src="img/ferreteria.webp" loading="lazy" decoding="async" alt="Ferretería" class="h-full w-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform duration-300" onerror="this.onerror=null; this.src='img/logo.webp';">
               </div>
-              <div class="mt-1">
-                <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Ferretería</h2>
+              <div class="mt-2 px-0.5">
+                <h2 class="text-[13.5px] font-extrabold text-[#0B1E36] tracking-tight leading-tight">Ferretería</h2>
+                <p class="text-[11px] font-medium text-slate-600 mt-0.5 leading-tight">Herramientas y materiales</p>
               </div>
             </button>
 
             <!-- 11. Transporte Flash (Banner Card) -->
-            <button onclick="cambiarSeccion('transporte')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#EEF2F6] hover:shadow-hover-card transition-all cursor-pointer overflow-hidden flex items-center justify-between gap-3 col-span-2">
-              <div class="flex items-center gap-3">
-                <div class="w-14 h-14 rounded-xl overflow-hidden flex items-center justify-center group-hover:scale-105 transition-transform duration-300 relative bg-slate-50 shrink-0 border border-slate-100">
-                  <img src="img/taxi.webp" loading="lazy" decoding="async" alt="Transporte" class="w-full h-full object-contain p-1" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <button onclick="cambiarSeccion('transporte')" class="card-categoria btn-tactil group relative bg-white rounded-2xl p-3 shadow-subtle-card border border-[#E6ECF5] hover:shadow-hover-card transition-all cursor-pointer flex items-center justify-between gap-3 col-span-2 min-h-[76px]">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-14 h-14 rounded-xl overflow-hidden flex items-center justify-center group-hover:scale-[1.03] transition-transform duration-300 relative bg-[#F4F6FB] shrink-0 border border-slate-100 p-1">
+                  <img src="img/taxi.webp" loading="lazy" decoding="async" alt="Transporte" class="w-full h-full object-contain" onerror="this.onerror=null; this.src='img/logo.webp';">
                 </div>
-                <div class="text-left">
+                <div class="text-left min-w-0">
                   <div class="flex items-center gap-1.5">
-                    <h2 class="text-sm font-extrabold text-slate-900 tracking-tight">Transporte Flash</h2>
-                    <span class="bg-emerald-500/15 text-emerald-700 font-extrabold text-[9px] px-2 py-0.5 rounded-full">GPS</span>
+                    <h2 class="text-[14px] font-extrabold text-[#0B1E36] tracking-tight">Transporte Flash</h2>
+                    <span class="bg-emerald-50 text-emerald-800 border border-emerald-200/80 font-extrabold text-[9.5px] px-2 py-0.5 rounded-full shrink-0">GPS</span>
                   </div>
-                  <p class="text-[11px] text-slate-500 font-semibold leading-tight mt-0.5">Motos y Carros en Nirgua al instante</p>
+                  <p class="text-[11.5px] text-slate-600 font-medium leading-tight mt-0.5">Motos y Carros en Nirgua al instante</p>
                 </div>
               </div>
-              <div class="w-8 h-8 rounded-full bg-[#FF4B3A]/10 text-[#FF4B3A] flex items-center justify-center shrink-0">
+              <div class="w-9 h-9 rounded-full bg-[#D82D1C]/10 text-[#D82D1C] flex items-center justify-center shrink-0">
                 <i data-lucide="chevron-right" class="w-4 h-4"></i>
               </div>
             </button>
@@ -1248,7 +1264,7 @@
               <div class="p-4 pt-0 relative flex flex-col gap-2.5">
                 <div class="flex items-end justify-between -mt-9">
                   <div class="relative w-[72px] h-[72px] rounded-2xl bg-white p-1 shadow-md">
-                    <img id="local-hero-logo" src="img/moravos.webp" alt="Logo del Local" class="w-full h-full rounded-xl object-cover" onerror="this.onerror=null; this.src='img/logo.webp';">
+                    <img id="local-hero-logo" src="img/moravos.webp" alt="Logo del Local" class="w-full h-full rounded-xl object-contain bg-white" onerror="this.onerror=null; this.src='img/logo.webp';">
                   </div>
                 </div>
 
@@ -1524,32 +1540,32 @@
 
                 <div class="grid grid-cols-3 gap-3 items-stretch">
                   <button type="button" onclick="abrirServicioTransporte('viajes')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
-                    <img src="img/viajes.webp" alt="Viajes" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/taxi icon.webp';">
+                    <img src="img/viajes.webp" alt="Viajes" class="w-14 h-14 object-contain rounded-[12px] bg-[#1E1B2E]/60 p-0.5" onerror="this.onerror=null; this.src='img/taxi icon.webp';">
                     <span class="text-[13px] leading-[18px] font-medium text-white text-center">Viajes</span>
                   </button>
 
                   <button type="button" onclick="abrirServicioTransporte('moto')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
-                    <img src="img/moto.webp" alt="Moto" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/logo.webp';">
+                    <img src="img/moto.webp" alt="Moto" class="w-14 h-14 object-contain rounded-[12px] bg-[#1E1B2E]/60 p-0.5" onerror="this.onerror=null; this.src='img/logo.webp';">
                     <span class="text-[13px] leading-[18px] font-medium text-white text-center">Moto</span>
                   </button>
 
                   <button type="button" onclick="abrirServicioTransporte('envios')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
-                    <img src="img/envios.webp" alt="Envíos" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/logo.webp';">
+                    <img src="img/envios.webp" alt="Envíos" class="w-14 h-14 object-contain rounded-[12px] bg-[#1E1B2E]/60 p-0.5" onerror="this.onerror=null; this.src='img/logo.webp';">
                     <span class="text-[13px] leading-[18px] font-medium text-white text-center">Envíos</span>
                   </button>
 
                   <button type="button" onclick="abrirServicioTransporte('programar')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
-                    <img src="img/programar.webp" alt="Programar" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/logo.webp';">
+                    <img src="img/programar.webp" alt="Programar" class="w-14 h-14 object-contain rounded-[12px] bg-[#1E1B2E]/60 p-0.5" onerror="this.onerror=null; this.src='img/logo.webp';">
                     <span class="text-[13px] leading-[18px] font-medium text-white text-center">Programar</span>
                   </button>
 
                   <button type="button" onclick="abrirServicioTransporte('viaja_otro')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
-                    <img src="img/viaja_otro.webp" alt="Viaja otro" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/logo.webp';">
+                    <img src="img/viaja_otro.webp" alt="Viaja otro" class="w-14 h-14 object-contain rounded-[12px] bg-[#1E1B2E]/60 p-0.5" onerror="this.onerror=null; this.src='img/logo.webp';">
                     <span class="text-[13px] leading-[18px] font-medium text-white text-center">Viaja otro</span>
                   </button>
 
                   <button type="button" onclick="abrirServicioTransporte('mascotas')" class="btn-tactil h-full rounded-[16px] bg-[#2E2A42] hover:bg-[#3A3550] text-white border border-[#484459] p-3 flex flex-col items-center justify-center gap-2 transition-colors">
-                    <img src="img/mascotas.webp" alt="Mascotas" class="w-14 h-14 object-cover rounded-[12px]" onerror="this.onerror=null; this.src='img/logo.webp';">
+                    <img src="img/mascotas.webp" alt="Mascotas" class="w-14 h-14 object-contain rounded-[12px] bg-[#1E1B2E]/60 p-0.5" onerror="this.onerror=null; this.src='img/logo.webp';">
                     <span class="text-[13px] leading-[18px] font-medium text-white text-center">Mascotas</span>
                   </button>
                 </div>
@@ -1558,7 +1574,7 @@
               <!-- Anuncio promocional: Carreras dentro del pueblo de Nirgua -->
               <section aria-label="Anuncio de tarifas en Nirgua">
                 <div class="w-full text-left rounded-[16px] bg-[#2E2A42] text-white border border-[#484459] p-4 flex items-center gap-3">
-                  <img src="img/promo_nirgua.webp" alt="Promoción local Pedido Flash" class="w-16 h-16 object-cover rounded-[12px] shrink-0" onerror="this.onerror=null; this.src='img/moto.webp';">
+                  <img src="img/promo_nirgua.webp" alt="Promoción local Pedido Flash" class="w-16 h-16 object-contain rounded-[12px] bg-[#1E1B2E]/60 p-0.5 shrink-0" onerror="this.onerror=null; this.src='img/moto.webp';">
 
                   <div class="flex flex-col gap-1 flex-1 min-w-0">
                     <span class="inline-flex items-center gap-1 w-fit rounded-full bg-[#36D1A6] text-[#002117] px-2.5 py-0.5 text-[11px] leading-[14px] font-bold">
@@ -1770,7 +1786,7 @@
                 <article class="w-full rounded-[20px] bg-[#2E2A42] text-white border border-[#484459] p-4 flex flex-col gap-3 shadow-md">
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
-                      <img id="img-confirmar-viaje-vehiculo" src="img/viajes.webp" onerror="this.onerror=null; this.src='img/moto.webp';" alt="Vehículo Pedido Flash" class="w-16 h-16 object-cover rounded-[12px] bg-[#1E1B2E] shrink-0">
+                      <img id="img-confirmar-viaje-vehiculo" src="img/viajes.webp" onerror="this.onerror=null; this.src='img/moto.webp';" alt="Vehículo Pedido Flash" class="w-16 h-16 object-contain rounded-[12px] bg-[#1E1B2E] p-0.5 shrink-0">
                       <div class="flex flex-col gap-0.5 min-w-0">
                         <span id="lbl-confirmar-viaje-eta" class="text-[11px] leading-[14px] tracking-[0.2px] text-[#36D1A6] font-bold">
                           Llega en 4 min
@@ -2100,7 +2116,7 @@
                 <article class="w-full rounded-[20px] bg-[#2E2A42] text-white border border-[#484459] p-4 flex flex-col gap-3 shadow-md">
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
-                      <img src="img/envios.webp" onerror="this.onerror=null; this.src='img/moto.webp';" alt="Moto Envíos Flash" class="w-16 h-16 object-cover rounded-[12px] bg-[#1E1B2E] shrink-0">
+                      <img src="img/envios.webp" onerror="this.onerror=null; this.src='img/moto.webp';" alt="Moto Envíos Flash" class="w-16 h-16 object-contain rounded-[12px] bg-[#1E1B2E] p-0.5 shrink-0">
                       <div class="flex flex-col gap-0.5 min-w-0">
                         <span class="text-[11px] font-bold text-[#36D1A6]">
                           Busca el paquete en 4 min
@@ -2309,7 +2325,7 @@
 
                 <div class="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Tipo de vehículo">
                   <button id="btn-prog-veh-carro" onclick="seleccionarVehiculoProgramar('carro')" type="button" role="radio" aria-checked="true" class="btn-tactil rounded-[16px] bg-[#2E2A42] text-white border-2 border-[#36D1A6] p-3 flex items-center gap-3 text-left transition-colors">
-                    <img src="img/viajes.webp" onerror="this.onerror=null; this.src='img/taxi icon.webp';" alt="Carro Pedido Flash" class="w-11 h-11 object-cover rounded-[10px] shrink-0 bg-[#1E1B2E]">
+                    <img src="img/viajes.webp" onerror="this.onerror=null; this.src='img/taxi icon.webp';" alt="Carro Pedido Flash" class="w-11 h-11 object-contain rounded-[10px] shrink-0 bg-[#1E1B2E] p-0.5">
                     <div class="flex flex-col min-w-0">
                       <span id="lbl-prog-veh-carro-nombre" class="text-[14px] font-bold text-white">Carro</span>
                       <span id="lbl-prog-veh-carro-precio" class="text-[11px] text-[#B8B4C8] tabular-nums">Desde $2.50</span>
@@ -2317,7 +2333,7 @@
                   </button>
 
                   <button id="btn-prog-veh-moto" onclick="seleccionarVehiculoProgramar('moto')" type="button" role="radio" aria-checked="false" class="btn-tactil rounded-[16px] bg-[#F4F3F8] text-[#0B0B0B] border-2 border-transparent p-3 flex items-center gap-3 text-left transition-colors hover:opacity-95">
-                    <img src="img/moto.webp" onerror="this.onerror=null; this.src='img/logo.webp';" alt="Moto Pedido Flash" class="w-11 h-11 object-cover rounded-[10px] shrink-0 bg-white">
+                    <img src="img/moto.webp" onerror="this.onerror=null; this.src='img/logo.webp';" alt="Moto Pedido Flash" class="w-11 h-11 object-contain rounded-[10px] shrink-0 bg-white p-0.5">
                     <div class="flex flex-col min-w-0">
                       <span id="lbl-prog-veh-moto-nombre" class="text-[14px] font-bold text-[#0B0B0B]">Moto</span>
                       <span id="lbl-prog-veh-moto-precio" class="text-[11px] text-[#484459] tabular-nums">Desde $0.70</span>
@@ -2383,7 +2399,7 @@
               <section aria-label="Reserva programada">
                 <article class="w-full rounded-[20px] bg-[#2E2A42] text-white border border-[#484459] p-4 flex flex-col gap-3 shadow-md">
                   <div class="flex items-center gap-3 min-w-0">
-                    <img id="img-prog-paso2-vehiculo" src="img/viajes.webp" onerror="this.onerror=null; this.src='img/taxi icon.webp';" alt="Vehículo reservado Pedido Flash" class="w-16 h-16 object-cover rounded-[12px] bg-[#1E1B2E] shrink-0">
+                    <img id="img-prog-paso2-vehiculo" src="img/viajes.webp" onerror="this.onerror=null; this.src='img/taxi icon.webp';" alt="Vehículo reservado Pedido Flash" class="w-16 h-16 object-contain rounded-[12px] bg-[#1E1B2E] p-0.5 shrink-0">
                     <div class="flex flex-col gap-0.5 min-w-0">
                       <span class="text-[11px] font-bold text-[#36D1A6]">
                         Reserva programada
@@ -3020,13 +3036,13 @@
               <div class="absolute left-3.5 flex items-center pointer-events-none text-secondary">
                 <span class="material-symbols-outlined text-[20px]">search</span>
               </div>
-              <input id="inputBusquedaFarmacia" oninput="filtrarFarmacia()" class="w-full bg-white border border-[#E2E6F0] text-[#0B1B3D] placeholder:text-[#8D96A8] pl-10 pr-20 py-2.5 rounded-2xl text-[13px] font-medium shadow-[0_2px_8px_rgba(11,27,61,0.03)] focus:border-[#FF4B3A] focus:ring-2 focus:ring-[#FF4B3A]/20 focus:outline-none transition-all" placeholder="Buscar analgésicos, vitaminas, fórmulas..." type="search">
-              <div class="absolute right-2.5 flex items-center gap-1 text-secondary">
-                <button data-mic-btn aria-label="Búsqueda por voz" onclick="activarAsistenteVoz('inputBusquedaFarmacia')" class="btn-tactil w-7 h-7 flex items-center justify-center rounded-full hover:text-[#FF4B3A] transition-all" type="button">
-                  <span class="material-symbols-outlined text-[18px]">mic</span>
+              <input id="inputBusquedaFarmacia" oninput="filtrarFarmacia()" class="w-full bg-white border border-[#E2E6F0] text-[#0B1B3D] placeholder:text-slate-500 pl-10 pr-24 py-2.5 rounded-2xl text-[13px] font-medium shadow-[0_2px_8px_rgba(11,27,61,0.03)] focus:border-[#FF4B3A] focus:ring-2 focus:ring-[#FF4B3A]/20 focus:outline-none transition-all" placeholder="Buscar analgésicos, vitaminas, fórmulas..." type="search">
+              <div class="absolute right-1.5 flex items-center gap-0.5 text-secondary">
+                <button data-mic-btn aria-label="Búsqueda por voz" onclick="activarAsistenteVoz('inputBusquedaFarmacia')" class="btn-tactil w-9 h-9 flex items-center justify-center rounded-xl hover:bg-slate-100 hover:text-[#D82D1C] transition-all" type="button">
+                  <span class="material-symbols-outlined text-[19px]">mic</span>
                 </button>
-                <button aria-label="Escanear récipe o lista" onclick="abrirSelectorCapturaLista()" class="btn-tactil w-7 h-7 flex items-center justify-center rounded-full hover:text-[#FF4B3A]" type="button">
-                  <span class="material-symbols-outlined text-[18px]">barcode_scanner</span>
+                <button aria-label="Escanear récipe o lista" onclick="abrirSelectorCapturaLista()" class="btn-tactil w-9 h-9 flex items-center justify-center rounded-xl hover:bg-slate-100 hover:text-[#D82D1C]" type="button">
+                  <span class="material-symbols-outlined text-[19px]">barcode_scanner</span>
                 </button>
               </div>
             </div>
@@ -3168,8 +3184,8 @@
       </main>
 
       <!-- BOTÓN FLOTANTE "¿NO LO VES? PÍDELO" -->
-      <button id="btn-no-lo-ves" onclick="abrirModalPersonalizado()" type="button" class="btn-tactil absolute z-30 bottom-[74px] left-3 bg-[#0B1E36] hover:bg-slate-900 text-white font-extrabold px-3.5 py-2.5 rounded-full flex items-center gap-1.5 text-xs shadow-lg border border-white/15">
-        <span class="material-symbols-outlined text-[16px] text-[#FF4B3A]" aria-hidden="true">search</span>
+      <button id="btn-no-lo-ves" onclick="abrirModalPersonalizado()" type="button" class="btn-tactil absolute z-30 bottom-[68px] left-3 min-h-[40px] bg-[#0B1E36] hover:bg-slate-900 text-white font-bold px-3.5 py-2 rounded-full flex items-center gap-1.5 text-xs shadow-[0_10px_24px_-6px_rgba(11,27,61,0.5)] border border-white/15">
+        <span class="material-symbols-outlined text-[16px] text-[#FF6A5C]" aria-hidden="true">search</span>
         <span>¿No lo ves? Pídelo</span>
       </button>
 
@@ -3327,70 +3343,69 @@
       </div>
 
       <!-- WIDGET FLOTANTE TOTAL LLEVADO -->
-      <div id="widget-total-flotante" onclick="abrirModalCarrito()" class="absolute z-40 transition-all duration-300 opacity-0 pointer-events-none touch-none select-none cursor-pointer active:scale-95" style="top: 150px; right: 12px;">
-        <div class="bg-[#D82D1C] p-[1.5px] rounded-2xl shadow-glow-coral">
-          <div class="bg-[#0B1B3D] px-3 py-2 rounded-[15px] flex flex-col items-center justify-center text-center text-white">
-            <div class="flex items-center gap-1.5 mb-0.5">
-              <i data-lucide="shopping-cart" class="w-3.5 h-3.5 pointer-events-none text-white"></i>
-              <span id="txt-widget-cant" class="text-[9px] font-black bg-[#D82D1C] text-white px-1.5 py-0.5 rounded-full pointer-events-none">0</span>
-            </div>
-            <span class="text-[8px] text-slate-200 font-bold uppercase tracking-wider block pointer-events-none">Llevas</span>
-            <span id="txt-widget-monto" class="text-xs font-black text-white leading-none pointer-events-none mt-0.5">$0.00</span>
+      <div id="widget-total-flotante" onclick="abrirModalCarrito()" class="absolute z-30 transition-all duration-300 opacity-0 pointer-events-none touch-none select-none cursor-pointer active:scale-95" style="bottom: 68px; right: 12px;">
+        <div class="bg-[#0B1B3D] border border-white/15 px-3.5 py-2 rounded-full shadow-[0_10px_24px_-4px_rgba(11,27,61,0.42)] flex items-center gap-2 text-white">
+          <div class="relative flex items-center justify-center">
+            <i data-lucide="shopping-bag" class="w-4 h-4 pointer-events-none text-white"></i>
+            <span id="txt-widget-cant" class="text-[10px] font-extrabold bg-[#D82D1C] text-white min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center -ml-1.5 -mt-2.5 border border-[#0B1B3D] pointer-events-none">0</span>
+          </div>
+          <div class="flex flex-col leading-tight">
+            <span class="text-[10px] text-slate-300 font-semibold pointer-events-none">Llevas</span>
+            <span id="txt-widget-monto" class="text-xs font-extrabold text-white leading-none pointer-events-none tabular-nums">$0.00</span>
           </div>
         </div>
       </div>
 
-      <!-- BARRA DE NAVEGACIÓN INFERIOR FLOTANTE NAVY (#0B1B3D/95) -->
-      <div id="barra-inferior-cliente" class="absolute bottom-0 left-0 right-0 px-3 pb-2.5 pt-1 pointer-events-none z-40 safe-bottom">
-        <nav class="pointer-events-auto bg-[#0B1B3D]/95 backdrop-blur-xl rounded-3xl border border-white/10 shadow-[0_-8px_30px_rgba(0,0,0,0.35)] px-2.5 flex flex-col gap-1 py-1.5" data-purpose="fixed-bottom-navigation">
-          <div class="flex items-center justify-between px-0.5">
+      <!-- BARRA DE NAVEGACIÓN INFERIOR BLANCA COMPACTA ANCLADA ABAJO — ESTILO 02: ÍCONO QUE SALTA -->
+      <div id="barra-inferior-cliente" class="pf-bottom-nav-wrap absolute bottom-0 left-0 right-0 pointer-events-none z-40">
+        <nav class="pf-bottom-nav pointer-events-auto rounded-t-[18px] px-1.5 pt-1 flex flex-col" data-purpose="fixed-bottom-navigation" aria-label="Navegación principal">
+          <div class="flex items-center justify-between gap-0.5">
             <!-- Inicio -->
-            <button id="nav-btn-inicio" onclick="volverAlMenuPrincipal()" type="button" class="btn-tactil relative flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl bg-[#FF4B3A]/15 text-[#FF4B3A] transition-all duration-200">
-              <div class="flex items-center justify-center">
-                <span class="material-symbols-outlined text-[20px] leading-none" style="font-variation-settings: 'FILL' 1;">home</span>
-              </div>
-              <span class="text-[10px] font-bold tracking-tight leading-none">Inicio</span>
-              <span class="nav-active-dot w-1 h-1 bg-[#FF4B3A] rounded-full"></span>
+            <button id="nav-btn-inicio" onclick="volverAlMenuPrincipal()" type="button" class="btn-tactil pf-nav-item is-active" aria-current="page">
+              <span class="pf-nav-icon-wrap">
+                <span class="material-symbols-outlined pf-nav-icon text-[19px] leading-none" style="font-variation-settings: 'FILL' 1;">home</span>
+              </span>
+              <span class="pf-nav-label">Inicio</span>
+              <span class="nav-active-dot pf-nav-dot"></span>
             </button>
 
             <!-- Catálogo -->
-            <button id="nav-btn-catalogo" onclick="cambiarSeccion('viveres')" type="button" class="btn-tactil relative flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl text-slate-300 hover:text-white transition-all duration-200">
-              <div class="flex items-center justify-center">
-                <span class="material-symbols-outlined text-[20px] leading-none">storefront</span>
-              </div>
-              <span class="text-[10px] font-medium tracking-tight leading-none">Catálogo</span>
-              <span class="nav-active-dot hidden w-1 h-1 bg-[#FF4B3A] rounded-full"></span>
+            <button id="nav-btn-catalogo" onclick="cambiarSeccion('viveres')" type="button" class="btn-tactil pf-nav-item">
+              <span class="pf-nav-icon-wrap">
+                <span class="material-symbols-outlined pf-nav-icon text-[19px] leading-none">storefront</span>
+              </span>
+              <span class="pf-nav-label">Catálogo</span>
+              <span class="nav-active-dot pf-nav-dot hidden"></span>
             </button>
 
             <!-- Transporte (FAB Central Elevado) -->
-            <div class="relative -top-3 flex flex-col items-center group">
-              <button id="nav-btn-transporte" onclick="cambiarSeccion('transporte')" type="button" class="btn-tactil w-10 h-10 rounded-full bg-gradient-to-tr from-[#D82D1C] to-[#ff6a5c] text-white shadow-md flex items-center justify-center transition-transform duration-200 hover:scale-105 border-2 border-[#0B1B3D] ring-2 ring-[#FF4B3A]/30 relative">
-                <span class="material-symbols-outlined text-[20px] leading-none">two_wheeler</span>
-                <span class="absolute -top-1 -right-1 px-1 py-0.5 bg-amber-400 text-slate-900 text-[7.5px] font-extrabold rounded-full uppercase tracking-tighter shadow-sm border border-[#0B1B3D] leading-none">Flash</span>
+            <div class="pf-nav-fab-slot relative -top-2 flex flex-col items-center group">
+              <button id="nav-btn-transporte" onclick="cambiarSeccion('transporte')" type="button" aria-label="Transporte Flash" class="btn-tactil pf-nav-fab w-10 h-10 rounded-full bg-gradient-to-tr from-[#D82D1C] to-[#FF5E00] text-white flex items-center justify-center relative">
+                <span class="material-symbols-outlined pf-nav-icon text-[20px] leading-none">two_wheeler</span>
               </button>
-              <span id="nav-lbl-transporte" class="text-[10px] font-medium text-slate-300 tracking-tight mt-0.5 leading-none">Transporte</span>
+              <span id="nav-lbl-transporte" class="pf-nav-fab-label mt-0.5">Transporte</span>
             </div>
 
             <!-- Rastreo / En Vivo -->
-            <button id="nav-btn-rastreo" onclick="abrirModalRastreoCliente()" type="button" class="btn-tactil relative flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl text-slate-300 hover:text-white transition-all duration-200">
-              <div class="relative flex items-center justify-center">
-                <span id="nav-icono-rastreo" class="material-symbols-outlined text-[20px] leading-none">radar</span>
+            <button id="nav-btn-rastreo" onclick="abrirModalRastreoCliente()" type="button" class="btn-tactil pf-nav-item">
+              <span class="pf-nav-icon-wrap relative">
+                <span id="nav-icono-rastreo" class="material-symbols-outlined pf-nav-icon text-[19px] leading-none">radar</span>
                 <span id="nav-pulse-dot" class="hidden"></span>
-                <span id="nav-static-dot" class="hidden absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#0B1B3D]"></span>
-              </div>
-              <span id="nav-txt-rastreo" class="text-[10px] font-medium tracking-tight leading-none">En Vivo</span>
+                <span id="nav-static-dot" class="hidden absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+              </span>
+              <span id="nav-txt-rastreo" class="pf-nav-label">En Vivo</span>
+              <span class="nav-active-dot pf-nav-dot hidden"></span>
             </button>
 
             <!-- Canasta / Carrito -->
-            <button onclick="abrirModalCarrito()" type="button" class="btn-tactil relative flex flex-col items-center gap-0.5 py-1 px-2.5 rounded-xl text-slate-200 hover:text-white transition-all duration-200">
-              <div class="relative flex items-center justify-center">
-                <span class="material-symbols-outlined text-[20px] leading-none">shopping_bag</span>
-                <span id="badge-nav-cant" class="absolute -top-1.5 -right-2 bg-[#D82D1C] text-white font-black text-[9px] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center shadow-sm">0</span>
-              </div>
-              <span id="badge-nav-monto" class="nav-badge-monto text-[10px] font-extrabold text-white leading-none">$0.00</span>
+            <button onclick="abrirModalCarrito()" type="button" class="btn-tactil pf-nav-item pf-nav-cart" aria-label="Abrir carrito">
+              <span class="pf-nav-icon-wrap relative">
+                <span class="material-symbols-outlined pf-nav-icon text-[19px] leading-none">shopping_bag</span>
+                <span id="badge-nav-cant" class="absolute -top-1.5 -right-2 bg-[#D82D1C] text-white font-black text-[9px] min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center shadow-sm ring-2 ring-white">0</span>
+              </span>
+              <span id="badge-nav-monto" class="nav-badge-monto text-[9.5px] font-extrabold text-[#0f172a] leading-none tabular-nums">$0.00</span>
             </button>
           </div>
-          <div class="w-20 h-0.5 bg-white/20 rounded-full mx-auto my-0.5 pointer-events-none"></div>
         </nav>
       </div>
     </div>
@@ -3400,7 +3415,7 @@
       <div class="anim-modal bg-[#F8F9FD] border-t sm:border border-[#EEF2F6] w-full max-w-md rounded-t-[32px] sm:rounded-3xl p-4 space-y-3 shadow-2xl max-h-[85vh] flex flex-col">
         <div class="flex justify-between items-center border-b border-slate-200 pb-3">
           <div class="flex items-center gap-2.5">
-            <img id="img-modal-local" src="img/logo.webp" alt="Logo Local" class="w-10 h-10 rounded-full object-cover border-2 border-[#D82D1C] shadow-sm" onerror="this.onerror=null; this.src='img/logo.webp';">
+            <img id="img-modal-local" src="img/logo.webp" alt="Logo Local" class="w-10 h-10 rounded-full object-contain bg-white p-0.5 border-2 border-[#D82D1C] shadow-sm" onerror="this.onerror=null; this.src='img/logo.webp';">
             <div>
               <h2 id="titulo-modal-local" class="text-sm font-black text-[#0B1E36] uppercase tracking-wider leading-tight">Nombre del Local</h2>
               <span id="sub-modal-local" class="text-[10px] text-[#D82D1C] font-semibold">Productos disponibles</span>
@@ -3854,55 +3869,55 @@
     </div>
 
     <!-- MODAL FOTO RESULTADO OCR -->
-    <div id="modal-foto-resultado" class="absolute inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden text-slate-100">
-      <div class="anim-modal bg-slate-900 border-t sm:border border-indigo-500/40 w-full max-w-md rounded-t-[32px] sm:rounded-3xl p-4 space-y-3 shadow-2xl max-h-[90vh] flex flex-col">
-        <div class="flex justify-between items-center border-b border-slate-800 pb-2.5 shrink-0">
-          <div class="flex items-center gap-2">
-            <div class="p-2 bg-accent-magenta/20 text-accent-magenta rounded-xl border border-accent-magenta/30">
+    <div id="modal-foto-resultado" class="absolute inset-0 bg-slate-950/65 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden text-[#0F172A]">
+      <div class="anim-modal bg-white border-t sm:border border-slate-200 w-full max-w-md rounded-t-[28px] sm:rounded-3xl p-4 sm:p-5 space-y-3.5 shadow-2xl max-h-[90vh] flex flex-col">
+        <div class="flex justify-between items-center border-b border-slate-200 pb-3 shrink-0">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-200/70 flex items-center justify-center shrink-0">
               <i data-lucide="sparkles" class="w-4 h-4"></i>
             </div>
             <div>
-              <h2 class="text-xs font-black text-white">Lista de Productos Escaneada</h2>
-              <span id="txt-modal-foto-sub" class="text-[10px] text-accent-cyan font-bold">Analizando texto con IA...</span>
+              <h2 class="text-[14px] font-extrabold text-[#0B1B3D] leading-tight">Lista de Productos Escaneada</h2>
+              <span id="txt-modal-foto-sub" class="text-[11px] text-slate-600 font-semibold">Analizando texto con IA...</span>
             </div>
           </div>
-          <button onclick="cerrarModalFotoResultado()" type="button" aria-label="Cerrar resultado de foto" class="btn-tactil w-7 h-7 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center">
+          <button onclick="cerrarModalFotoResultado()" type="button" aria-label="Cerrar resultado de foto" class="btn-tactil w-9 h-9 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-[#0B1B3D] flex items-center justify-center shrink-0">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
 
-        <div class="relative w-full h-32 bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center shrink-0">
+        <div class="relative w-full h-32 bg-[#F4F6FB] rounded-2xl overflow-hidden border border-slate-200 flex items-center justify-center shrink-0 p-1">
           <img id="img-preview-foto" src="img/logo.webp" alt="Foto Capturada" class="w-full h-full object-contain">
           <div id="laser-scan-anim" class="laser-line"></div>
-          <div id="loader-foto-ia" class="absolute inset-0 bg-slate-950/75 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 z-10">
-            <div class="w-7 h-7 border-[3px] border-accent-cyan border-t-transparent rounded-full animate-spin"></div>
-            <span id="txt-loader-foto" class="text-xs text-accent-cyan font-black">Escaneando cada renglón...</span>
+          <div id="loader-foto-ia" class="absolute inset-0 bg-[#0B1B3D]/80 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 z-10">
+            <div class="w-7 h-7 border-[3px] border-white border-t-transparent rounded-full animate-spin"></div>
+            <span id="txt-loader-foto" class="text-xs text-white font-bold">Escaneando cada renglón...</span>
           </div>
         </div>
 
         <div id="caja-resultado-lista" class="flex-1 overflow-hidden flex flex-col space-y-2 hidden">
-          <div class="flex items-center justify-between px-1">
-            <span class="text-[11px] font-black text-white">Productos Detectados (<span id="contador-items-detectados">0</span>)</span>
-            <button onclick="toggleSeleccionarTodos()" id="btn-toggle-todos" class="text-[10px] font-black text-accent-cyan hover:underline">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-xs font-extrabold text-[#0B1B3D]">Productos Detectados (<span id="contador-items-detectados">0</span>)</span>
+            <button onclick="toggleSeleccionarTodos()" id="btn-toggle-todos" class="btn-tactil text-[11px] font-bold text-[#D82D1C] hover:underline py-1 px-1.5 rounded-lg">
               Deseleccionar todos
             </button>
           </div>
-          <div id="lista-articulos-detectados" class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-1"></div>
+          <div id="lista-articulos-detectados" class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-0.5"></div>
         </div>
 
-        <div id="pie-acciones-lista-ia" class="border-t border-slate-800 pt-2.5 space-y-2 shrink-0 hidden">
-          <div class="flex justify-between items-center px-1">
-            <span class="text-[11px] font-bold text-slate-300">Seleccionados: <span id="txt-cant-seleccionada-ia" class="text-white font-black">0</span></span>
-            <span class="text-xs font-black text-accent-yellow">Total Estimado: <span id="txt-monto-total-ia">$0.00</span></span>
+        <div id="pie-acciones-lista-ia" class="border-t border-slate-200 pt-3 space-y-2.5 shrink-0 hidden">
+          <div class="flex justify-between items-center px-0.5">
+            <span class="text-xs font-semibold text-slate-600">Seleccionados: <span id="txt-cant-seleccionada-ia" class="text-[#0B1B3D] font-extrabold tabular-nums">0</span></span>
+            <span class="text-xs font-bold text-[#0B1B3D] tabular-nums">Total Est.: <span id="txt-monto-total-ia" class="text-[#D82D1C] font-extrabold">$0.00</span></span>
           </div>
 
           <div class="flex gap-2">
-            <button onclick="cerrarModalFotoResultado()" class="btn-tactil w-1/3 bg-slate-800 text-slate-300 font-bold py-3 rounded-2xl text-xs">
+            <button onclick="cerrarModalFotoResultado()" class="btn-tactil min-h-[44px] w-1/3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-2xl text-xs border border-slate-200">
               Cancelar
             </button>
-            <button id="btn-confirmar-lista-completa" onclick="confirmarAgregarListaCompleta()" class="btn-tactil flex-1 bg-gradient-to-r from-accent-cyan via-indigo-600 to-accent-magenta text-white font-black py-3 rounded-2xl text-xs shadow-glow-cyan flex items-center justify-center gap-1.5 border-t border-white/20">
+            <button id="btn-confirmar-lista-completa" onclick="confirmarAgregarListaCompleta()" class="btn-tactil min-h-[44px] flex-1 bg-[#D82D1C] hover:bg-[#B82213] text-white font-extrabold py-3 rounded-2xl text-xs shadow-sm flex items-center justify-center gap-1.5">
               <i data-lucide="shopping-bag" class="w-4 h-4"></i>
-              <span>¡AGREGAR AL PEDIDO!</span>
+              <span>Agregar al Pedido</span>
             </button>
           </div>
         </div>
@@ -3910,30 +3925,30 @@
     </div>
 
     <!-- MODAL PEGAR LISTA MANUAL -->
-    <div id="modal-pegar-lista" onclick="if(event.target === this) cerrarModalPegarLista()" class="absolute inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto hidden text-slate-100">
-      <div class="anim-modal bg-slate-900 border border-indigo-500/40 w-full max-w-sm rounded-[32px] p-5 space-y-4 shadow-2xl">
-        <div class="flex justify-between items-center border-b border-slate-800 pb-2.5">
-          <div class="flex items-center gap-2">
-            <div class="p-2 bg-accent-yellow/20 text-accent-yellow rounded-xl">
+    <div id="modal-pegar-lista" onclick="if(event.target === this) cerrarModalPegarLista()" class="absolute inset-0 bg-slate-950/65 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto hidden text-[#0F172A]">
+      <div class="anim-modal bg-white border border-slate-200 w-full max-w-sm rounded-[28px] p-5 space-y-4 shadow-2xl">
+        <div class="flex justify-between items-center border-b border-slate-200 pb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 bg-amber-50 text-amber-700 border border-amber-200/70 rounded-xl flex items-center justify-center shrink-0">
               <i data-lucide="clipboard-list" class="w-5 h-5"></i>
             </div>
             <div>
-              <h2 class="text-xs font-black text-white">Pegar o Escribir Lista</h2>
-              <p class="text-[10px] text-slate-400">Separa los productos por renglón o coma</p>
+              <h2 class="text-[14px] font-extrabold text-[#0B1B3D] leading-tight">Pegar o Escribir Lista</h2>
+              <p class="text-[11px] text-slate-600">Separa los productos por renglón o coma</p>
             </div>
           </div>
-          <button onclick="cerrarModalPegarLista()" type="button" aria-label="Cerrar pegar lista" class="btn-tactil w-7 h-7 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center">
+          <button onclick="cerrarModalPegarLista()" type="button" aria-label="Cerrar pegar lista" class="btn-tactil w-9 h-9 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-[#0B1B3D] flex items-center justify-center shrink-0">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
 
         <div>
-          <textarea id="textarea-lista-manual" rows="5" placeholder="Ejemplo:&#10;1 café capuchino moravos&#10;1 harina pan&#10;1/2 kilo queso blanco" class="w-full p-3 bg-slate-950 border border-slate-700 rounded-2xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-accent-cyan shadow-inner leading-relaxed"></textarea>
+          <textarea id="textarea-lista-manual" rows="5" placeholder="Ejemplo:&#10;1 café capuchino moravos&#10;1 harina pan&#10;1/2 kilo queso blanco" class="w-full p-3 bg-[#F8F9FD] border border-slate-200 rounded-2xl text-[13px] text-[#0B1B3D] placeholder-slate-500 focus:bg-white focus:outline-none focus:border-[#0B1B3D] leading-relaxed"></textarea>
         </div>
 
         <div class="flex gap-2">
-          <button onclick="cerrarModalPegarLista()" class="btn-tactil flex-1 bg-slate-800 text-slate-300 font-bold py-2.5 rounded-2xl text-xs">Cancelar</button>
-          <button onclick="procesarTextoPegadoManual()" class="btn-tactil flex-1 bg-gradient-to-r from-accent-cyan to-brand-600 text-slate-950 font-black py-2.5 rounded-2xl text-xs shadow-md">
+          <button onclick="cerrarModalPegarLista()" class="btn-tactil min-h-[44px] flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-2xl text-xs border border-slate-200">Cancelar</button>
+          <button onclick="procesarTextoPegadoManual()" class="btn-tactil min-h-[44px] flex-1 bg-[#0B1B3D] hover:bg-[#162A56] text-white font-extrabold py-2.5 rounded-2xl text-xs shadow-sm">
             Identificar Lista
           </button>
         </div>
@@ -4072,7 +4087,7 @@
           <label for="custom-photo-input" class="btn-tactil cursor-pointer w-full p-3 rounded-xl border border-dashed border-[#10B981]/60 bg-[#ECFDF5]/60 hover:bg-[#ECFDF5] flex items-center gap-3 transition-colors">
             <div id="custom-photo-preview-box" class="w-10 h-10 rounded-lg bg-white text-[#047857] border border-[#10B981]/30 flex items-center justify-center shrink-0 overflow-hidden">
               <span id="custom-photo-icon" class="material-symbols-outlined text-[20px]">add_a_photo</span>
-              <img id="custom-photo-thumb" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Vista previa" class="hidden w-full h-full object-cover">
+              <img id="custom-photo-thumb" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Vista previa" class="hidden w-full h-full object-contain bg-white">
             </div>
             <div class="flex-1 min-w-0">
               <p id="photo-label-title" class="text-xs font-bold text-[#0F172A] truncate">Adjuntar foto o récipe</p>
@@ -4103,37 +4118,37 @@
     </div>
 
     <!-- MODAL DEL CARRITO DE COMPRAS -->
-    <div id="modal-carrito-detalle" onclick="if(event.target === this) cerrarModalCarrito()" class="absolute inset-0 bg-slate-950/75 backdrop-blur-md z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden text-slate-100">
-      <div class="anim-modal bg-slate-900 border-t sm:border border-indigo-500/30 w-full max-w-md rounded-t-[32px] sm:rounded-3xl p-4 space-y-3 shadow-2xl max-h-[82vh] flex flex-col">
-        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
-          <div class="flex items-center gap-2">
-            <div class="p-2 bg-indigo-500/15 text-accent-cyan rounded-2xl border border-indigo-500/20">
+    <div id="modal-carrito-detalle" onclick="if(event.target === this) cerrarModalCarrito()" class="absolute inset-0 bg-slate-950/65 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden text-[#0F172A]">
+      <div class="anim-modal bg-white border-t sm:border border-slate-200 w-full max-w-md rounded-t-[28px] sm:rounded-3xl p-4 sm:p-5 space-y-3.5 shadow-2xl max-h-[84vh] flex flex-col">
+        <div class="flex justify-between items-center border-b border-slate-200 pb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 bg-[#0B1B3D]/6 text-[#0B1B3D] rounded-xl border border-slate-200/80 flex items-center justify-center shrink-0">
               <i data-lucide="shopping-bag" class="w-4 h-4"></i>
             </div>
             <div>
-              <h2 class="text-sm font-black text-white leading-tight">Tu Canasta</h2>
-              <span class="text-[10px] text-indigo-300 font-bold">Modifica o elimina artículos</span>
+              <h2 class="text-[15px] font-extrabold text-[#0B1B3D] leading-tight">Tu Canasta</h2>
+              <span class="text-[11px] text-slate-600 font-medium">Modifica o elimina artículos</span>
             </div>
           </div>
-          <button onclick="cerrarModalCarrito()" type="button" aria-label="Cerrar tu canasta" class="btn-tactil w-7 h-7 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center">
+          <button onclick="cerrarModalCarrito()" type="button" aria-label="Cerrar tu canasta" class="btn-tactil w-9 h-9 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-[#0B1B3D] flex items-center justify-center shrink-0">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
-        <div id="lista-modal-carrito" class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-1"></div>
-        <div class="border-t border-slate-800 pt-3 space-y-2.5">
-          <div id="modal-carrito-promo-aviso" class="bg-gradient-to-r from-emerald-950/80 to-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-center text-[10px] text-emerald-300 flex items-center justify-center gap-1.5 shadow-sm">
-            <span>🎁 Compra más de 20 productos y el delivery es gratis</span>
+        <div id="lista-modal-carrito" class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-0.5"></div>
+        <div class="border-t border-slate-200 pt-3 space-y-2.5">
+          <div id="modal-carrito-promo-aviso" class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center text-[11px] text-emerald-800 flex items-center justify-center gap-1.5 font-semibold">
+            <span>Compra más de 20 productos y el delivery es gratis</span>
           </div>
 
-          <div class="flex justify-between items-center px-1">
-            <span class="text-xs font-bold text-slate-400">Total a pagar:</span>
-            <span id="modal-carrito-monto-total" class="text-base font-black text-accent-yellow">$0.00</span>
+          <div class="flex justify-between items-center px-0.5">
+            <span class="text-xs font-bold text-slate-600">Total a pagar:</span>
+            <span id="modal-carrito-monto-total" class="text-lg font-extrabold text-[#0B1B3D] tabular-nums">$0.00</span>
           </div>
           <div class="flex gap-2">
-            <button onclick="cerrarModalCarrito()" class="btn-tactil flex-1 bg-slate-800 text-slate-200 font-bold py-3 rounded-2xl text-xs transition border border-slate-700/50">
+            <button onclick="cerrarModalCarrito()" class="btn-tactil min-h-[44px] flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-2xl text-xs transition border border-slate-200">
               Seguir Viendo
             </button>
-            <button onclick="cerrarModalCarrito(); irAPaso2();" class="btn-tactil btn-medio-lleno flex-1 py-3 rounded-2xl text-xs flex items-center justify-center gap-1.5 font-black text-white">
+            <button onclick="cerrarModalCarrito(); irAPaso2();" class="btn-tactil min-h-[44px] flex-1 bg-[#D82D1C] hover:bg-[#B82213] py-3 rounded-2xl text-xs flex items-center justify-center gap-1.5 font-extrabold text-white shadow-sm">
               <span>Finalizar Orden</span> <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
           </div>
@@ -4648,45 +4663,45 @@
     </div>
 
     <!-- MODAL CONFIRMAR CANCELACIÓN DE PEDIDO -->
-    <div id="modal-cancelar-pedido" onclick="if(event.target === this) cerrarModalCancelarPedido()" class="absolute inset-0 bg-slate-950/90 backdrop-blur-xl z-[70] flex items-center justify-center p-4 overflow-y-auto hidden text-slate-100">
-      <div class="anim-modal bg-slate-900 border-2 border-rose-500/40 w-full max-w-sm rounded-[32px] p-5 space-y-4 shadow-[0_0_50px_rgba(244,63,94,0.25)] text-center">
-        <div class="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center mx-auto text-2xl">
-          <i data-lucide="alert-triangle" class="w-7 h-7"></i>
+    <div id="modal-cancelar-pedido" onclick="if(event.target === this) cerrarModalCancelarPedido()" class="absolute inset-0 bg-slate-950/65 backdrop-blur-sm z-[70] flex items-center justify-center p-4 overflow-y-auto hidden text-[#0F172A]">
+      <div class="anim-modal bg-white border border-slate-200 w-full max-w-sm rounded-[28px] p-5 space-y-4 shadow-2xl text-center">
+        <div class="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
+          <i data-lucide="alert-triangle" class="w-6 h-6"></i>
         </div>
         <div>
-          <span id="cancelar-pedido-num-orden" class="text-[10px] font-mono font-black text-rose-400 bg-rose-500/15 border border-rose-500/30 px-3 py-0.5 rounded-full uppercase">
+          <span id="cancelar-pedido-num-orden" class="text-[11px] font-mono font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-0.5 rounded-full uppercase">
             #FLASH-0000
           </span>
-          <h3 class="text-base font-black text-white mt-2">¿Cancelar este pedido?</h3>
-          <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-            Selecciona o escribe el motivo de la cancelación para notificar de inmediato al sistema y al repartidor.
+          <h3 class="text-[17px] font-extrabold text-[#0B1B3D] mt-2">¿Cancelar este pedido?</h3>
+          <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+            Selecciona o escribe el motivo para notificar de inmediato al sistema y al repartidor.
           </p>
         </div>
 
         <div class="space-y-2 text-left">
-          <label class="text-[10px] font-black text-slate-400 uppercase block">Motivo rápido:</label>
+          <label class="text-[11px] font-bold text-slate-600 block">Motivo rápido</label>
           <div class="grid grid-cols-2 gap-1.5">
-            <button type="button" onclick="seleccionarMotivoCancelacion('Me equivoqué en el pedido')" class="btn-tactil p-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[10px] font-bold text-slate-300 text-left">
-              ✏️ Me equivoqué
+            <button type="button" onclick="seleccionarMotivoCancelacion('Me equivoqué en el pedido')" class="btn-tactil min-h-[38px] px-2.5 py-2 rounded-xl bg-[#F8F9FD] hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 text-left">
+              Me equivoqué
             </button>
-            <button type="button" onclick="seleccionarMotivoCancelacion('Tarda mucho tiempo')" class="btn-tactil p-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[10px] font-bold text-slate-300 text-left">
-              ⏳ Tarda mucho
+            <button type="button" onclick="seleccionarMotivoCancelacion('Tarda mucho tiempo')" class="btn-tactil min-h-[38px] px-2.5 py-2 rounded-xl bg-[#F8F9FD] hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 text-left">
+              Tarda mucho
             </button>
-            <button type="button" onclick="seleccionarMotivoCancelacion('Cambié de opinión')" class="btn-tactil p-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[10px] font-bold text-slate-300 text-left">
-              🔄 Cambié de idea
+            <button type="button" onclick="seleccionarMotivoCancelacion('Cambié de opinión')" class="btn-tactil min-h-[38px] px-2.5 py-2 rounded-xl bg-[#F8F9FD] hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 text-left">
+              Cambié de idea
             </button>
-            <button type="button" onclick="seleccionarMotivoCancelacion('Pedido duplicado')" class="btn-tactil p-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-[10px] font-bold text-slate-300 text-left">
-              📑 Pedido duplicado
+            <button type="button" onclick="seleccionarMotivoCancelacion('Pedido duplicado')" class="btn-tactil min-h-[38px] px-2.5 py-2 rounded-xl bg-[#F8F9FD] hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 text-left">
+              Pedido duplicado
             </button>
           </div>
-          <input type="text" id="input-motivo-cancelacion" placeholder="O escribe otro motivo (opcional)..." class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500 mt-1">
+          <input type="text" id="input-motivo-cancelacion" placeholder="O escribe otro motivo (opcional)..." class="w-full p-2.5 bg-[#F8F9FD] border border-slate-200 rounded-xl text-xs text-[#0B1B3D] placeholder-slate-500 focus:bg-white focus:outline-none focus:border-rose-500 mt-1">
         </div>
 
         <div class="flex gap-2 pt-1">
-          <button type="button" onclick="cerrarModalCancelarPedido()" class="btn-tactil flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-3 rounded-2xl text-xs">
+          <button type="button" onclick="cerrarModalCancelarPedido()" class="btn-tactil min-h-[44px] flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-3 rounded-2xl text-xs border border-slate-200">
             No, mantener
           </button>
-          <button type="button" id="btn-confirmar-cancelar-pedido" onclick="confirmarCancelacionPedido()" class="btn-tactil flex-1 bg-gradient-to-r from-rose-600 to-red-600 hover:brightness-110 text-white font-black py-3 rounded-2xl text-xs shadow-lg shadow-rose-600/30 flex items-center justify-center gap-1.5">
+          <button type="button" id="btn-confirmar-cancelar-pedido" onclick="confirmarCancelacionPedido()" class="btn-tactil min-h-[44px] flex-1 bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-3 rounded-2xl text-xs shadow-sm flex items-center justify-center gap-1.5">
             <i data-lucide="x-circle" class="w-4 h-4"></i>
             <span>Sí, Cancelar</span>
           </button>
@@ -4695,95 +4710,95 @@
     </div>
 
     <!-- MODAL DE CALIFICACIÓN DE SERVICIO CON ESTRELLAS -->
-    <div id="modal-calificar-servicio" class="absolute inset-0 bg-slate-950/90 backdrop-blur-xl z-50 flex items-center justify-center p-4 overflow-y-auto hidden text-slate-100">
-      <div class="anim-modal bg-slate-900 border border-emerald-500/40 w-full max-w-sm rounded-[32px] p-5 space-y-4 shadow-2xl text-center">
-        <div class="w-14 h-14 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
-          <i data-lucide="award" class="w-7 h-7"></i>
+    <div id="modal-calificar-servicio" class="absolute inset-0 bg-slate-950/65 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto hidden text-[#0F172A]">
+      <div class="anim-modal bg-white border border-slate-200 w-full max-w-sm rounded-[28px] p-5 space-y-4 shadow-2xl text-center">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto">
+          <i data-lucide="award" class="w-6 h-6"></i>
         </div>
         <div>
-          <h2 id="calificar-titulo" class="text-base font-black text-white">¡Pedido Entregado con Éxito!</h2>
-          <p class="text-xs text-slate-300 mt-1">¿Cómo fue tu experiencia con el chofer y el servicio?</p>
+          <h2 id="calificar-titulo" class="text-[17px] font-extrabold text-[#0B1B3D]">¡Pedido Entregado con Éxito!</h2>
+          <p class="text-xs text-slate-600 mt-1">¿Cómo fue tu experiencia con el chofer y el servicio?</p>
         </div>
-        <div class="flex items-center justify-center gap-2 py-1">
-          <button type="button" onclick="fijarEstrellasCalificacion(1)" class="btn-tactil p-1 text-amber-400 hover:scale-110"><i id="estrella-1" data-lucide="star" class="w-7 h-7 fill-amber-400"></i></button>
-          <button type="button" onclick="fijarEstrellasCalificacion(2)" class="btn-tactil p-1 text-amber-400 hover:scale-110"><i id="estrella-2" data-lucide="star" class="w-7 h-7 fill-amber-400"></i></button>
-          <button type="button" onclick="fijarEstrellasCalificacion(3)" class="btn-tactil p-1 text-amber-400 hover:scale-110"><i id="estrella-3" data-lucide="star" class="w-7 h-7 fill-amber-400"></i></button>
-          <button type="button" onclick="fijarEstrellasCalificacion(4)" class="btn-tactil p-1 text-amber-400 hover:scale-110"><i id="estrella-4" data-lucide="star" class="w-7 h-7 fill-amber-400"></i></button>
-          <button type="button" onclick="fijarEstrellasCalificacion(5)" class="btn-tactil p-1 text-amber-400 hover:scale-110"><i id="estrella-5" data-lucide="star" class="w-7 h-7 fill-amber-400"></i></button>
+        <div class="flex items-center justify-center gap-1.5 py-1">
+          <button type="button" onclick="fijarEstrellasCalificacion(1)" aria-label="1 estrella" class="btn-tactil w-10 h-10 rounded-xl hover:bg-amber-50 flex items-center justify-center text-amber-400 hover:scale-110"><i id="estrella-1" data-lucide="star" class="w-7 h-7 fill-amber-400"></i></button>
+          <button type="button" onclick="fijarEstrellasCalificacion(2)" aria-label="2 estrellas" class="btn-tactil w-10 h-10 rounded-xl hover:bg-amber-50 flex items-center justify-center text-amber-400 hover:scale-110"><i id="estrella-2" data-lucide="star" class="w-7 h-7 fill-amber-400"></i></button>
+          <button type="button" onclick="fijarEstrellasCalificacion(3)" aria-label="3 estrellas" class="btn-tactil w-10 h-10 rounded-xl hover:bg-amber-50 flex items-center justify-center text-amber-400 hover:scale-110"><i id="estrella-3" data-lucide="star" class="w-7 h-7 fill-amber-400"></i></button>
+          <button type="button" onclick="fijarEstrellasCalificacion(4)" aria-label="4 estrellas" class="btn-tactil w-10 h-10 rounded-xl hover:bg-amber-50 flex items-center justify-center text-amber-400 hover:scale-110"><i id="estrella-4" data-lucide="star" class="w-7 h-7 fill-amber-400"></i></button>
+          <button type="button" onclick="fijarEstrellasCalificacion(5)" aria-label="5 estrellas" class="btn-tactil w-10 h-10 rounded-xl hover:bg-amber-50 flex items-center justify-center text-amber-400 hover:scale-110"><i id="estrella-5" data-lucide="star" class="w-7 h-7 fill-amber-400"></i></button>
         </div>
-        <p id="calificar-lbl-texto" class="text-xs font-bold text-accent-yellow">¡Excelente servicio! (5/5)</p>
+        <p id="calificar-lbl-texto" class="text-xs font-bold text-amber-700">¡Excelente servicio! (5/5)</p>
         <div>
-          <input type="text" id="input-comentario-calificacion" placeholder="Comentario opcional para el chofer..." class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+          <input type="text" id="input-comentario-calificacion" placeholder="Comentario opcional para el chofer..." class="w-full p-2.5 bg-[#F8F9FD] border border-slate-200 rounded-xl text-xs text-[#0B1B3D] placeholder-slate-500 focus:bg-white focus:outline-none focus:border-emerald-600">
         </div>
         <div class="flex gap-2 pt-1">
-          <button onclick="cerrarModalCalificacion()" class="btn-tactil flex-1 bg-slate-800 text-slate-300 font-bold py-2.5 rounded-xl text-xs">
+          <button onclick="cerrarModalCalificacion()" class="btn-tactil min-h-[44px] flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs border border-slate-200">
             Omitir
           </button>
-          <button onclick="guardarCalificacionServicio()" class="btn-tactil flex-1 bg-gradient-to-r from-accent-emerald to-teal-500 text-slate-950 font-black py-2.5 rounded-xl text-xs shadow-glow-emerald">
-            Guardar ⭐
+          <button onclick="guardarCalificacionServicio()" class="btn-tactil min-h-[44px] flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold py-2.5 rounded-xl text-xs shadow-sm">
+            Guardar calificación
           </button>
         </div>
       </div>
     </div>
 
     <!-- ================= MODAL: POLÍTICAS DE PRIVACIDAD & CONDICIONES DE SERVICIO ================= -->
-    <div id="modal-politicas-privacidad-cliente" class="absolute inset-0 bg-slate-950/90 backdrop-blur-xl z-[120] flex items-center justify-center p-3 sm:p-4 overflow-y-auto hidden text-slate-100">
-      <div class="anim-modal bg-slate-900 border-2 border-emerald-500/40 w-full max-w-md rounded-[32px] p-5 space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto no-scrollbar text-left text-xs">
+    <div id="modal-politicas-privacidad-cliente" class="absolute inset-0 bg-slate-950/65 backdrop-blur-sm z-[120] flex items-center justify-center p-3 sm:p-4 overflow-y-auto hidden text-[#0F172A]">
+      <div class="anim-modal bg-white border border-slate-200 w-full max-w-md rounded-[28px] p-5 space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto no-scrollbar text-left text-xs">
 
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
           <div class="flex items-center gap-2.5">
-            <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 text-accent-emerald border border-emerald-500/30 flex items-center justify-center">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/70 flex items-center justify-center shrink-0">
               <i data-lucide="shield-check" class="w-5 h-5"></i>
             </div>
             <div>
-              <h2 class="text-sm font-black text-white">Políticas de Privacidad</h2>
-              <p class="text-[10px] text-slate-400">Pedidos Flash Nirgua • Términos &amp; Protección</p>
+              <h2 class="text-[15px] font-extrabold text-[#0B1B3D]">Políticas de Privacidad</h2>
+              <p class="text-[11px] text-slate-600">Pedidos Flash Nirgua • Términos &amp; Protección</p>
             </div>
           </div>
-          <button onclick="cerrarModalPoliticasPrivacidad()" type="button" aria-label="Cerrar políticas de privacidad" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center">
+          <button onclick="cerrarModalPoliticasPrivacidad()" type="button" aria-label="Cerrar políticas de privacidad" class="btn-tactil w-9 h-9 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-[#0B1B3D] flex items-center justify-center shrink-0">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
 
-        <div class="space-y-3 text-slate-300 text-[11px] leading-relaxed">
-          <div class="bg-slate-950 p-3 rounded-2xl border border-slate-800 space-y-1">
-            <h4 class="font-bold text-emerald-400 flex items-center gap-1.5 text-xs">
+        <div class="space-y-2.5 text-slate-700 text-[12px] leading-relaxed">
+          <div class="bg-[#F8F9FD] p-3 rounded-2xl border border-slate-200/80 space-y-1">
+            <h4 class="font-bold text-emerald-800 flex items-center gap-1.5 text-xs">
               <i data-lucide="user-check" class="w-3.5 h-3.5"></i> 1. Recopilación de Datos Personales
             </h4>
             <p>En Pedidos Flash Nirgua únicamente solicitamos tu <b>Nombre</b>, <b>Teléfono Móvil</b> y <b>Dirección de Entrega</b>. Estos datos se usan exclusivamente para procesar tus pedidos, contactarte sobre la entrega y garantizar que tus productos lleguen al destino correcto.</p>
           </div>
 
-          <div class="bg-slate-950 p-3 rounded-2xl border border-slate-800 space-y-1">
-            <h4 class="font-bold text-accent-cyan flex items-center gap-1.5 text-xs">
-              <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> 2. Geolocalización GPS en Tiempo Real
+          <div class="bg-[#F8F9FD] p-3 rounded-2xl border border-slate-200/80 space-y-1">
+            <h4 class="font-bold text-[#0B1B3D] flex items-center gap-1.5 text-xs">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#D82D1C]"></i> 2. Geolocalización GPS en Tiempo Real
             </h4>
             <p>Tu ubicación satelital es consultada con tu consentimiento durante la creación del pedido. Se utiliza de forma puntual para trazar la ruta de entrega del chofer (Punto B). <b>No rastreamos ni almacenamos tu ubicación en segundo plano</b> fuera del transcurso de la orden activa.</p>
           </div>
 
-          <div class="bg-slate-950 p-3 rounded-2xl border border-slate-800 space-y-1">
-            <h4 class="font-bold text-accent-yellow flex items-center gap-1.5 text-xs">
+          <div class="bg-[#F8F9FD] p-3 rounded-2xl border border-slate-200/80 space-y-1">
+            <h4 class="font-bold text-amber-800 flex items-center gap-1.5 text-xs">
               <i data-lucide="receipt" class="w-3.5 h-3.5"></i> 3. Facturación Oficial y Transparencia
             </h4>
             <p>Todos los productos provienen de comercios formales y puntos oficiales de compra en Nirgua. <b>Nuestros choferes están obligados a tomar y enviar la foto de la factura oficial entregada por el comercio al Administrador</b> por WhatsApp y sistema antes de continuar la entrega, garantizando que pagues el precio real y justo.</p>
           </div>
 
-          <div class="bg-slate-950 p-3 rounded-2xl border border-slate-800 space-y-1">
-            <h4 class="font-bold text-indigo-300 flex items-center gap-1.5 text-xs">
-              <i data-lucide="wallet" class="w-3.5 h-3.5"></i> 4. Pagos Seguros y Métodos Aceptados
+          <div class="bg-[#F8F9FD] p-3 rounded-2xl border border-slate-200/80 space-y-1">
+            <h4 class="font-bold text-[#0B1B3D] flex items-center gap-1.5 text-xs">
+              <i data-lucide="wallet" class="w-3.5 h-3.5 text-emerald-700"></i> 4. Pagos Seguros y Métodos Aceptados
             </h4>
             <p>Aceptamos transferencias por <b>Pago Móvil a tasa oficial BCV</b> y pagos en <b>Efectivo (Bs o Divisas)</b> directamente al chofer. Nunca solicitamos ni almacenamos números de tarjetas de crédito o contraseñas bancarias personales.</p>
           </div>
 
-          <div class="bg-slate-950 p-3 rounded-2xl border border-slate-800 space-y-1">
-            <h4 class="font-bold text-rose-300 flex items-center gap-1.5 text-xs">
+          <div class="bg-[#F8F9FD] p-3 rounded-2xl border border-slate-200/80 space-y-1">
+            <h4 class="font-bold text-rose-800 flex items-center gap-1.5 text-xs">
               <i data-lucide="lock" class="w-3.5 h-3.5"></i> 5. Seguridad y Eliminación de Cuenta
             </h4>
             <p>Tus datos son almacenados en servidores seguros con cifrado estándar. Puedes solicitar la modificación o eliminación total de tu cuenta en cualquier momento contactando a nuestro centro de atención por WhatsApp.</p>
           </div>
         </div>
 
-        <div class="pt-2 border-t border-slate-800">
-          <button onclick="cerrarModalPoliticasPrivacidad()" type="button" class="btn-tactil w-full bg-gradient-to-r from-emerald-500 to-teal-400 hover:brightness-110 text-slate-950 font-black py-3 rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/20">
+        <div class="pt-2 border-t border-slate-200">
+          <button onclick="cerrarModalPoliticasPrivacidad()" type="button" class="btn-tactil min-h-[44px] w-full bg-[#0B1B3D] hover:bg-[#162A56] text-white font-extrabold py-3 rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-sm">
             <i data-lucide="check" class="w-4 h-4"></i> Entendido y Aceptar
           </button>
         </div>
@@ -4902,6 +4917,6 @@
 
   <!-- Scripts separados y diferidos para carga ultrarrápida -->
   <script src="catalogo.js?v=5" defer></script>
-  <script src="app.js?v=6" defer></script>
+  <script src="app.js?v=10" defer></script>
 </body>
 </html>

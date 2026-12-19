@@ -681,103 +681,576 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 
-/* ================= PRELOADER P -> PEDIDO FLASH + BARRIDO CURVO ================= */
-.pf-preloader {
-  position: absolute;
-  inset: 0;
-  z-index: 200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #162A56;
-  overflow: hidden;
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
-  transition: opacity 0.45s ease, visibility 0.45s ease;
+/* ================= SPLASH SCREEN EDITORIAL ESTILO RIDERY: PEDIDO FLASH ================= */
+:root {
+  --pfs-navy: #0B1B3D;
+  --pfs-navy-deep: #071229;
+  --pfs-coral: #FF4B3A;
+  --pfs-mint: #36D1A6;
+  --pfs-white: #FFFFFF;
+  --pfs-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --pfs-ease-curtain: cubic-bezier(0.65, 0, 0.25, 1);
+  --pfs-ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Ángulo del rayo de img/logo.webp (~22.6° respecto a la vertical) */
+  --pfs-bolt-angle: 22.6deg;
 }
 
-.pf-preloader.is-done {
-  opacity: 0;
-  visibility: hidden;
+#splash-pedidos-flash,
+.pf-splash {
+  position: absolute;
+  inset: 0;
+  z-index: 99999;
+  overflow: hidden;
+  border-radius: inherit;
+  background-color: transparent;
+  pointer-events: auto;
+  touch-action: none;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#splash-pedidos-flash.is-exiting,
+#splash-pedidos-flash.is-hiding,
+.pf-splash.is-exiting,
+.pf-splash.is-hiding {
   pointer-events: none;
 }
 
-.pf-preloader-center {
-  position: relative;
+#splash-pedidos-flash.is-done,
+.pf-splash.is-done {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* Tres capas paralelas que forman la apertura y cortina diagonal */
+.pf-splash__layer {
+  position: absolute;
+  inset: 0;
+  will-change: clip-path;
+  clip-path: polygon(-2% 0%, 138% 0%, 102% 100%, -38% 100%);
+}
+
+/* Capa 1 (fondo base): azul marino profundo estilo Ridery */
+.pf-splash__layer--navy {
+  z-index: 1;
+  background: linear-gradient(158deg, var(--pfs-navy-deep) 0%, var(--pfs-navy) 100%);
+}
+
+/* Capa 2 (filo de acento): destello coral que acompaña el corte */
+.pf-splash__layer--coral {
+  z-index: 2;
+  background-color: var(--pfs-coral);
+  clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
+  animation: pfsStageOpen 0.72s var(--pfs-ease-curtain) 0.14s forwards;
+}
+
+/* Capa 3 (escenario principal): blanco puro que funde logo.webp sin bordes */
+.pf-splash__layer--stage {
   z-index: 3;
+  background-color: var(--pfs-white);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(env(safe-area-inset-top, 0px), 24px)
+    max(env(safe-area-inset-right, 0px), 24px)
+    max(env(safe-area-inset-bottom, 0px), 28px)
+    max(env(safe-area-inset-left, 0px), 24px);
+  clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
+  animation: pfsStageOpen 0.78s var(--pfs-ease-curtain) 0.24s forwards;
+}
+
+/* Bloque central del logo (balance óptico ligeramente elevado) */
+.pf-splash__brand {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px 24px;
-  transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+  width: 100%;
+  max-width: 340px;
+  transform: translateY(-2.5vh);
+  transition: transform 0.62s var(--pfs-ease-curtain), opacity 0.42s ease;
 }
 
-.pf-preloader.is-lifting .pf-preloader-center {
+.pf-splash.is-exiting .pf-splash__brand,
+.pf-splash.is-hiding .pf-splash__brand {
   opacity: 0;
-  transform: translateY(-34px);
+  transform: translateY(calc(-2.5vh - 14px)) scale(1.045);
 }
 
-.pf-wordmark-box {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: center;
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-  font-size: clamp(2.15rem, 9.2vw, 3rem);
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 1;
-  color: #FFFFFF;
-}
-
-.pf-letter-p {
-  display: inline-block;
-  color: #FFFFFF;
-  transform: translateX(32px);
-  opacity: 0;
-  animation: pfShowP 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
-}
-
-.pf-letter-rest {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  max-width: 0;
-  opacity: 0;
+/* Revelación pausada y elegante del logo sincronizada al eje del rayo (22.6°) */
+.pf-splash__logo-mask {
+  position: relative;
+  width: clamp(208px, 72%, 292px);
+  aspect-ratio: 1 / 1;
   overflow: hidden;
-  white-space: nowrap;
-  transform: translateX(-10px);
-  animation: pfOpenRest 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.82s forwards;
+  clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
+  transform: scale(0.92);
+  opacity: 0;
+  animation:
+    pfsLogoReveal 1.05s var(--pfs-ease-out) 0.56s forwards,
+    pfsLogoBreathe 2.8s var(--pfs-ease-soft) 1.65s infinite;
+  will-change: clip-path, transform, opacity;
 }
 
-.pf-letter-flash {
-  color: #FF4B3A;
-  font-weight: 900;
+/* Imagen oficial img/logo.webp fundida orgánicamente sobre blanco */
+.pf-splash__logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  image-rendering: -webkit-optimize-contrast;
+  pointer-events: none;
 }
 
-.pf-wave-transition {
+/* Barrido lento de luz (destello satinado sobre el rayo y tipografía) */
+.pf-splash__sheen {
   position: absolute;
-  left: -16%;
-  right: -16%;
-  bottom: -112%;
-  height: 122%;
-  background-color: #F8F9FD;
-  border-top-left-radius: 50% 96px;
-  border-top-right-radius: 50% 96px;
-  z-index: 2;
-  transform: translateY(0);
-  transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1);
+  inset: -28% -45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0) 34%,
+    rgba(255, 255, 255, 0.72) 48%,
+    rgba(255, 75, 58, 0.14) 53%,
+    rgba(255, 255, 255, 0) 68%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-115%, 0, 0) rotate(var(--pfs-bolt-angle));
+  opacity: 0;
+  animation: pfsFlashSheen 1.2s var(--pfs-ease-soft) 1.48s forwards;
+  will-change: transform, opacity;
 }
 
-.pf-preloader.is-lifting .pf-wave-transition {
-  transform: translateY(-92%);
+/* Pie minimalista: únicamente barra de progreso de 2px (sin textos extra ni puntos) */
+.pf-splash__footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(env(safe-area-inset-bottom, 0px), 30px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 28px;
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  animation: pfsFooterIn 0.8s var(--pfs-ease-out) 0.92s forwards;
+  transition: opacity 0.34s ease, transform 0.45s var(--pfs-ease-curtain);
 }
 
-@keyframes pfShowP {
-  to { opacity: 1; transform: translateX(0); }
+.pf-splash.is-exiting .pf-splash__footer,
+.pf-splash.is-hiding .pf-splash__footer {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
 }
 
-@keyframes pfOpenRest {
-  to { max-width: 18ch; opacity: 1; transform: translateX(0); }
+/* Micro-barra de progreso de 2px (GPU pure scaleX) */
+.pf-splash__track {
+  position: relative;
+  width: min(148px, 52%);
+  height: 2px;
+  background-color: rgba(11, 27, 61, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.pf-splash__bar {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform-origin: left center;
+  transform: scaleX(0.06);
+  background: linear-gradient(
+    90deg,
+    var(--pfs-navy) 0%,
+    var(--pfs-navy) 52%,
+    var(--pfs-coral) 86%,
+    var(--pfs-mint) 100%
+  );
+  transition: transform 0.68s var(--pfs-ease-out);
+  will-change: transform;
+}
+
+/* Secuencia de salida pausada: cortina diagonal en 3 tiempos (blanco -> coral -> marino -> app) */
+.pf-splash.is-exiting .pf-splash__layer--stage,
+.pf-splash.is-hiding .pf-splash__layer--stage {
+  animation: pfsCurtainOut 0.66s var(--pfs-ease-curtain) 0ms forwards;
+}
+
+.pf-splash.is-exiting .pf-splash__layer--coral,
+.pf-splash.is-hiding .pf-splash__layer--coral {
+  animation: pfsCurtainOut 0.7s var(--pfs-ease-curtain) 95ms forwards;
+}
+
+.pf-splash.is-exiting .pf-splash__layer--navy,
+.pf-splash.is-hiding .pf-splash__layer--navy {
+  animation: pfsCurtainOut 0.76s var(--pfs-ease-curtain) 195ms forwards;
+}
+
+@keyframes pfsStageOpen {
+  0% {
+    clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
+  }
+  100% {
+    clip-path: polygon(-2% 0%, 138% 0%, 102% 100%, -38% 100%);
+  }
+}
+
+@keyframes pfsLogoReveal {
+  0% {
+    opacity: 0.15;
+    transform: scale(0.92);
+    clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    clip-path: polygon(-42% 0%, 142% 0%, 100% 100%, -84% 100%);
+  }
+}
+
+@keyframes pfsLogoBreathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.018);
+  }
+}
+
+@keyframes pfsFlashSheen {
+  0% {
+    opacity: 0;
+    transform: translate3d(-115%, 0, 0) rotate(var(--pfs-bolt-angle));
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(125%, 0, 0) rotate(var(--pfs-bolt-angle));
+  }
+}
+
+@keyframes pfsFooterIn {
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pfsCurtainOut {
+  0% {
+    clip-path: polygon(-2% 0%, 138% 0%, 102% 100%, -38% 100%);
+  }
+  100% {
+    clip-path: polygon(138% 0%, 138% 0%, 102% 100%, 102% 100%);
+  }
+}
+
+/* Ajustes para pantallas muy cortas en horizontal o teléfonos compactos */
+@media (max-height: 600px) {
+  .pf-splash__brand {
+    transform: translateY(-4vh);
+  }
+  .pf-splash__logo-mask {
+    width: clamp(190px, 44vh, 250px);
+  }
+  .pf-splash__footer {
+    bottom: max(env(safe-area-inset-bottom, 0px), 18px);
+  }
+}
+
+/* Accesibilidad: movimiento reducido con transición limpia de opacidad */
+@media (prefers-reduced-motion: reduce) {
+  #splash-pedidos-flash,
+  .pf-splash {
+    transition: opacity 0.35s ease;
+  }
+
+  .pf-splash__layer--navy,
+  .pf-splash__layer--coral,
+  .pf-splash__sheen {
+    display: none !important;
+  }
+
+  .pf-splash__layer--stage {
+    clip-path: none !important;
+    animation: none !important;
+  }
+
+  .pf-splash__logo-mask {
+    animation: none !important;
+    clip-path: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .pf-splash__footer {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .pf-splash__bar {
+    transition: transform 0.25s linear;
+  }
+
+  .pf-splash.is-exiting,
+  .pf-splash.is-hiding {
+    opacity: 0;
+  }
+
+  .pf-splash.is-exiting .pf-splash__brand,
+  .pf-splash.is-exiting .pf-splash__footer,
+  .pf-splash.is-hiding .pf-splash__brand,
+  .pf-splash.is-hiding .pf-splash__footer {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
+
+/* ================= BARRA INFERIOR BLANCA COMPACTA ANCLADA ABAJO — ESTILO 02: ÍCONO QUE SALTA ================= */
+.pf-bottom-nav-wrap {
+  padding: 0;
+}
+
+.pf-bottom-nav {
+  background: rgba(255, 255, 255, 0.96);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 6px);
+  box-shadow:
+    0 -6px 20px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.pf-nav-item {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 48px;
+  min-height: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 3px 4px;
+  border-radius: 12px;
+  background-color: transparent;
+  color: #475569;
+  border: 1px solid transparent;
+  transition:
+    color 0.2s ease,
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.pf-nav-item:hover {
+  color: #0f172a;
+}
+
+.pf-nav-item:focus-visible {
+  outline: 2px solid #D82D1C;
+  outline-offset: 2px;
+}
+
+.pf-nav-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 19px;
+}
+
+.pf-nav-icon {
+  display: inline-block;
+  transform-origin: center bottom;
+  transition: transform 0.28s var(--spring-snap), color 0.2s ease;
+  will-change: transform;
+}
+
+.pf-nav-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.pf-nav-dot {
+  width: 12px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #D82D1C 0%, #FF5E00 100%);
+  margin-top: 1px;
+  transform-origin: center;
+  animation: pfNavDotPop 0.34s var(--spring-snap) both;
+}
+
+/* Estado activo: pestaña blanca elevada, texto oscuro #0f172a y salto del ícono */
+.pf-nav-item.is-active {
+  background-color: #FFFFFF;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.06);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
+}
+
+.pf-nav-item.is-active .pf-nav-label {
+  color: #0f172a;
+  font-weight: 800;
+}
+
+.pf-nav-item.is-active .pf-nav-icon {
+  color: #D82D1C;
+  transform: translateY(-2px);
+  animation: pfNavIconJump 0.56s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+.pf-nav-item.pf-nav-jump .pf-nav-icon {
+  animation: pfNavIconJump 0.56s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+/* Estado de rastreo en vivo (conserva clase text-emerald-600 desde app.js con contraste AA en blanco) */
+#nav-btn-rastreo.text-emerald-600 {
+  color: #047857;
+}
+
+#nav-btn-rastreo.text-emerald-600 .pf-nav-icon {
+  color: #047857;
+}
+
+#nav-btn-rastreo.text-emerald-600.is-active .pf-nav-label {
+  color: #0f172a;
+}
+
+/* Botón central elevado (Transporte) integrado al acabado blanco compacto */
+.pf-nav-fab-slot {
+  flex: 0 0 auto;
+  padding: 0 3px;
+}
+
+.pf-nav-fab {
+  border: 2.5px solid #FFFFFF;
+  box-shadow:
+    0 6px 16px -4px rgba(216, 45, 28, 0.42),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+  transition:
+    transform 0.28s var(--spring-snap),
+    box-shadow 0.24s ease;
+}
+
+.pf-nav-fab:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+
+.pf-nav-fab.is-active {
+  transform: translateY(-3px) scale(1.06);
+  box-shadow:
+    0 10px 22px -4px rgba(216, 45, 28, 0.52),
+    0 0 0 2px rgba(216, 45, 28, 0.22);
+}
+
+.pf-nav-fab.is-active .pf-nav-icon {
+  animation: pfNavIconJump 0.56s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+.pf-nav-fab-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #475569;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  transition: color 0.2s ease;
+}
+
+.pf-nav-fab-label.is-active {
+  color: #0f172a;
+  font-weight: 800;
+}
+
+/* Carrito: cifra nítida en oscuro sobre blanco */
+.pf-nav-cart {
+  color: #0f172a;
+}
+
+.pf-nav-cart .pf-nav-icon {
+  color: #0f172a;
+}
+
+.pf-nav-cart:active .pf-nav-icon {
+  transform: translateY(-3px) scale(1.08);
+}
+
+/* Resguardo extra en dispositivos con barra de gestos (iOS/Android) para no tapar el carrito flotante */
+@supports (padding: max(0px)) {
+  #bebidas-barra-carrito,
+  #viveres-barra-carrito,
+  #carnes-barra-carrito,
+  #comida-barra-carrito,
+  #farmacia-barra-carrito,
+  #ferreteria-barra-carrito,
+  #panaderia-barra-carrito {
+    margin-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - 8px));
+  }
+  #widget-total-flotante {
+    margin-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - 8px));
+  }
+}
+
+@keyframes pfNavIconJump {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  26% {
+    transform: translateY(-7px) scale(0.95, 1.09);
+  }
+  54% {
+    transform: translateY(0.5px) scale(1.06, 0.94);
+  }
+  76% {
+    transform: translateY(-3.5px) scale(0.99, 1.02);
+  }
+  100% {
+    transform: translateY(-2px) scale(1, 1);
+  }
+}
+
+@keyframes pfNavDotPop {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.25);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-nav-item.is-active .pf-nav-icon,
+  .pf-nav-item.pf-nav-jump .pf-nav-icon,
+  .pf-nav-fab.is-active .pf-nav-icon,
+  .pf-nav-dot {
+    animation: none !important;
+  }
+  .pf-nav-item.is-active .pf-nav-icon {
+    transform: none;
+  }
+  .pf-nav-fab.is-active {
+    transform: scale(1.03);
+  }
 }
 
 /* ================= PULL-TO-REFRESH CON MANO ================= */
@@ -812,10 +1285,12 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 .pf-ptr-logo {
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  object-fit: cover;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 1px;
 }
 
 .pf-ptr-hand {
@@ -854,83 +1329,24 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 /* ================= PULIDO ANTI-IA Y PRECIOS TABULARES ================= */
+#main-catalogo {
+  scroll-behavior: smooth;
+}
+
 #txt-widget-monto,
 #total-precio-resumen,
 #checkout-btn-total,
 #txt-precio-btn-viaje,
 #barra-mapa-monto,
-#pf-cart-count,
-#pf-cart-total-usd,
-#pf-cart-total-bs,
-#rastreo-eta-val,
-#rastreo-resumen-total,
-.pf-product-row span,
+#modal-carrito-monto-total,
+#txt-monto-total-ia,
 .item-producto span {
   font-variant-numeric: tabular-nums;
 }
 
-/* ================= PÍLDORA UNIFICADA DE CARRITO ================= */
-.pf-cart-pill {
-  transition: opacity 0.24s var(--ease-human), transform 0.28s var(--ease-human);
-}
-
-.pf-cart-pill:not(.hidden) {
-  animation: pfCartPillIn 0.28s var(--ease-human) both;
-}
-
-@keyframes pfCartPillIn {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-/* ================= FILAS DE PRODUCTO Y BOTÓN CIRCULAR + ================= */
-.pf-product-row {
-  background-color: #FFFFFF;
-  border: 1px solid #E8EDF5;
-  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
-  transition: border-color 0.2s ease, box-shadow 0.22s var(--ease-human), transform 0.14s var(--ease-human);
-}
-
-.pf-product-row:hover {
-  border-color: rgba(255, 75, 58, 0.32);
-  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.12);
-}
-
-.pf-add-circle {
-  width: 40px;
-  height: 40px;
-  border-radius: 9999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: transform 0.14s var(--spring-snap), background-color 0.18s ease, box-shadow 0.2s ease;
-}
-
-.pf-add-circle:active {
-  transform: scale(0.92);
-}
-
-/* ================= TARJETA DE RASTREO (#pf-rastreo-card) ================= */
-#pf-rastreo-card #rastreo-stepper-progress {
-  transition: width 0.55s var(--ease-human);
-}
-
-#pf-rastreo-card #itemsList {
-  font-variant-numeric: tabular-nums;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pf-cart-pill:not(.hidden) {
-    animation: none !important;
-  }
-  #pf-rastreo-card #rastreo-stepper-progress {
-    transition-duration: 0.01ms !important;
-  }
+/* ================= RENDIMIENTO DE GRIDS GRANDES (VÍVERES, BEBIDAS, LIMPIEZA) ================= */
+.item-producto {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 215px;
+  contain: layout style paint;
 }
