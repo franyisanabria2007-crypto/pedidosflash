@@ -1063,7 +1063,7 @@ const productos = {
   ],
   farmacia: [
     { id: 'far_acetaminofen', nombre: 'Acetaminofén 500mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.webp', badge: 'Sin Récipe', sub: 'dolor', marca: 'Laboratorios Calox', desc: 'Caja / Blíster 10 tabletas' },
-    { id: 'far_ibuprofeno', nombre: 'Ibuprofeno 400mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.webp', badge: '🔥 Más Vendido', sub: 'dolor', marca: 'Bayer / Alivio Rápido', desc: '10 cápsulas blandas' },
+    { id: 'far_ibuprofeno', nombre: 'Ibuprofeno 400mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.webp', badge: 'Más Vendido', sub: 'dolor', marca: 'Bayer / Alivio Rápido', desc: '10 cápsulas blandas' },
     { id: 'far_loratadina', nombre: 'Loratadina 10mg (Blíster 10 tabletas)', precioBase: 0, imagen: 'img/logo.webp', badge: 'Antialérgico', sub: 'antialergicos', marca: 'Genérico Seguro', desc: '10 tabletas antialérgico' },
     { id: 'far_omeprazol', nombre: 'Omeprazol 20mg (Blíster 10 cápsulas)', precioBase: 0, imagen: 'img/logo.webp', sub: 'dolor', marca: 'Calox / Genven', desc: 'Protector gástrico • 10 cápsulas' },
     { id: 'far_alcohol', nombre: 'Alcohol Antiséptico 70% (250ml)', precioBase: 0, imagen: 'img/logo.webp', badge: 'Esencial', sub: 'auxilios', marca: 'Primeros Auxilios', desc: 'Antiséptico uso externo' },
@@ -1409,13 +1409,13 @@ function obtenerMetadataLocalComida(loc) {
   }
 
   if (!tag) {
-    if (cat === 'pizzas') tag = '🍕 Pizzería Tradicional';
-    else if (cat === 'cafe') tag = '☕ Cafetería & Postres';
-    else if (cat === 'pollo') tag = '🍗 Pollo & Alitas';
-    else if (cat === 'sushi') tag = '🍣 Sushi & Rolls';
-    else if (cat === 'shawarmas') tag = '🌯 Shawarmas';
-    else if (cat === 'perros') tag = '🌭 Perros & Pepitos';
-    else tag = '🍔 Hamburguesería & Grill';
+    if (cat === 'pizzas') tag = 'Pizzería Tradicional';
+    else if (cat === 'cafe') tag = 'Cafetería & Postres';
+    else if (cat === 'pollo') tag = 'Pollo & Alitas';
+    else if (cat === 'sushi') tag = 'Sushi & Rolls';
+    else if (cat === 'shawarmas') tag = 'Shawarmas';
+    else if (cat === 'perros') tag = 'Perros & Pepitos';
+    else tag = 'Hamburguesería & Grill';
   }
 
   return {

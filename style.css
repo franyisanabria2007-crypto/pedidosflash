@@ -121,10 +121,10 @@ textarea:focus-visible {
   position: absolute;
   left: 0;
   right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, transparent, var(--flash-cyan), #ffffff, var(--flash-cyan), transparent);
-  box-shadow: 0 0 14px var(--flash-cyan);
-  animation: scannerSweep 2s var(--ease-human) infinite;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 75, 58, 0.85), #ffffff, rgba(255, 75, 58, 0.85), transparent);
+  box-shadow: 0 2px 10px rgba(216, 45, 28, 0.45);
+  animation: scannerSweep 2.1s var(--ease-human) infinite;
   z-index: 10;
 }
 
@@ -223,33 +223,185 @@ button:disabled {
 }
 
 /* ==========================================================================
-   TARJETAS DE CATEGORÍAS Y PRODUCTOS (ESTILO VIBRANT SPEED BLANCO)
+   PANTALLA PRINCIPAL — PEDIDOS FLASH INICIO (2 DESTACADAS + 3x3 RÁPIDAS)
    ========================================================================== */
 
-#menu-principal-servicios .card-categoria,
+.pf-home-hero-img {
+  filter: brightness(0.86) contrast(1.12);
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 42%, rgba(0, 0, 0, 0) 78%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 42%, rgba(0, 0, 0, 0) 78%);
+}
+
+.pf-home-cat-img {
+  mix-blend-mode: multiply;
+  filter: brightness(1.09) contrast(1.09);
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 48%, rgba(0, 0, 0, 0) 82%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 48%, rgba(0, 0, 0, 0) 82%);
+  pointer-events: none;
+}
+
+#menu-principal-servicios .pf-home-card-hero {
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  text-align: center;
+  background-color: #F8F9FA;
+  border: 1px solid #F0F2F5;
+  border-radius: 14px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  transition: transform 0.12s ease-out;
+}
+
+#menu-principal-servicios .pf-home-card-hero__media {
+  width: 100%;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#menu-principal-servicios .pf-home-card-hero__media img {
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+  display: block;
+}
+
+#menu-principal-servicios .pf-home-card-hero__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#menu-principal-servicios .pf-home-card-hero__title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 19px;
+  letter-spacing: -0.1px;
+  color: #0F2544;
+  text-wrap: balance;
+}
+
+#menu-principal-servicios .pf-home-card-hero__sub {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: #64748B;
+}
+
+#menu-principal-servicios .pf-home-card-quick {
+  width: 100%;
+  height: 100%;
+  min-height: 96px;
+  padding: 9px 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  text-align: center;
+  background-color: #F8F9FA;
+  border: 1px solid #F0F2F5;
+  border-radius: 12px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  transition: transform 0.12s ease-out;
+}
+
+#menu-principal-servicios .pf-home-card-quick__media {
+  width: 68px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#menu-principal-servicios .pf-home-card-quick__media img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  display: block;
+}
+
+#menu-principal-servicios .pf-home-card-quick__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 15px;
+  color: #0F2544;
+  white-space: nowrap;
+}
+
+#menu-principal-servicios .pf-home-card-hero:hover,
+#menu-principal-servicios .pf-home-card-hero:focus,
+#menu-principal-servicios .pf-home-card-hero:focus-visible,
+#menu-principal-servicios .pf-home-card-quick:hover,
+#menu-principal-servicios .pf-home-card-quick:focus,
+#menu-principal-servicios .pf-home-card-quick:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  border-color: #F0F2F5;
+  background-color: #F8F9FA;
+}
+
+#menu-principal-servicios .pf-home-card-hero:active,
+#menu-principal-servicios .pf-home-card-quick:active {
+  transform: scale(0.95);
+  outline: none !important;
+  border-color: #F0F2F5;
+  background-color: #F8F9FA;
+  filter: none;
+}
+
+#header-principal .carousel-dot:focus,
+#header-principal .carousel-dot:focus-visible {
+  outline: none !important;
+}
+
 .item-producto {
   background-color: #FFFFFF;
-  border: 1px solid #EEF2F6;
-  box-shadow: 0 4px 18px rgba(11, 30, 54, 0.05);
-  transition: transform 0.2s var(--spring-snap),
-              border-color 0.2s ease,
-              box-shadow 0.25s var(--ease-human);
+  border: 1px solid #E6ECF5;
+  box-shadow: 0 4px 16px -4px rgba(11, 30, 54, 0.06);
+  transition: border-color 0.2s ease,
+              box-shadow 0.24s var(--ease-human);
 }
 
-#menu-principal-servicios .card-categoria:hover,
 .item-producto:hover {
-  box-shadow: 0 8px 24px rgba(11, 30, 54, 0.09);
-  border-color: rgba(255, 75, 58, 0.35);
+  box-shadow: 0 10px 24px -8px rgba(11, 30, 54, 0.12);
+  border-color: rgba(11, 30, 54, 0.16);
 }
 
-#menu-principal-servicios .card-categoria:active,
 .item-producto:active {
-  transform: scale(0.98);
+  transform: scale(0.985);
+}
+
+.item-producto img {
+  transition: transform 0.28s var(--ease-human);
+}
+
+.item-producto:hover img {
+  transform: translateY(-2px) scale(1.03);
 }
 
 /* Banner promocional del mockup */
 .hero-banner-gradient {
-  background: linear-gradient(132deg, #FF4B3A 0%, #D8264E 48%, #572A8C 100%);
+  background-color: #0B1B3D;
 }
 
 /* ==========================================================================
@@ -297,8 +449,8 @@ button:disabled {
 }
 
 .login-card .input-group input:focus {
-  border-color: #FF4B3A;
-  box-shadow: 0 0 15px rgba(255, 75, 58, 0.35);
+  border-color: #D82D1C;
+  box-shadow: 0 0 0 3px rgba(216, 45, 28, 0.2);
   background: rgba(2, 6, 23, 0.95);
 }
 
@@ -646,9 +798,7 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 .anim-progress-sweep {
-  width: 65% !important;
-  opacity: 0.85;
-  transition: width 0.35s var(--ease-human);
+  animation: progressSweep 1.6s var(--ease-human) infinite;
 }
 
 /* ================= ANIMACIONES NOTIFICACIÓN: CHOFER ACEPTÓ ORDEN ================= */
@@ -681,18 +831,13 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 
-/* ================= SPLASH SCREEN EDITORIAL ESTILO RIDERY: PEDIDO FLASH ================= */
+/* ================= SPLASH SCREEN PEDIDO FLASH: 3 CAPAS CLIP-PATH SOBRE LOGO.WEBP ================= */
 :root {
-  --pfs-navy: #0B1B3D;
-  --pfs-navy-deep: #071229;
-  --pfs-coral: #FF4B3A;
-  --pfs-mint: #36D1A6;
-  --pfs-white: #FFFFFF;
+  --pfs-surface: #F6F8FC;
+  --pfs-navy: #1D365E;
+  --pfs-coral: #D82D1C;
+  --pfs-orange: #FF5E3A;
   --pfs-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --pfs-ease-curtain: cubic-bezier(0.65, 0, 0.25, 1);
-  --pfs-ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
-  /* Ángulo del rayo de img/logo.webp (~22.6° respecto a la vertical) */
-  --pfs-bolt-angle: 22.6deg;
 }
 
 #splash-pedidos-flash,
@@ -702,18 +847,28 @@ input[type="number"]::-webkit-outer-spin-button {
   z-index: 99999;
   overflow: hidden;
   border-radius: inherit;
-  background-color: transparent;
+  /* Centro blanco puro (cero marco visible alrededor de logo.webp) fundiéndose hacia #F6F8FC de #pantalla-auth */
+  background-color: #F6F8FC;
+  opacity: 1;
+  transform: scale(1) translateZ(0);
+  transform-origin: center center;
   pointer-events: auto;
   touch-action: none;
   overscroll-behavior: contain;
   user-select: none;
   -webkit-user-select: none;
+  backface-visibility: hidden;
+  transition:
+    opacity 0.3s var(--pfs-ease-out),
+    transform 0.3s var(--pfs-ease-out);
 }
 
 #splash-pedidos-flash.is-exiting,
 #splash-pedidos-flash.is-hiding,
 .pf-splash.is-exiting,
 .pf-splash.is-hiding {
+  opacity: 0;
+  transform: scale(0.975) translateZ(0);
   pointer-events: none;
 }
 
@@ -723,32 +878,22 @@ input[type="number"]::-webkit-outer-spin-button {
   pointer-events: none !important;
 }
 
-/* Tres capas paralelas que forman la apertura y cortina diagonal */
-.pf-splash__layer {
+/* Filete superior de 3px idéntico al encabezado de #pantalla-auth */
+.pf-splash__accent {
   position: absolute;
-  inset: 0;
-  will-change: clip-path;
-  clip-path: polygon(-2% 0%, 138% 0%, 102% 100%, -38% 100%);
-}
-
-/* Capa 1 (fondo base): azul marino profundo estilo Ridery */
-.pf-splash__layer--navy {
-  z-index: 1;
-  background: linear-gradient(158deg, var(--pfs-navy-deep) 0%, var(--pfs-navy) 100%);
-}
-
-/* Capa 2 (filo de acento): destello coral que acompaña el corte */
-.pf-splash__layer--coral {
-  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
   background-color: var(--pfs-coral);
-  clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
-  animation: pfsStageOpen 0.72s var(--pfs-ease-curtain) 0.14s forwards;
+  pointer-events: none;
+  z-index: 2;
 }
 
-/* Capa 3 (escenario principal): blanco puro que funde logo.webp sin bordes */
-.pf-splash__layer--stage {
-  z-index: 3;
-  background-color: var(--pfs-white);
+.pf-splash__stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -756,264 +901,231 @@ input[type="number"]::-webkit-outer-spin-button {
   padding:
     max(env(safe-area-inset-top, 0px), 24px)
     max(env(safe-area-inset-right, 0px), 24px)
-    max(env(safe-area-inset-bottom, 0px), 28px)
+    max(env(safe-area-inset-bottom, 0px), 32px)
     max(env(safe-area-inset-left, 0px), 24px);
-  clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
-  animation: pfsStageOpen 0.78s var(--pfs-ease-curtain) 0.24s forwards;
+  background: radial-gradient(
+    circle 84vw at 50% 48%,
+    #FFFFFF 0%,
+    #FFFFFF 66%,
+    #F6F8FC 90%,
+    #EEF2F8 100%
+  );
 }
 
-/* Bloque central del logo (balance óptico ligeramente elevado) */
 .pf-splash__brand {
-  position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  max-width: 340px;
-  transform: translateY(-2.5vh);
-  transition: transform 0.62s var(--pfs-ease-curtain), opacity 0.42s ease;
+  margin-bottom: 28px;
 }
 
-.pf-splash.is-exiting .pf-splash__brand,
-.pf-splash.is-hiding .pf-splash__brand {
-  opacity: 0;
-  transform: translateY(calc(-2.5vh - 14px)) scale(1.045);
-}
-
-/* Revelación pausada y elegante del logo sincronizada al eje del rayo (22.6°) */
-.pf-splash__logo-mask {
+/* Marco cuadrado exacto de logo.webp (768x768) para alinear las 3 capas al píxel */
+.pf-splash__mark {
   position: relative;
-  width: clamp(208px, 72%, 292px);
+  width: clamp(208px, 56vw, 248px);
   aspect-ratio: 1 / 1;
-  overflow: hidden;
-  clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
-  transform: scale(0.92);
-  opacity: 0;
-  animation:
-    pfsLogoReveal 1.05s var(--pfs-ease-out) 0.56s forwards,
-    pfsLogoBreathe 2.8s var(--pfs-ease-soft) 1.65s infinite;
-  will-change: clip-path, transform, opacity;
 }
 
-/* Imagen oficial img/logo.webp fundida orgánicamente sobre blanco */
-.pf-splash__logo {
-  display: block;
+.pf-splash__layer {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
+  display: block;
+  /* Sobre superficie clara #F6F8FC el blanco puro de logo.webp se vuelve transparente sin marco */
   mix-blend-mode: multiply;
   image-rendering: -webkit-optimize-contrast;
   pointer-events: none;
+  will-change: transform, opacity, clip-path;
+  backface-visibility: hidden;
 }
 
-/* Barrido lento de luz (destello satinado sobre el rayo y tipografía) */
-.pf-splash__sheen {
-  position: absolute;
-  inset: -28% -45%;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0) 34%,
-    rgba(255, 255, 255, 0.72) 48%,
-    rgba(255, 75, 58, 0.14) 53%,
-    rgba(255, 255, 255, 0) 68%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  transform: translate3d(-115%, 0, 0) rotate(var(--pfs-bolt-angle));
+/* Capa 1: Isotipo bolsa + rayo (banda real y=41..494, hueco blanco y=496..506 → corte seguro 65.1% / bottom 34.9%) */
+.pf-splash__layer--icon {
   opacity: 0;
-  animation: pfsFlashSheen 1.2s var(--pfs-ease-soft) 1.48s forwards;
-  will-change: transform, opacity;
+  clip-path: inset(0% 0% 34.9% 0%);
+  transform: translate3d(0, -28px, 0) scale(0.96);
+  animation: pfsLayerIconIn 0.48s var(--pfs-ease-out) 0.04s forwards;
 }
 
-/* Pie minimalista: únicamente barra de progreso de 2px (sin textos extra ni puntos) */
+/* Capa 2: PEDIDO (banda real y=507..602, huecos blancos 496..506 y 604..622 → 65.1%..79.6%) */
+.pf-splash__layer--pedido {
+  opacity: 0;
+  clip-path: inset(79.6% 0% 20.4% 0%);
+  transform: translate3d(0, 6px, 0);
+  animation: pfsLayerPedidoIn 0.42s var(--pfs-ease-out) 0.32s forwards;
+}
+
+/* Capa 3: FLASH (banda real y=623..727, hueco blanco 604..622 → 79.6%..100%) */
+.pf-splash__layer--flash {
+  opacity: 0;
+  clip-path: inset(79.6% 100% 0% 0%);
+  transform: translate3d(-10px, 0, 0);
+  animation: pfsLayerFlashIn 0.38s var(--pfs-ease-out) 0.56s forwards;
+}
+
+/* Micro-barra inferior sobria con movimiento continuo mientras termina PocketBase/sesión/carrito */
 .pf-splash__footer {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: max(env(safe-area-inset-bottom, 0px), 30px);
+  bottom: max(env(safe-area-inset-bottom, 0px), 34px);
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  justify-content: center;
   padding: 0 28px;
   opacity: 0;
-  transform: translate3d(0, 10px, 0);
-  animation: pfsFooterIn 0.8s var(--pfs-ease-out) 0.92s forwards;
-  transition: opacity 0.34s ease, transform 0.45s var(--pfs-ease-curtain);
+  animation: pfsFooterFadeIn 0.32s var(--pfs-ease-out) 0.38s forwards;
 }
 
-.pf-splash.is-exiting .pf-splash__footer,
-.pf-splash.is-hiding .pf-splash__footer {
-  opacity: 0;
-  transform: translate3d(0, 6px, 0);
-}
-
-/* Micro-barra de progreso de 2px (GPU pure scaleX) */
 .pf-splash__track {
   position: relative;
-  width: min(148px, 52%);
+  width: min(132px, 42%);
   height: 2px;
-  background-color: rgba(11, 27, 61, 0.1);
+  background-color: rgba(29, 54, 94, 0.14);
   border-radius: 999px;
   overflow: hidden;
 }
 
 .pf-splash__bar {
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 46%;
   border-radius: inherit;
-  transform-origin: left center;
-  transform: scaleX(0.06);
-  background: linear-gradient(
-    90deg,
-    var(--pfs-navy) 0%,
-    var(--pfs-navy) 52%,
-    var(--pfs-coral) 86%,
-    var(--pfs-mint) 100%
-  );
-  transition: transform 0.68s var(--pfs-ease-out);
+  background: linear-gradient(90deg, var(--pfs-navy) 0%, var(--pfs-coral) 100%);
+  transform: translate3d(-10%, 0, 0);
+  animation: pfsBarSweep 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: transform;
 }
 
-/* Secuencia de salida pausada: cortina diagonal en 3 tiempos (blanco -> coral -> marino -> app) */
-.pf-splash.is-exiting .pf-splash__layer--stage,
-.pf-splash.is-hiding .pf-splash__layer--stage {
-  animation: pfsCurtainOut 0.66s var(--pfs-ease-curtain) 0ms forwards;
+.pf-splash.is-ready .pf-splash__bar,
+.pf-splash.is-exiting .pf-splash__bar,
+.pf-splash.is-hiding .pf-splash__bar {
+  animation: none;
+  width: 100%;
+  transform: translate3d(0, 0, 0);
+  background: var(--pfs-coral);
+  transition: transform 0.2s var(--pfs-ease-out), width 0.2s var(--pfs-ease-out);
 }
 
-.pf-splash.is-exiting .pf-splash__layer--coral,
-.pf-splash.is-hiding .pf-splash__layer--coral {
-  animation: pfsCurtainOut 0.7s var(--pfs-ease-curtain) 95ms forwards;
-}
-
-.pf-splash.is-exiting .pf-splash__layer--navy,
-.pf-splash.is-hiding .pf-splash__layer--navy {
-  animation: pfsCurtainOut 0.76s var(--pfs-ease-curtain) 195ms forwards;
-}
-
-@keyframes pfsStageOpen {
-  0% {
-    clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
-  }
-  100% {
-    clip-path: polygon(-2% 0%, 138% 0%, 102% 100%, -38% 100%);
-  }
-}
-
-@keyframes pfsLogoReveal {
-  0% {
-    opacity: 0.15;
-    transform: scale(0.92);
-    clip-path: polygon(-42% 0%, -42% 0%, -84% 100%, -84% 100%);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-    clip-path: polygon(-42% 0%, 142% 0%, 100% 100%, -84% 100%);
-  }
-}
-
-@keyframes pfsLogoBreathe {
-  0%, 100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.018);
-  }
-}
-
-@keyframes pfsFlashSheen {
+@keyframes pfsLayerIconIn {
   0% {
     opacity: 0;
-    transform: translate3d(-115%, 0, 0) rotate(var(--pfs-bolt-angle));
+    transform: translate3d(0, -28px, 0) scale(0.96);
   }
-  20% {
-    opacity: 1;
-  }
-  80% {
+  28% {
     opacity: 1;
   }
   100% {
-    opacity: 0;
-    transform: translate3d(125%, 0, 0) rotate(var(--pfs-bolt-angle));
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
-@keyframes pfsFooterIn {
-  to {
+@keyframes pfsLayerPedidoIn {
+  0% {
+    opacity: 0;
+    clip-path: inset(79.6% 0% 20.4% 0%);
+    transform: translate3d(0, 6px, 0);
+  }
+  30% {
     opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(65.1% 0% 20.4% 0%);
     transform: translate3d(0, 0, 0);
   }
 }
 
-@keyframes pfsCurtainOut {
+@keyframes pfsLayerFlashIn {
   0% {
-    clip-path: polygon(-2% 0%, 138% 0%, 102% 100%, -38% 100%);
+    opacity: 0;
+    clip-path: inset(79.6% 100% 0% 0%);
+    transform: translate3d(-10px, 0, 0);
+  }
+  25% {
+    opacity: 1;
   }
   100% {
-    clip-path: polygon(138% 0%, 138% 0%, 102% 100%, 102% 100%);
+    opacity: 1;
+    clip-path: inset(79.6% 0% 0% 0%);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pfsFooterFadeIn {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pfsBarSweep {
+  0% {
+    transform: translate3d(-92%, 0, 0);
+  }
+  50% {
+    transform: translate3d(68%, 0, 0);
+  }
+  100% {
+    transform: translate3d(218%, 0, 0);
   }
 }
 
 /* Ajustes para pantallas muy cortas en horizontal o teléfonos compactos */
 @media (max-height: 600px) {
   .pf-splash__brand {
-    transform: translateY(-4vh);
+    margin-bottom: 16px;
   }
-  .pf-splash__logo-mask {
-    width: clamp(190px, 44vh, 250px);
+  .pf-splash__mark {
+    width: clamp(160px, 34vh, 210px);
   }
   .pf-splash__footer {
     bottom: max(env(safe-area-inset-bottom, 0px), 18px);
   }
 }
 
-/* Accesibilidad: movimiento reducido con transición limpia de opacidad */
+/* Accesibilidad: movimiento reducido con logo completo inmediato y desvanecimiento limpio */
 @media (prefers-reduced-motion: reduce) {
   #splash-pedidos-flash,
   .pf-splash {
-    transition: opacity 0.35s ease;
+    transition: opacity 0.2s ease;
   }
 
-  .pf-splash__layer--navy,
-  .pf-splash__layer--coral,
-  .pf-splash__sheen {
-    display: none !important;
-  }
-
-  .pf-splash__layer--stage {
-    clip-path: none !important;
-    animation: none !important;
-  }
-
-  .pf-splash__logo-mask {
-    animation: none !important;
-    clip-path: none !important;
+  #splash-pedidos-flash.is-exiting,
+  #splash-pedidos-flash.is-hiding,
+  .pf-splash.is-exiting,
+  .pf-splash.is-hiding {
     transform: none !important;
-    opacity: 1 !important;
   }
 
+  .pf-splash__layer,
   .pf-splash__footer {
     animation: none !important;
-    transform: none !important;
     opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .pf-splash__layer--icon {
+    clip-path: inset(0% 0% 34.9% 0%) !important;
+  }
+
+  .pf-splash__layer--pedido {
+    clip-path: inset(65.1% 0% 20.4% 0%) !important;
+  }
+
+  .pf-splash__layer--flash {
+    clip-path: inset(79.6% 0% 0% 0%) !important;
   }
 
   .pf-splash__bar {
-    transition: transform 0.25s linear;
-  }
-
-  .pf-splash.is-exiting,
-  .pf-splash.is-hiding {
-    opacity: 0;
-  }
-
-  .pf-splash.is-exiting .pf-splash__brand,
-  .pf-splash.is-exiting .pf-splash__footer,
-  .pf-splash.is-hiding .pf-splash__brand,
-  .pf-splash.is-hiding .pf-splash__footer {
+    animation: none !important;
+    width: 100% !important;
     transform: none !important;
-    opacity: 1 !important;
+    opacity: 0.5;
   }
 }
 
@@ -1204,9 +1316,6 @@ input[type="number"]::-webkit-outer-spin-button {
   #panaderia-barra-carrito {
     margin-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - 8px));
   }
-  #widget-total-flotante {
-    margin-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - 8px));
-  }
 }
 
 @keyframes pfNavIconJump {
@@ -1294,14 +1403,17 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 .pf-ptr-hand {
-  display: inline-block;
-  font-size: 16px;
-  transform-origin: center bottom;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #CBD5E1;
+  transform-origin: center;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease;
 }
 
 .pf-ptr.is-ready .pf-ptr-hand {
-  transform: translateY(3px) scale(1.2);
+  color: #36D1A6;
+  transform: rotate(180deg) scale(1.1);
 }
 
 .pf-ptr.is-refreshing .pf-ptr-hand {
@@ -1309,9 +1421,10 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 .pf-ptr-bolt {
-  display: inline-block;
-  color: #FF4B3A;
-  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #FF5D4C;
 }
 
 .pf-ptr.is-refreshing .pf-ptr-bolt {

@@ -353,8 +353,28 @@ async function sincronizarConfigYTarifasDesdePocketBase() {
     if (cfg.hora_nocturna_inicio !== undefined) tarifasTransporte.hora_nocturna_inicio = parseInt(cfg.hora_nocturna_inicio, 10) || 22;
     if (cfg.carro_activo !== undefined) tarifasTransporte.carro_activo = !!cfg.carro_activo;
     if (cfg.carro_mensaje !== undefined) tarifasTransporte.carro_mensaje = cfg.carro_mensaje;
-    if (cfg.carro_corto !== undefined) tarifasTransporte.carro_corto = parseFloat(cfg.carro_corto) || 0;
-    if (cfg.carro_salon !== undefined) tarifasTransporte.carro_salon = parseFloat(cfg.carro_salon) || 0;
+    if (cfg.carro_corto !== undefined) {
+      const valCC = parseFloat(cfg.carro_corto);
+      if (!isNaN(valCC) && valCC > 0) tarifasTransporte.carro_corto = valCC;
+    }
+    if (cfg.carro_salon !== undefined) {
+      const valCS = parseFloat(cfg.carro_salon);
+      if (!isNaN(valCS) && valCS > 0) tarifasTransporte.carro_salon = valCS;
+    }
+    if (cfg.tarifa_carro_nirgua) {
+      let tc = cfg.tarifa_carro_nirgua;
+      if (typeof tc === 'string') {
+        try { tc = JSON.parse(tc); } catch (e) { tc = null; }
+      }
+      if (tc && typeof tc === 'object') {
+        tarifasTransporte.tarifa_carro_nirgua = {
+          precioBase: Number(tc.precioBase) || 3.80,
+          pasoExcesoMetros: Number(tc.pasoExcesoMetros) || 500,
+          incrementoExcesoPorPaso: Number(tc.incrementoExcesoPorPaso) || 0.35
+        };
+        tarifasTransporte.carro_corto = tarifasTransporte.tarifa_carro_nirgua.precioBase;
+      }
+    }
 
     if (cfg.tarifa_nirgua_metros) {
       let tMetros = cfg.tarifa_nirgua_metros;
@@ -1540,6 +1560,76 @@ function calcularTarifaConLimiteNirgua(distanciaMetros, destinoCoords = null, or
   const dentroDeNirgua = dentroDest && dentroOrig && exceso.metrosFuera === 0;
   const metrosCalc = Math.max(0, Math.round(Number(distanciaMetros) || 0));
   const baseUrbana = calcularTarifaNirguaPorKm(metrosCalc);
+  const total = Number((baseUrbana + exceso.recargo).toFixed(2));
+
+  return {
+    total,
+    baseUrbana,
+    distanciaMetros: metrosCalc,
+    dentroDeNirgua,
+    exceso
+  };
+}
+
+// ================= TARIFA CARRO CON LÍMITES DE NIRGUA ($3.80 EN TODO NIRGUA + $0.35 c/500m FUERA) =================
+const TARIFA_CARRO_NIRGUA_LIMITES = {
+  precioBase: 3.80,
+  pasoExcesoMetros: 500,
+  incrementoExcesoPorPaso: 0.35
+};
+let tarifaCarroCalculadaActual = null;
+
+function obtenerConfigTarifaCarroNirgua() {
+  const sync = (typeof tarifasTransporte !== 'undefined' && tarifasTransporte && tarifasTransporte.tarifa_carro_nirgua)
+    ? tarifasTransporte.tarifa_carro_nirgua
+    : {};
+  const baseSync = (typeof tarifasTransporte !== 'undefined' && tarifasTransporte && Number(tarifasTransporte.carro_corto) > 0)
+    ? Number(tarifasTransporte.carro_corto)
+    : TARIFA_CARRO_NIRGUA_LIMITES.precioBase;
+  return {
+    precioBase: Number(sync.precioBase) || baseSync,
+    pasoExcesoMetros: Number(sync.pasoExcesoMetros) || TARIFA_CARRO_NIRGUA_LIMITES.pasoExcesoMetros,
+    incrementoExcesoPorPaso: Number(sync.incrementoExcesoPorPaso) || TARIFA_CARRO_NIRGUA_LIMITES.incrementoExcesoPorPaso
+  };
+}
+
+function calcularRecargoExcesoCarroNirgua(lat, lng, origenCoords = null) {
+  const cfg = obtenerConfigTarifaCarroNirgua();
+  let metrosFuera = 0;
+  if (lat !== null && lng !== null && !isNaN(parseFloat(lat)) && !isNaN(parseFloat(lng))) {
+    metrosFuera = Math.max(metrosFuera, calcularMetrosFueraLimitesNirgua(lat, lng));
+  }
+  if (Array.isArray(origenCoords) && origenCoords.length >= 2) {
+    metrosFuera = Math.max(metrosFuera, calcularMetrosFueraLimitesNirgua(origenCoords[0], origenCoords[1]));
+  }
+  if (metrosFuera <= 0) {
+    return { metrosFuera: 0, pasos: 0, recargo: 0 };
+  }
+  const pasos = Math.ceil(metrosFuera / cfg.pasoExcesoMetros);
+  const recargo = Number((pasos * cfg.incrementoExcesoPorPaso).toFixed(2));
+  return { metrosFuera, pasos, recargo };
+}
+
+function calcularTarifaCarroConLimiteNirgua(distanciaMetros, destinoCoords = null, origenCoords = null) {
+  const cfg = obtenerConfigTarifaCarroNirgua();
+  let dentroDest = true;
+  let dentroOrig = true;
+
+  if (Array.isArray(destinoCoords) && destinoCoords.length >= 2) {
+    dentroDest = estaDentroLimitesNirgua(destinoCoords[0], destinoCoords[1]);
+  }
+  if (Array.isArray(origenCoords) && origenCoords.length >= 2) {
+    dentroOrig = estaDentroLimitesNirgua(origenCoords[0], origenCoords[1]);
+  }
+
+  const exceso = calcularRecargoExcesoCarroNirgua(
+    Array.isArray(destinoCoords) && destinoCoords.length >= 2 ? destinoCoords[0] : null,
+    Array.isArray(destinoCoords) && destinoCoords.length >= 2 ? destinoCoords[1] : null,
+    origenCoords
+  );
+  const dentroDeNirgua = dentroDest && dentroOrig && exceso.metrosFuera === 0;
+  const metrosCalc = Math.max(0, Math.round(Number(distanciaMetros) || 0));
+  const baseUrbana = Number(cfg.precioBase.toFixed(2));
   const total = Number((baseUrbana + exceso.recargo).toFixed(2));
 
   return {
@@ -3332,12 +3422,10 @@ function abrirModalLocal(localId) {
   const homePills = document.getElementById('home-filter-pills');
   const btnVolverCat = document.getElementById('btn-volver-categorias');
   const btnNoLoVes = document.getElementById('btn-no-lo-ves');
-  const widgetFlotante = document.getElementById('widget-total-flotante');
   if (bannerPromo) bannerPromo.classList.add('hidden');
   if (homePills) homePills.classList.add('hidden');
   if (btnVolverCat) btnVolverCat.classList.add('hidden');
   if (btnNoLoVes) btnNoLoVes.classList.add('hidden');
-  if (widgetFlotante) widgetFlotante.classList.add('hidden');
   if (mainCat) {
     mainCat.classList.remove('-mt-3.5');
     mainCat.classList.add('pt-2');
@@ -3439,7 +3527,7 @@ function renderizarCategoriasLocal(localId) {
   });
 
   const etiquetasCat = {
-    populares: '🔥 Populares',
+    populares: 'Populares',
     combos: 'Combos Familiares',
     hamburguesas: 'Hamburguesas',
     pizzas: 'Pizzas',
@@ -3739,7 +3827,6 @@ function cambiarSeccion(seccion) {
   const homePills = document.getElementById('home-filter-pills');
   const btnVolverCat = document.getElementById('btn-volver-categorias');
   const btnNoLoVes = document.getElementById('btn-no-lo-ves');
-  const widgetFlotante = document.getElementById('widget-total-flotante');
 
   const esCarnesOCharc = (seccion === 'carnes' || seccion === 'charcuteria');
   const tieneHeaderPropio = (
@@ -3765,9 +3852,9 @@ function cambiarSeccion(seccion) {
     if (homePills) homePills.classList.add('hidden');
     if (btnVolverCat) btnVolverCat.classList.add('hidden');
     if (btnNoLoVes) btnNoLoVes.classList.add('hidden');
-    if (widgetFlotante) widgetFlotante.classList.add('hidden');
     if (mainCat) {
-      mainCat.classList.remove('-mt-3.5');
+      mainCat.classList.remove('-mt-3.5', 'bg-white');
+      mainCat.classList.add('bg-[#F8F9FD]');
       mainCat.classList.toggle('pt-2', seccion !== 'transporte');
       mainCat.classList.toggle('pt-0', seccion === 'transporte');
       mainCat.scrollTop = 0;
@@ -3786,10 +3873,9 @@ function cambiarSeccion(seccion) {
     if (homePills) homePills.classList.remove('hidden');
     if (btnVolverCat) btnVolverCat.classList.remove('hidden');
     if (btnNoLoVes) btnNoLoVes.classList.remove('hidden');
-    if (widgetFlotante) widgetFlotante.classList.remove('hidden');
     if (mainCat) {
-      mainCat.classList.add('-mt-3.5');
-      mainCat.classList.remove('pt-2', 'pt-0');
+      mainCat.classList.remove('pt-2', 'pt-0', '-mt-3.5');
+      mainCat.classList.add('bg-[#F8F9FD]');
     }
   }
 
@@ -4441,8 +4527,9 @@ function calcularTarifaParaVehiculoEnConfirmacion(vehiculo) {
   seleccionarCategoriaVehiculo(esCarro ? 'carro' : 'moto');
 
   if (!puntoOrigen || !puntoDestino) {
+    tarifaCarroCalculadaActual = null;
     precioTransporte = esCarro
-      ? (parseFloat(tarifasTransporte.carro_corto) || 4.00)
+      ? obtenerConfigTarifaCarroNirgua().precioBase
       : (parseFloat(tarifasTransporte.moto_corta) || 0.70);
     return { metros: 0, precio: precioTransporte };
   }
@@ -4450,6 +4537,7 @@ function calcularTarifaParaVehiculoEnConfirmacion(vehiculo) {
   const metros = calcularDistanciaMetros(puntoOrigen, puntoDestino);
   const esSalom = evaluarRutaSalomNirgua(false);
   if (esSalom) {
+    if (esCarro) tarifaCarroCalculadaActual = precioTransporte;
     return { metros, precio: precioTransporte };
   }
 
@@ -4458,13 +4546,19 @@ function calcularTarifaParaVehiculoEnConfirmacion(vehiculo) {
     precioTransporte = res.total;
     tarifasTransporte[claveTarifaSeleccionada] = res.total;
   } else {
-    if (metros > 3200) {
-      seleccionarTarifaEspecifica('carro', 'carro_salon', 'Carro Salón / Extensa');
-    } else {
-      seleccionarTarifaEspecifica('carro', 'carro_corto', 'Carro Corto / Estándar');
-    }
-    const baseCarro = parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || (metros > 3200 ? 8.00 : 4.00);
-    precioTransporte = baseCarro;
+    const resCarro = calcularTarifaCarroConLimiteNirgua(metros, puntoDestino, puntoOrigen);
+    tarifaCarroCalculadaActual = resCarro.total;
+    const claveCarro = resCarro.dentroDeNirgua ? 'carro_corto' : 'carro_salon';
+    const sufijoExceso = resCarro.exceso.metrosFuera > 0 ? ` (+${resCarro.exceso.metrosFuera} m fuera límite)` : '';
+    seleccionarTarifaEspecifica(
+      'carro',
+      claveCarro,
+      resCarro.dentroDeNirgua
+        ? 'Carro en Nirgua (Tarifa fija)'
+        : `Carro Fuera Límite${sufijoExceso}`
+    );
+    precioTransporte = resCarro.total;
+    actualizarUIPreciosTransporte();
   }
 
   return { metros, precio: precioTransporte };
@@ -5502,7 +5596,7 @@ function abrirProgramarPaso1() {
 
   const lblC = document.getElementById('lbl-prog-veh-carro-precio');
   const lblM = document.getElementById('lbl-prog-veh-moto-precio');
-  const minC = parseFloat(tarifasTransporte.carro_corto) || 4.00;
+  const minC = obtenerConfigTarifaCarroNirgua().precioBase;
   const minM = parseFloat(tarifasTransporte.moto_corta) || 0.70;
   if (lblC) lblC.textContent = `Desde $${minC.toFixed(2)}`;
   if (lblM) lblM.textContent = `Desde $${minM.toFixed(2)}`;
@@ -5996,6 +6090,11 @@ async function establecerDestinoPorCoords(lat, lng, notificar = false) {
     const resInit = calcularTarifaConLimiteNirgua(metrosInicial, puntoDestino, puntoOrigen);
     precioTransporte = resInit.total;
     tarifasTransporte[claveTarifaSeleccionada] = resInit.total;
+    actualizarUIPreciosTransporte();
+  } else if (!esSalomInit && transporteModoZona !== 'rural' && tipoTransporteSeleccionado === 'carro') {
+    const resCarroInit = calcularTarifaCarroConLimiteNirgua(metrosInicial, puntoDestino, puntoOrigen);
+    tarifaCarroCalculadaActual = resCarroInit.total;
+    precioTransporte = resCarroInit.total;
     actualizarUIPreciosTransporte();
   } else {
     evaluarRutaSalomNirgua(false);
@@ -6575,9 +6674,16 @@ function actualizarTarifaMapaPorDistancia(metros) {
       return;
     }
     if (tipoTransporteSeleccionado === 'carro') {
-      const claveCarro = m > 3200 ? 'carro_salon' : 'carro_corto';
-      const labelCarro = m > 3200 ? 'Carro Salón / Extensa' : 'Carro Corto / Estándar';
-      seleccionarTarifaEspecifica('carro', claveCarro, `${labelCarro} (${formatearDistanciaMetros(m)})`);
+      const resCarro = calcularTarifaCarroConLimiteNirgua(m, puntoDestino, puntoOrigen);
+      tarifaCarroCalculadaActual = resCarro.total;
+      const claveCarro = resCarro.dentroDeNirgua ? 'carro_corto' : 'carro_salon';
+      const sufijoExceso = resCarro.exceso.metrosFuera > 0 ? ` +${resCarro.exceso.metrosFuera}m fuera límite` : '';
+      const labelCarro = resCarro.dentroDeNirgua
+        ? `Carro en Nirgua (${formatearDistanciaMetros(m)})`
+        : `Carro Fuera Límite (${formatearDistanciaMetros(m)}${sufijoExceso})`;
+      seleccionarTarifaEspecifica('carro', claveCarro, labelCarro);
+      precioTransporte = resCarro.total;
+      actualizarUIPreciosTransporte();
       return;
     }
   }
@@ -6638,7 +6744,6 @@ function volverAlMenuPrincipal() {
   const homePills = document.getElementById('home-filter-pills');
   const btnVolverCat = document.getElementById('btn-volver-categorias');
   const btnNoLoVes = document.getElementById('btn-no-lo-ves');
-  const widgetFlotante = document.getElementById('widget-total-flotante');
 
   if (headerPrincipal) headerPrincipal.classList.remove('hidden');
   if (headerBebidas) headerBebidas.classList.add('hidden');
@@ -6655,10 +6760,9 @@ function volverAlMenuPrincipal() {
   if (homePills) homePills.classList.remove('hidden');
   if (btnVolverCat) btnVolverCat.classList.remove('hidden');
   if (btnNoLoVes) btnNoLoVes.classList.remove('hidden');
-  if (widgetFlotante) widgetFlotante.classList.remove('hidden');
   if (mainCat) {
-    mainCat.classList.add('-mt-3.5');
-    mainCat.classList.remove('pt-2', 'pt-0');
+    mainCat.classList.remove('pt-2', 'pt-0', '-mt-3.5', 'bg-[#F8F9FD]');
+    mainCat.classList.add('bg-white');
   }
   actualizarBarraCarritoBebidas();
   actualizarBarraCarritoViveres();
@@ -7628,13 +7732,6 @@ function actualizarTotales() {
   if (badgeCant) badgeCant.innerText = cant;
   if (badgeMonto) badgeMonto.innerText = `$${total.toFixed(2)}`;
 
-  const widgetCant = document.getElementById('txt-widget-cant');
-  const widgetMonto = document.getElementById('txt-widget-monto');
-  const widgetFlotante = document.getElementById('widget-total-flotante');
-
-  if (widgetCant) widgetCant.innerText = cant;
-  if (widgetMonto) widgetMonto.innerText = `$${total.toFixed(2)}`;
-
   const barraPromo = document.getElementById('barra-progreso-promo-20');
   const badgePromo = document.getElementById('badge-contador-promo-20');
   const txtPromo = document.getElementById('txt-estado-promo-20');
@@ -7660,14 +7757,8 @@ function actualizarTotales() {
     }
   }
 
-  if (widgetFlotante) {
-    if (cant > 0) {
-      widgetFlotante.classList.remove('opacity-0', 'pointer-events-none');
-      widgetFlotante.classList.add('opacity-100', 'pointer-events-auto');
-    } else {
-      widgetFlotante.classList.add('opacity-0', 'pointer-events-none');
-      cerrarModalCarrito();
-    }
+  if (cant <= 0) {
+    cerrarModalCarrito();
   }
 
   if (seccionActual === 'bebidas' && categoriasRenderizadas.bebidas) {
@@ -8178,8 +8269,8 @@ let tarifasTransporte = {
   moto_salon: 4.00,
   moto_salon_dia: 4.00,
   moto_salon_noche: 8.00,
-  carro_corto: 4.00,
-  carro_salon: 8.00,
+  carro_corto: 3.80,
+  carro_salon: 3.80,
   comision_carrera: 0.05,
   hora_nocturna_inicio: 22
 };
@@ -8463,12 +8554,32 @@ window.aplicarCuponTransporte = aplicarCuponTransporte;
 
 function actualizarUIPreciosTransporte() {
   Object.keys(tarifasTransporte).forEach(clave => {
+    if (clave === 'tarifa_nirgua_metros' || clave === 'tarifa_carro_nirgua' || clave === 'carro_corto' || clave === 'carro_salon') return;
     const val = parseFloat(tarifasTransporte[clave]) || 0;
     const elUsd = document.getElementById(`val-${clave}`);
     const elBs = document.getElementById(`bs-${clave}`);
     if (elUsd) elUsd.innerText = `$${val.toFixed(2)}`;
     if (elBs) elBs.innerText = formatearBs(val) || 'Ref. BCV';
   });
+
+  // Etiquetas dinámicas de Carro Flash con límites de Nirgua ($3.80 fijo dentro + $0.35 c/500m fuera)
+  const cfgCarro = obtenerConfigTarifaCarroNirgua();
+  const elCarroCortoUsd = document.getElementById('val-carro_corto');
+  const elCarroCortoBs = document.getElementById('bs-carro_corto');
+  const elCarroSalonUsd = document.getElementById('val-carro_salon');
+  const elCarroSalonBs = document.getElementById('bs-carro_salon');
+  if (elCarroCortoUsd) elCarroCortoUsd.innerText = `$${cfgCarro.precioBase.toFixed(2)}`;
+  if (elCarroCortoBs) elCarroCortoBs.innerText = formatearBs(cfgCarro.precioBase) || 'Todo Nirgua';
+  if (elCarroSalonUsd) {
+    elCarroSalonUsd.innerText = (tarifaCarroCalculadaActual !== null && tarifaCarroCalculadaActual > cfgCarro.precioBase)
+      ? `$${tarifaCarroCalculadaActual.toFixed(2)}`
+      : `+$${cfgCarro.incrementoExcesoPorPaso.toFixed(2)} / ${cfgCarro.pasoExcesoMetros}m`;
+  }
+  if (elCarroSalonBs) {
+    elCarroSalonBs.innerText = (tarifaCarroCalculadaActual !== null && tarifaCarroCalculadaActual > cfgCarro.precioBase)
+      ? (formatearBs(tarifaCarroCalculadaActual) || 'Fuera de límites')
+      : 'Fuera de límites';
+  }
 
   // Actualizar precios en tarjetas rurales si hay tasa BCV
   Object.keys(RURAL_ROUTES_META).forEach(rKey => {
@@ -8487,9 +8598,9 @@ function actualizarUIPreciosTransporte() {
   const motoActUsd = tipoTransporteSeleccionado === 'moto' && transporteModoZona !== 'rural'
     ? (parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || tarifasTransporte.moto_corta)
     : tarifasTransporte.moto_corta;
-  const carroActUsd = tipoTransporteSeleccionado === 'carro' && transporteModoZona !== 'rural'
-    ? (parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || tarifasTransporte.carro_corto)
-    : tarifasTransporte.carro_corto;
+  const carroActUsd = (tarifaCarroCalculadaActual !== null && transporteModoZona !== 'rural')
+    ? tarifaCarroCalculadaActual
+    : cfgCarro.precioBase;
 
   if (baseMoto) baseMoto.innerText = `$${motoActUsd.toFixed(2)}`;
   if (bsBaseMoto) bsBaseMoto.innerText = formatearBs(motoActUsd) || 'Ref. BCV';
@@ -8504,6 +8615,8 @@ function actualizarUIPreciosTransporte() {
   const isMoto = tipoTransporteSeleccionado !== 'carro';
   if (transporteModoZona === 'rural' && rutaRuralActual) {
     precioTransporte = isMoto ? rutaRuralActual.motoUsd : rutaRuralActual.carroUsd;
+  } else if (!isMoto) {
+    precioTransporte = (tarifaCarroCalculadaActual !== null) ? tarifaCarroCalculadaActual : cfgCarro.precioBase;
   } else {
     precioTransporte = parseFloat(tarifasTransporte[claveTarifaSeleccionada]) || tarifasTransporte.moto_corta || 0.70;
   }
@@ -8565,7 +8678,24 @@ function seleccionarCategoriaVehiculo(categoria) {
     if (radioCarro) { radioCarro.innerText = "check_circle"; radioCarro.className = "material-symbols-outlined text-[20px] text-primary"; }
     if (radioMoto) { radioMoto.innerText = "radio_button_unchecked"; radioMoto.className = "material-symbols-outlined text-[20px] text-slate-300"; }
     if (!evaluarRutaSalomNirgua(false)) {
-      seleccionarTarifaEspecifica('carro', transporteModoZona === 'interurbano' ? 'carro_salon' : 'carro_corto', transporteModoZona === 'interurbano' ? 'Carro Salón / Extensa' : 'Carro Corto / Estándar');
+      if (puntoOrigen && puntoDestino && transporteModoZona !== 'rural') {
+        const resCarroSel = calcularTarifaCarroConLimiteNirgua(
+          calcularDistanciaMetros(puntoOrigen, puntoDestino),
+          puntoDestino,
+          puntoOrigen
+        );
+        tarifaCarroCalculadaActual = resCarroSel.total;
+        seleccionarTarifaEspecifica(
+          'carro',
+          resCarroSel.dentroDeNirgua ? 'carro_corto' : 'carro_salon',
+          resCarroSel.dentroDeNirgua
+            ? 'Carro en Nirgua (Tarifa fija)'
+            : `Carro Fuera Límite (+${resCarroSel.exceso.metrosFuera} m)`
+        );
+      } else {
+        tarifaCarroCalculadaActual = null;
+        seleccionarTarifaEspecifica('carro', 'carro_corto', 'Carro en Nirgua (Tarifa fija)');
+      }
     }
   }
   aplicarAislamientoVehiculoTransporte(servicioTransporteActual);
@@ -8646,6 +8776,7 @@ function sincronizarTarifasTransporteDesdeFirebase() {
 
 function reiniciarPuntosRuta() {
   puntoDestino = null;
+  tarifaCarroCalculadaActual = null;
   textoDestinoStr = "No seleccionado";
   destinoNombreCliente = "";
   origenNombreCliente = "";
@@ -10847,7 +10978,7 @@ window.toggleDetalleOrdenExito = toggleDetalleOrdenExito;
       indicator.style.transform = `translateY(${currentPull * 0.18}px) scale(${0.85 + progress * 0.15})`;
       indicator.classList.toggle('is-ready', ready);
       if (ptrHand) ptrHand.style.transform = `translateY(${Math.round(progress * 6)}px) scale(${ready ? 1.2 : 1})`;
-      ptrText.textContent = ready ? 'Suelta para recargar ⚡' : 'Desliza para actualizar';
+      ptrText.textContent = ready ? 'Suelta para actualizar' : 'Desliza para actualizar';
     }
   }, { passive: true });
 
@@ -10872,7 +11003,7 @@ window.toggleDetalleOrdenExito = toggleDetalleOrdenExito;
           typeof sincronizarConfigYTarifasDesdePocketBase === 'function' ? sincronizarConfigYTarifasDesdePocketBase() : Promise.resolve(),
           new Promise((r) => setTimeout(r, 600))
         ]);
-        if (typeof mostrarToast === 'function') mostrarToast('Catálogo y tarifas al día', 'Actualizado ⚡', 'success');
+        if (typeof mostrarToast === 'function') mostrarToast('Catálogo y tarifas al día', 'Actualizado', 'success');
       } finally {
         indicator.classList.remove('is-refreshing');
         isRefreshing = false;
@@ -10946,7 +11077,7 @@ function calcularTotal() {
   };
 }
 
-// ================= CICLO DEL SPLASH SCREEN EDITORIAL (ESTILO RIDERY): PEDIDO FLASH =================
+// ================= CICLO DEL SPLASH SCREEN (3 CAPAS CLIP-PATH SOBRE LOGO.WEBP) =================
 let _splashOcultado = false;
 const _splashInicioMs = Date.now();
 const _SPLASH_REDUCED = (() => {
@@ -10956,19 +11087,11 @@ const _SPLASH_REDUCED = (() => {
     return false;
   }
 })();
-const _SPLASH_MIN_MS = _SPLASH_REDUCED ? 1000 : 2800;
-const _SPLASH_MAX_MS = 5200;
-const _SPLASH_EXIT_MS = _SPLASH_REDUCED ? 380 : 980;
+const _SPLASH_MIN_MS = _SPLASH_REDUCED ? 260 : 1020;
+const _SPLASH_MAX_MS = 3200;
+const _SPLASH_EXIT_MS = _SPLASH_REDUCED ? 200 : 300;
 let _splashSafetyTimer = null;
 let _splashMinTimer = null;
-
-function _setProgresoSplash(valor) {
-  const splash = document.getElementById('splash-pedidos-flash');
-  const bar = splash ? splash.querySelector('.pf-splash__bar') : null;
-  if (!bar) return;
-  const clamped = Math.max(0.06, Math.min(1, valor));
-  bar.style.transform = `scaleX(${clamped.toFixed(3)})`;
-}
 
 function ocultarSplashPedidosFlash(forzar = false) {
   if (_splashOcultado) return;
@@ -10984,16 +11107,20 @@ function ocultarSplashPedidosFlash(forzar = false) {
     if (_splashSafetyTimer) clearTimeout(_splashSafetyTimer);
     if (_splashMinTimer) clearTimeout(_splashMinTimer);
 
-    _setProgresoSplash(1);
-    const leadDelay = _SPLASH_REDUCED ? 80 : 160;
+    splash.classList.add('is-ready');
+    const leadDelay = _SPLASH_REDUCED ? 20 : 60;
     setTimeout(() => {
       splash.classList.add('is-exiting', 'is-hiding');
       setTimeout(() => {
-        splash.classList.add('is-done');
-        try {
-          document.dispatchEvent(new CustomEvent('pf:splash:done'));
-        } catch (_) {}
-      }, _SPLASH_EXIT_MS + 60);
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            splash.classList.add('is-done');
+            try {
+              document.dispatchEvent(new CustomEvent('pf:splash:done'));
+            } catch (_) {}
+          });
+        });
+      }, _SPLASH_EXIT_MS);
     }, leadDelay);
   };
 
@@ -11005,7 +11132,6 @@ function ocultarSplashPedidosFlash(forzar = false) {
   const transcurrido = Date.now() - _splashInicioMs;
   const restante = Math.max(0, _SPLASH_MIN_MS - transcurrido);
   if (restante > 0) {
-    _setProgresoSplash(0.92);
     if (_splashMinTimer) clearTimeout(_splashMinTimer);
     _splashMinTimer = setTimeout(ejecutarSalida, restante);
   } else {
@@ -11014,16 +11140,52 @@ function ocultarSplashPedidosFlash(forzar = false) {
 }
 window.ocultarSplashPedidosFlash = ocultarSplashPedidosFlash;
 
-(function iniciarCicloSplash() {
-  // Avance progresivo y fluido de la micro-barra de progreso
-  _setProgresoSplash(_SPLASH_REDUCED ? 0.6 : 0.14);
-  if (!_SPLASH_REDUCED) {
-    setTimeout(() => { if (!_splashOcultado) _setProgresoSplash(0.38); }, 650);
-    setTimeout(() => { if (!_splashOcultado) _setProgresoSplash(0.64); }, 1450);
-    setTimeout(() => { if (!_splashOcultado) _setProgresoSplash(0.84); }, 2200);
+// ================= CARRUSEL DEL BANNER HERO EN INICIO =================
+const _PF_HERO_SLIDES = [
+  {
+    title: 'Rápido y directo',
+    subtitle: 'Pide comida, mercado o farmacia en minutos',
+    img: 'img/hero_combo.webp?v=2',
+    alt: 'Combo de hamburguesa, papas fritas y café frío'
+  },
+  {
+    title: '¡20+ = Envío Gratis!',
+    subtitle: 'Más de 20 productos con delivery $0.00',
+    img: 'img/moto.webp',
+    alt: 'Repartidor Pedido Flash'
+  },
+  {
+    title: 'Carro Flash Nirgua',
+    subtitle: 'Todo Nirgua $3.80 • +$0.35 c/500m fuera',
+    img: 'img/taxi.webp?v=2',
+    alt: 'Vehículo Pedido Flash'
   }
+];
 
-  // Seguro anti-cuelgue para APK y conexiones lentas
+function seleccionarSlideHero(idx) {
+  const slide = _PF_HERO_SLIDES[idx] || _PF_HERO_SLIDES[0];
+  const titleEl = document.getElementById('pf-hero-title');
+  const subEl = document.getElementById('pf-hero-subtitle');
+  const imgEl = document.getElementById('pf-hero-img');
+  if (titleEl) titleEl.textContent = slide.title;
+  if (subEl) subEl.textContent = slide.subtitle;
+  if (imgEl && imgEl.getAttribute('src') !== slide.img) {
+    imgEl.src = slide.img;
+    imgEl.alt = slide.alt;
+  }
+  document.querySelectorAll('#header-principal .carousel-dot').forEach((dot, i) => {
+    const active = i === idx;
+    dot.setAttribute('aria-selected', active ? 'true' : 'false');
+    dot.classList.toggle('w-5', active);
+    dot.classList.toggle('w-1.5', !active);
+    dot.classList.toggle('bg-white', active);
+    dot.classList.toggle('bg-white/40', !active);
+  });
+}
+window.seleccionarSlideHero = seleccionarSlideHero;
+
+(function iniciarCicloSplash() {
+  // Timeout de seguridad máximo (3200ms) para conexiones móviles inestables
   _splashSafetyTimer = setTimeout(() => ocultarSplashPedidosFlash(true), _SPLASH_MAX_MS);
 
   const esperarLogoSplash = () => new Promise((resolve) => {
@@ -11041,7 +11203,7 @@ window.ocultarSplashPedidosFlash = ocultarSplashPedidosFlash;
     const listo = () => resolve();
     logo.addEventListener('load', listo, { once: true });
     logo.addEventListener('error', listo, { once: true });
-    setTimeout(listo, 1500);
+    setTimeout(listo, 1200);
   });
 
   const ejecutarInicioUnificado = async () => {
@@ -11073,7 +11235,7 @@ window.ocultarSplashPedidosFlash = ocultarSplashPedidosFlash;
         inicializarAppPedidosFlash();
       }
 
-      // c) Sincronización paralela con PocketBase + decodificación del logo
+      // c) Sincronización paralela con PocketBase + decodificación de logo.webp
       const tareasInicio = [esperarLogoSplash()];
       if (typeof pbActivo !== 'undefined' && pbActivo) {
         if (typeof sincronizarConfigYTarifasDesdePocketBase === 'function') {
@@ -11088,7 +11250,7 @@ window.ocultarSplashPedidosFlash = ocultarSplashPedidosFlash;
       }
       await Promise.allSettled(tareasInicio);
     } finally {
-      // d) Respetar ritmo editorial del splash Ridery con tope de seguridad
+      // d) Cerrar splash cuando termine la inicialización (mínimo ~1s, máximo 3200ms)
       ocultarSplashPedidosFlash(false);
     }
   };
